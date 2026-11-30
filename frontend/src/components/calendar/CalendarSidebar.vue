@@ -35,6 +35,7 @@ import {
 } from '../../stores/contactsStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 import { requestNotificationPermission } from '../../services/notifications';
 import type {
   CalendarEvent,
@@ -55,6 +56,7 @@ const emit = defineEmits<{
 const store = useCalendarStore();
 const contactsStore = useContactsStore();
 const { isStandalonePwa, displayModeLabel } = useViewport();
+const { dateLocale, L } = useI18n();
 const notifPermission = ref<string>(
   typeof window !== 'undefined' && 'Notification' in window
     ? Notification.permission
@@ -89,14 +91,14 @@ const calendarSections = computed<Array<{ key: 'primary' | 'subscribed'; items: 
     Boolean(cal.isSubscribed || cal.id.startsWith('sub::') || cal.isContactBirthdays);
   const primary = store.calendars
     .filter((c) => !isSubscriptionGroup(c))
-    .sort((a, b) => a.name.localeCompare(b.name, 'da-DK'));
+    .sort((a, b) => a.name.localeCompare(b.name, dateLocale.value));
   const subscribed = store.calendars
     .filter((c) => isSubscriptionGroup(c))
     .sort((a, b) => {
       const aIsBday = Boolean(a.isContactBirthdays);
       const bIsBday = Boolean(b.isContactBirthdays);
       if (aIsBday !== bIsBday) return aIsBday ? 1 : -1;
-      return a.name.localeCompare(b.name, 'da-DK');
+      return a.name.localeCompare(b.name, dateLocale.value);
     });
 
   const sections: Array<{ key: 'primary' | 'subscribed'; items: CalendarSource[] }> = [
@@ -156,7 +158,7 @@ async function runSharedCalendarSearch() {
       : [];
     sharedSearchResults.value = await store.searchSharedCalendars(q, matchedContacts);
   } catch (err: any) {
-    sharedSearchError.value = err?.message || 'Kunne ikke søge efter delte kalendere i SOGo.';
+    sharedSearchError.value = err?.message || L('Kunne ikke søge efter delte kalendere i SOGo.', 'Could not search for shared calendars in SOGo.');
     sharedSearchResults.value = [];
   } finally {
     hasSearchedShared.value = true;
@@ -178,7 +180,7 @@ function formatOutgoingShareTooltip(cal: CalendarSource): string {
     .getOutgoingSharesForCalendar(cal)
     .map(
       (s) =>
-        `${s.recipientEmail} (${s.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning'})`
+        `${s.recipientEmail} (${s.permission === 'write' ? L('Læs & Skriv', 'Read & Write') : L('Kun læsning', 'Read only')})`
     )
     .join('\n');
 }
@@ -241,9 +243,12 @@ async function resetCalendarName(cal: CalendarSource) {
 }
 
 async function confirmLeaveSharedCalendar(cal: CalendarSource) {
-  const ownerSuffix = cal.owner ? ` (delt af ${cal.owner})` : '';
+  const ownerSuffix = cal.owner ? L(` (delt af ${cal.owner})`, ` (shared by ${cal.owner})`) : '';
   const ok = window.confirm(
-    `Vil du forlade den delte kalender "${cal.name}"${ownerSuffix}?\n\nDine adgangsrettigheder fjernes, og kalenderen forsvinder fra din oversigt.`
+    L(
+      `Vil du forlade den delte kalender "${cal.name}"${ownerSuffix}?\n\nDine adgangsrettigheder fjernes, og kalenderen forsvinder fra din oversigt.`,
+      `Leave the shared calendar "${cal.name}"${ownerSuffix}?\n\nYour access permissions will be removed and the calendar will disappear from your list.`
+    )
   );
   if (ok) {
     await store.leaveSharedCalendar(cal.id);
@@ -287,7 +292,7 @@ async function quickSubscribeDanishHolidays() {
   try {
     const sub = await store.subscribeToCalendar(
       'builtin://dk-holidays',
-      'Danske Helligdage',
+      L('Danske Helligdage', 'Danish Holidays'),
       '#e11d48'
     );
     if (sub) {
@@ -300,8 +305,14 @@ async function quickSubscribeDanishHolidays() {
 
 async function confirmDeleteCalendar(calId: string, name: string, isSubscribed = false) {
   const promptText = isSubscribed
-    ? `Vil du afmelde abonnementet på "${name}"?\n\nKalenderen fjernes fra din oversigt.`
-    : `Slet kalenderen "${name}" permanent?\n\nAlle begivenheder i kalenderen slettes også på serveren. Dette kan ikke fortrydes.`;
+    ? L(
+        `Vil du afmelde abonnementet på "${name}"?\n\nKalenderen fjernes fra din oversigt.`,
+        `Unsubscribe from "${name}"?\n\nThe calendar will be removed from your list.`
+      )
+    : L(
+        `Slet kalenderen "${name}" permanent?\n\nAlle begivenheder i kalenderen slettes også på serveren. Dette kan ikke fortrydes.`,
+        `Permanently delete calendar "${name}"?\n\nAll events in this calendar will also be deleted on the server. This cannot be undone.`
+      );
   const ok = window.confirm(promptText);
   if (ok) {
     await store.deleteCalendar(calId);
@@ -310,7 +321,10 @@ async function confirmDeleteCalendar(calId: string, name: string, isSubscribed =
 
 async function confirmDisableBirthdaySync(cal: CalendarSource) {
   const ok = window.confirm(
-    `Fjern "${cal.name}" fra Mailcow?\n\nKalenderen fjernes fra Mailcow (og dermed fra telefon/Thunderbird), og vises i stedet kun lokalt i Brogaard Suite.`
+    L(
+      `Fjern "${cal.name}" fra Mailcow?\n\nKalenderen fjernes fra Mailcow (og dermed fra telefon/Thunderbird), og vises i stedet kun lokalt i Brogaard Suite.`,
+      `Remove "${cal.name}" from Mailcow?\n\nThe calendar will be removed from Mailcow (and thus from phones/Thunderbird), and shown locally in Brogaard Suite instead.`
+    )
   );
   if (ok) {
     await store.disableBirthdaysMailcowSync(true);
@@ -321,9 +335,17 @@ async function enableNotifications() {
   const perm = await requestNotificationPermission();
   notifPermission.value = perm;
   if (perm === 'granted') {
-    store.notify('Browser-notifikationer aktiveret', 'Du får nu OS-påmindelser ved VALARM.', 'success');
+    store.notify(
+      L('Browser-notifikationer aktiveret', 'Browser notifications enabled'),
+      L('Du får nu OS-påmindelser ved VALARM.', 'You will now receive OS reminders on VALARM.'),
+      'success'
+    );
   } else {
-    store.notify('Notifikationer afvist', 'Tillad notifikationer i din browsers adresselinje.', 'warning');
+    store.notify(
+      L('Notifikationer afvist', 'Notifications denied'),
+      L('Tillad notifikationer i din browsers adresselinje.', 'Allow notifications in your browser address bar.'),
+      'warning'
+    );
   }
 }
 
@@ -336,20 +358,20 @@ function handleColorChange(calId: string, event: Event) {
 
 function formatEventTimeSpan(ev: CalendarEvent): string {
   const startDt = new Date(ev.start);
-  const datePart = startDt.toLocaleDateString('da-DK', {
+  const datePart = startDt.toLocaleDateString(dateLocale.value, {
     weekday: 'short',
     day: '2-digit',
     month: 'short'
   });
   if (ev.allDay) {
-    return `${datePart} • Heldag`;
+    return `${datePart} • ${L('Heldag', 'All-day')}`;
   }
-  const startTime = startDt.toLocaleTimeString('da-DK', {
+  const startTime = startDt.toLocaleTimeString(dateLocale.value, {
     hour: '2-digit',
     minute: '2-digit'
   });
   const endDt = new Date(ev.end || ev.start);
-  const endTime = endDt.toLocaleTimeString('da-DK', {
+  const endTime = endDt.toLocaleTimeString(dateLocale.value, {
     hour: '2-digit',
     minute: '2-digit'
   });
@@ -386,7 +408,7 @@ function removeSingleClipboardEvent(evId: string) {
       <div>
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 truncate">
-            {{ store.isPublicShareMode ? 'Delte Kalendere' : 'Kalendere' }}
+            {{ store.isPublicShareMode ? L('Delte Kalendere', 'Shared Calendars') : L('Kalendere', 'Calendars') }}
           </h2>
           <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-[11px] text-slate-500">
@@ -396,7 +418,7 @@ function removeSingleClipboardEvent(evId: string) {
               v-if="props.mobileDrawer"
               type="button"
               class="p-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
-              title="Luk kalenderpanel"
+              :title="L('Luk kalenderpanel', 'Close calendar panel')"
               @click="emit('close-drawer')"
             >
               <X class="w-3.5 h-3.5" />
@@ -410,7 +432,7 @@ function removeSingleClipboardEvent(evId: string) {
                   ? 'bg-blue-600 text-white border-blue-500'
                   : 'bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border-slate-700'
               "
-              title="Søg og tilføj delt kalender fra en anden bruger"
+              :title="L('Søg og tilføj delt kalender fra en anden bruger', 'Search and add a shared calendar from another user')"
               @click="openSharedCalendarSearch"
             >
               <Search class="w-3.5 h-3.5" />
@@ -419,7 +441,7 @@ function removeSingleClipboardEvent(evId: string) {
               v-if="!store.isPublicShareMode"
               type="button"
               class="p-1 rounded-md bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 transition"
-              title="Tilføj eller opret ny kalender"
+              :title="L('Tilføj eller opret ny kalender', 'Add or create new calendar')"
               @click="showNewCalendarForm = !showNewCalendarForm"
             >
               <Plus class="w-3.5 h-3.5" />
@@ -431,12 +453,12 @@ function removeSingleClipboardEvent(evId: string) {
         <div
           v-if="!store.isPublicShareMode && store.writableCalendars.length > 1"
           class="mb-2 flex items-center gap-1.5 px-2 py-1 rounded-lg bg-slate-950/60 border border-slate-800/80"
-          title="Mål-kalender når du opretter ny aftale eller bruger Ctrl+V"
+          :title="L('Mål-kalender når du opretter ny aftale eller bruger Ctrl+V', 'Target calendar for new events or Ctrl+V')"
         >
-          <span class="text-[10.5px] text-slate-400 shrink-0">Skriv i:</span>
+          <span class="text-[10.5px] text-slate-400 shrink-0">{{ L('Skriv i:', 'Write in:') }}</span>
           <select
             v-model="store.activeTargetCalendarId"
-            aria-label="Aktiv kalender til nye aftaler"
+            :aria-label="L('Aktiv kalender til nye aftaler', 'Active calendar for new events')"
             class="flex-1 min-w-0 bg-transparent text-[11px] font-medium text-slate-200 focus:outline-none cursor-pointer truncate"
           >
             <option
@@ -461,7 +483,7 @@ function removeSingleClipboardEvent(evId: string) {
               :class="addCalendarMode === 'SHARED' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'"
               @click="selectSharedTab"
             >
-              Delt
+              {{ L('Delt', 'Shared') }}
             </button>
             <button
               type="button"
@@ -477,14 +499,14 @@ function removeSingleClipboardEvent(evId: string) {
               :class="addCalendarMode === 'CALDAV' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-slate-200'"
               @click="addCalendarMode = 'CALDAV'"
             >
-              Opret / DAV
+              {{ L('Opret / DAV', 'New / DAV') }}
             </button>
           </div>
 
           <div v-if="addCalendarMode === 'SHARED'" class="space-y-2">
             <form class="space-y-1.5" @submit.prevent="runSharedCalendarSearch">
               <div class="text-[10px] text-slate-400 leading-tight">
-                Søg på en kollegas navn eller e-mail i Mailcow/SOGo (f.eks. <code class="text-slate-300">bruger@domæne.dk</code>):
+                {{ L('Søg på en kollegas navn eller e-mail i Mailcow/SOGo (f.eks.', 'Search a colleague by name or email in Mailcow/SOGo (e.g.') }} <code class="text-slate-300">user@example.com</code>):
               </div>
 
               <div class="relative flex items-center gap-1">
@@ -492,7 +514,7 @@ function removeSingleClipboardEvent(evId: string) {
                   v-model="sharedSearchQuery"
                   type="text"
                   autocomplete="off"
-                  placeholder="Navn eller bruger@domæne.dk..."
+                  :placeholder="L('Navn eller bruger@example.com...', 'Name or user@example.com...')"
                   class="flex-1 min-w-0 px-2.5 py-1.5 text-[11px] bg-slate-900 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   @focus="showSharedSuggestions = true"
                   @blur="handleSharedSearchBlur"
@@ -504,7 +526,7 @@ function removeSingleClipboardEvent(evId: string) {
                 >
                   <Loader2 v-if="isSearchingShared" class="w-3 h-3 animate-spin" />
                   <Search v-else class="w-3 h-3" />
-                  <span>Søg</span>
+                  <span>{{ L('Søg', 'Search') }}</span>
                 </button>
 
                 <div
@@ -537,7 +559,7 @@ function removeSingleClipboardEvent(evId: string) {
               class="p-3 text-center rounded-lg bg-slate-900/70 border border-slate-800 text-[10.5px] text-slate-400 flex items-center justify-center gap-1.5"
             >
               <Loader2 class="w-3.5 h-3.5 animate-spin text-blue-400" />
-              <span>Søger i Mailcow/SOGo...</span>
+              <span>{{ L('Søger i Mailcow/SOGo...', 'Searching Mailcow/SOGo...') }}</span>
             </div>
 
             <div
@@ -560,10 +582,10 @@ function removeSingleClipboardEvent(evId: string) {
                     </span>
                   </div>
                   <div class="text-[10px] text-slate-400 truncate">
-                    Delt af {{
+                    {{ L('Delt af', 'Shared by') }} {{
                       item.ownerDisplayName && item.owner && item.ownerDisplayName !== item.owner
                         ? `${item.ownerDisplayName} (${item.owner})`
-                        : item.owner || 'bruger'
+                        : item.owner || L('bruger', 'user')
                     }}
                   </div>
                   <div>
@@ -575,7 +597,7 @@ function removeSingleClipboardEvent(evId: string) {
                           : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
                       "
                     >
-                      {{ item.sharePermission === 'write' ? 'Læs & Skriv' : 'Kun læsning' }}
+                      {{ item.sharePermission === 'write' ? L('Læs & Skriv', 'Read & Write') : L('Kun læsning', 'Read only') }}
                     </span>
                   </div>
                 </div>
@@ -585,7 +607,7 @@ function removeSingleClipboardEvent(evId: string) {
                   class="px-2 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-semibold inline-flex items-center gap-1 shrink-0"
                 >
                   <Check class="w-3 h-3" />
-                  <span>Tilføjet</span>
+                  <span>{{ L('Tilføjet', 'Added') }}</span>
                 </span>
                 <button
                   v-else
@@ -596,7 +618,7 @@ function removeSingleClipboardEvent(evId: string) {
                 >
                   <Loader2 v-if="subscribingSharedUrl === item.url" class="w-3 h-3 animate-spin" />
                   <UserPlus v-else class="w-3 h-3" />
-                  <span>Tilføj</span>
+                  <span>{{ L('Tilføj', 'Add') }}</span>
                 </button>
               </div>
             </div>
@@ -605,7 +627,7 @@ function removeSingleClipboardEvent(evId: string) {
               v-else-if="hasSearchedShared && !isSearchingShared"
               class="p-2.5 rounded-lg bg-slate-900/70 border border-slate-800 text-[10.5px] text-slate-400 leading-snug"
             >
-              Ingen delte kalendere fundet. Prøv hele e-mailadressen (f.eks. <code class="text-slate-300">bruger@domæne.dk</code>) og tjek at ejeren har delt kalenderen med dig i SOGo.
+              {{ L('Ingen delte kalendere fundet. Prøv hele e-mailadressen (f.eks.', 'No shared calendars found. Try the full email address (e.g.') }} <code class="text-slate-300">user@example.com</code>) {{ L('og tjek at ejeren har delt kalenderen med dig i SOGo.', 'and verify the owner shared it with you in SOGo.') }}
             </div>
 
             <div class="flex items-center justify-end">
@@ -614,7 +636,7 @@ function removeSingleClipboardEvent(evId: string) {
                 class="px-2 py-1 rounded-lg text-[11px] text-slate-300 hover:bg-slate-800"
                 @click="showNewCalendarForm = false"
               >
-                Luk
+                {{ L('Luk', 'Close') }}
               </button>
             </div>
           </div>
@@ -632,18 +654,18 @@ function removeSingleClipboardEvent(evId: string) {
                   <rect x="8" y="0" width="3.5" height="20" fill="#ffffff" />
                   <rect x="0" y="8.25" width="28" height="3.5" fill="#ffffff" />
                 </svg>
-                <span>Tilføj Danske Helligdage (1-klik)</span>
+                <span>{{ L('Tilføj Danske Helligdage (1-klik)', 'Add Danish Holidays (1-click)') }}</span>
               </button>
 
               <div class="text-[10px] text-slate-400 leading-tight pt-0.5">
-                Eller indsæt iCal / <code class="text-slate-300">.ics</code> / <code class="text-slate-300">webcal://</code> link fra Google, Microsoft Outlook eller Apple iCloud:
+                {{ L('Eller indsæt iCal /', 'Or paste an iCal /') }} <code class="text-slate-300">.ics</code> / <code class="text-slate-300">webcal://</code> {{ L('link fra Google, Microsoft Outlook eller Apple iCloud:', 'link from Google, Microsoft Outlook, or Apple iCloud:') }}
               </div>
 
               <div>
                 <input
                   v-model="newCalendarUrl"
                   type="text"
-                  placeholder="https://... eller webcal://... (.ics)"
+                  :placeholder="L('https://... eller webcal://... (.ics)', 'https://... or webcal://... (.ics)')"
                   class="w-full px-2.5 py-1.5 text-[11px] bg-slate-900 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -652,14 +674,14 @@ function removeSingleClipboardEvent(evId: string) {
                 <input
                   v-model="newCalendarName"
                   type="text"
-                  placeholder="Valgfrit navn (hentes ellers automatisk)..."
+                  :placeholder="L('Valgfrit navn (hentes ellers automatisk)...', 'Optional name (auto-detected if blank)...')"
                   class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-blue-500"
                 />
                 <input
                   v-model="newCalendarColor"
                   type="color"
                   class="w-7 h-7 rounded-lg bg-transparent border border-slate-700 cursor-pointer shrink-0"
-                  title="Vælg farve"
+                  :title="L('Vælg farve', 'Choose color')"
                 />
               </div>
             </template>
@@ -669,21 +691,21 @@ function removeSingleClipboardEvent(evId: string) {
                 <input
                   v-model="newCalendarName"
                   type="text"
-                  placeholder="Kalendernavn..."
+                  :placeholder="L('Kalendernavn...', 'Calendar name...')"
                   class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-blue-500"
                 />
                 <input
                   v-model="newCalendarColor"
                   type="color"
                   class="w-7 h-7 rounded-lg bg-transparent border border-slate-700 cursor-pointer shrink-0"
-                  title="Vælg farve"
+                  :title="L('Vælg farve', 'Choose color')"
                 />
               </div>
               <div>
                 <input
                   v-model="newCalendarUrl"
                   type="text"
-                  placeholder="Valgfri CalDAV URL..."
+                  :placeholder="L('Valgfri CalDAV URL...', 'Optional CalDAV URL...')"
                   class="w-full px-2.5 py-1.5 text-[11px] bg-slate-900 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -695,7 +717,7 @@ function removeSingleClipboardEvent(evId: string) {
                 class="px-2 py-1 rounded-lg text-[11px] text-slate-300 hover:bg-slate-800"
                 @click="showNewCalendarForm = false"
               >
-                Annullér
+                {{ L('Annullér', 'Cancel') }}
               </button>
               <button
                 type="submit"
@@ -704,12 +726,12 @@ function removeSingleClipboardEvent(evId: string) {
               >
                 {{
                   isCreatingCalendar
-                    ? 'Henter...'
+                    ? L('Henter...', 'Loading...')
                     : addCalendarMode === 'SUBSCRIBE'
-                      ? 'Abonnér'
+                      ? L('Abonnér', 'Subscribe')
                       : newCalendarUrl
-                        ? 'Tilføj link'
-                        : 'Opret ny'
+                        ? L('Tilføj link', 'Add link')
+                        : L('Opret ny', 'Create new')
                 }}
               </button>
             </div>
@@ -723,7 +745,7 @@ function removeSingleClipboardEvent(evId: string) {
               class="pt-2.5 mt-2.5 border-t border-slate-800/80 flex items-center justify-between px-0.5"
             >
               <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-                Abonnementer
+                {{ L('Abonnementer', 'Subscriptions') }}
               </span>
               <span class="text-[10px] text-slate-500">
                 {{ section.items.length + (showLocalBirthdayCard ? 1 : 0) }}
@@ -766,33 +788,33 @@ function removeSingleClipboardEvent(evId: string) {
                     <span
                       v-if="cal.isSubscribed || cal.id.startsWith('sub::')"
                       class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30 text-[9px] font-semibold shrink-0"
-                      title="Abonneret kalender (opdateres automatisk, skrivebeskyttet)"
+                      :title="L('Abonneret kalender (opdateres automatisk, skrivebeskyttet)', 'Subscribed calendar (auto-updating, read-only)')"
                     >
                       <Rss class="w-2.5 h-2.5" />
                     </span>
                     <span
                       v-else-if="cal.readOnly && !cal.isContactBirthdays"
                       class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-[9px] font-semibold shrink-0"
-                      title="Skrivebeskyttet kalender (Read-Only)"
+                      :title="L('Skrivebeskyttet kalender (Read-Only)', 'Read-only calendar')"
                     >
                       <Lock class="w-2.5 h-2.5" />
                     </span>
                     <span
                       v-else-if="cal.isShared"
                       class="inline-flex items-center gap-0.5 px-1 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[9px] font-semibold shrink-0"
-                      title="Delt kalender (Skrivbar)"
+                      :title="L('Delt kalender (Skrivbar)', 'Shared calendar (Writable)')"
                     >
                       <Users class="w-2.5 h-2.5" />
                     </span>
                   </div>
                   <div v-if="cal.isContactBirthdays" class="text-[10px] text-slate-400 truncate">
-                    Auto-synk fra Kontakter
+                    {{ L('Auto-synk fra Kontakter', 'Auto-sync from Contacts') }}
                   </div>
                   <div v-else-if="cal.isSubscribed || cal.id.startsWith('sub::')" class="text-[10px] text-slate-400 truncate">
-                    {{ cal.owner || 'Kalender-abonnement' }}
+                    {{ cal.owner || L('Kalender-abonnement', 'Calendar subscription') }}
                   </div>
                   <div v-else-if="cal.isShared || cal.owner" class="text-[10px] text-slate-400 truncate">
-                    Delt af {{ cal.owner || 'ejer' }} • {{ cal.readOnly ? 'Kun læsning' : 'Skrivbar' }}
+                    {{ L('Delt af', 'Shared by') }} {{ cal.owner || L('ejer', 'owner') }} • {{ cal.readOnly ? L('Kun læsning', 'Read-only') : L('Skrivbar', 'Writable') }}
                   </div>
                   <div
                     v-else-if="store.getOutgoingSharesForCalendar(cal).length > 0"
@@ -806,8 +828,8 @@ function removeSingleClipboardEvent(evId: string) {
                     >
                       <Users class="w-2.5 h-2.5 shrink-0" />
                       <span class="truncate">
-                        Delt med {{ store.getOutgoingSharesForCalendar(cal).length }}
-                        {{ store.getOutgoingSharesForCalendar(cal).length === 1 ? 'bruger' : 'brugere' }}
+                        {{ L('Delt med', 'Shared with') }} {{ store.getOutgoingSharesForCalendar(cal).length }}
+                        {{ store.getOutgoingSharesForCalendar(cal).length === 1 ? L('bruger', 'user') : L('brugere', 'users') }}
                       </span>
                     </button>
                   </div>
@@ -820,7 +842,7 @@ function removeSingleClipboardEvent(evId: string) {
                     type="button"
                     class="p-1 rounded hover:bg-slate-700 transition"
                     :class="editingCalId === cal.id ? 'bg-slate-700 text-blue-300' : 'text-slate-400 hover:text-slate-100'"
-                    title="Omdøb kalender / giv alias-navn"
+                    :title="L('Omdøb kalender / giv alias-navn', 'Rename calendar / set alias name')"
                     @click="startRenameCalendar(cal)"
                   >
                     <Pencil class="w-3 h-3" />
@@ -829,7 +851,7 @@ function removeSingleClipboardEvent(evId: string) {
                     v-if="!cal.isShared && !cal.isSubscribed && !cal.id.startsWith('sub::')"
                     type="button"
                     class="p-1 rounded hover:bg-blue-500/20 text-slate-400 hover:text-blue-300 transition"
-                    title="Del kalender med brugere (læs/skriv) eller offentligt link"
+                    :title="L('Del kalender med brugere (læs/skriv) eller offentligt link', 'Share calendar with users (read/write) or public link')"
                     @click="store.openShareModal(cal.id)"
                   >
                     <Share2 class="w-3 h-3" />
@@ -838,7 +860,7 @@ function removeSingleClipboardEvent(evId: string) {
                     v-if="cal.isShared && !cal.isSubscribed && !cal.id.startsWith('sub::')"
                     type="button"
                     class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
-                    title="Forlad delt kalender og fjern mine rettigheder"
+                    :title="L('Forlad delt kalender og fjern mine rettigheder', 'Leave shared calendar and remove my access')"
                     @click="confirmLeaveSharedCalendar(cal)"
                   >
                     <UserMinus class="w-3 h-3" />
@@ -849,10 +871,10 @@ function removeSingleClipboardEvent(evId: string) {
                     class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
                     :title="
                       cal.isContactBirthdays
-                        ? 'Fjern fødselsdagskalender fra Mailcow og stop synk'
+                        ? L('Fjern fødselsdagskalender fra Mailcow og stop synk', 'Remove birthday calendar from Mailcow and stop sync')
                         : cal.isSubscribed || cal.id.startsWith('sub::')
-                          ? 'Afmeld kalender-abonnement'
-                          : 'Slet kalender (inkl. alle begivenheder)'
+                          ? L('Afmeld kalender-abonnement', 'Unsubscribe calendar')
+                          : L('Slet kalender (inkl. alle begivenheder)', 'Delete calendar (incl. all events)')
                     "
                     @click="
                       cal.isContactBirthdays
@@ -865,7 +887,7 @@ function removeSingleClipboardEvent(evId: string) {
                   <button
                     type="button"
                     class="p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition"
-                    title="Skjul midlertidigt fra listen"
+                    :title="L('Skjul midlertidigt fra listen', 'Temporarily hide from list')"
                     @click="store.hideCalendar(cal.id)"
                   >
                     <EyeOff class="w-3 h-3" />
@@ -876,7 +898,7 @@ function removeSingleClipboardEvent(evId: string) {
                   v-if="cal.localColorOverride && cal.localColorOverride !== cal.serverColor"
                   type="button"
                   class="p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition"
-                  title="Gendan serverfarve"
+                  :title="L('Gendan serverfarve', 'Restore server color')"
                   @click="store.setCalendarColorOverride(cal.id, null)"
                 >
                   <RotateCcw class="w-3 h-3" />
@@ -884,7 +906,7 @@ function removeSingleClipboardEvent(evId: string) {
                 <label
                   class="w-4 h-4 rounded-full border border-white/20 cursor-pointer flex items-center justify-center overflow-hidden shadow-inner ml-0.5"
                   :style="{ backgroundColor: cal.color }"
-                  title="Klik for at ændre kalenderfarve (synkroniseres med Mailcow/SOGo)"
+                  :title="L('Klik for at ændre kalenderfarve (synkroniseres med Mailcow/SOGo)', 'Click to change calendar color (synced to Mailcow/SOGo)')"
                 >
                   <input
                     type="color"
@@ -907,7 +929,7 @@ function removeSingleClipboardEvent(evId: string) {
                   v-model="renameDraft"
                   type="text"
                   maxlength="80"
-                  placeholder="F.eks. Annes kalender..."
+                  :placeholder="L('F.eks. Annes kalender...', 'e.g. Anna calendar...')"
                   class="flex-1 min-w-0 px-2 py-1 text-xs bg-slate-950 border border-slate-700 rounded-lg text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                   @keydown.escape.prevent="cancelRenameCalendar"
                 />
@@ -915,14 +937,14 @@ function removeSingleClipboardEvent(evId: string) {
                   type="submit"
                   :disabled="isRenamingCalendar"
                   class="p-1 rounded-md bg-blue-600 hover:bg-blue-500 text-white transition disabled:opacity-50 shrink-0"
-                  title="Gem navn"
+                  :title="L('Gem navn', 'Save name')"
                 >
                   <Check class="w-3 h-3" />
                 </button>
                 <button
                   type="button"
                   class="p-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 transition shrink-0"
-                  title="Annullér"
+                  :title="L('Annullér', 'Cancel')"
                   @click="cancelRenameCalendar"
                 >
                   <X class="w-3 h-3" />
@@ -938,13 +960,13 @@ function removeSingleClipboardEvent(evId: string) {
                   type="checkbox"
                   class="rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-0 cursor-pointer shrink-0"
                 />
-                <span>Omdøb også på Mailcow/SOGo</span>
+                <span>{{ L('Omdøb også på Mailcow/SOGo', 'Also rename on Mailcow/SOGo') }}</span>
               </label>
               <div
                 v-else
                 class="text-[10px] text-slate-400 leading-tight"
               >
-                Personligt alias-navn (synkroniseres på dine enheder)
+                {{ L('Personligt alias-navn (synkroniseres på dine enheder)', 'Personal alias name (synced across your devices)') }}
               </div>
 
               <button
@@ -955,7 +977,7 @@ function removeSingleClipboardEvent(evId: string) {
                 @click="resetCalendarName(cal)"
               >
                 <RotateCcw class="w-2.5 h-2.5 shrink-0" />
-                <span class="truncate">Gendan originalt navn ({{ cal.serverName }})</span>
+                <span class="truncate">{{ L(`Gendan originalt navn (${cal.serverName})`, `Restore original name (${cal.serverName})`) }}</span>
               </button>
             </form>
           </div>
@@ -985,13 +1007,13 @@ function removeSingleClipboardEvent(evId: string) {
                     <span class="text-xs font-medium text-slate-100 truncate">
                       {{
                         contactsStore.contactsWithAnniversariesCount > 0
-                          ? 'Fødselsdage & Mærkedage'
-                          : 'Fødselsdage'
+                          ? L('Fødselsdage & Mærkedage', 'Birthdays & Anniversaries')
+                          : L('Fødselsdage', 'Birthdays')
                       }}
                     </span>
                   </div>
                   <div class="text-[10px] text-slate-400 truncate">
-                    {{ contactsStore.contactsWithSpecialDatesCount }} kontakt(er) med datoer
+                    {{ L(`${contactsStore.contactsWithSpecialDatesCount} kontakt(er) med datoer`, `${contactsStore.contactsWithSpecialDatesCount} contact(s) with dates`) }}
                   </div>
                 </div>
               </label>
@@ -1001,7 +1023,7 @@ function removeSingleClipboardEvent(evId: string) {
                   v-if="contactsStore.contactCalendarColor.toLowerCase() !== DEFAULT_CONTACT_CALENDAR_COLOR"
                   type="button"
                   class="p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition"
-                  title="Gendan standardfarve"
+                  :title="L('Gendan standardfarve', 'Restore default color')"
                   @click="store.setCalendarColorOverride(BIRTHDAY_CALENDAR_ID, null)"
                 >
                   <RotateCcw class="w-3 h-3" />
@@ -1009,7 +1031,7 @@ function removeSingleClipboardEvent(evId: string) {
                 <label
                   class="w-4 h-4 rounded-full border border-white/20 cursor-pointer flex items-center justify-center overflow-hidden shadow-inner ml-0.5"
                   :style="{ backgroundColor: contactsStore.contactCalendarColor }"
-                  title="Klik for at skifte kalenderfarve på fødselsdage og mærkedage"
+                  :title="L('Klik for at skifte kalenderfarve på fødselsdage og mærkedage', 'Click to change color for birthdays and anniversaries')"
                 >
                   <input
                     type="color"
@@ -1025,15 +1047,15 @@ function removeSingleClipboardEvent(evId: string) {
               type="button"
               :disabled="store.isSyncingBirthdaysToMailcow || !store.isOnline"
               class="w-full py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10.5px] font-semibold text-emerald-200 flex items-center justify-center gap-1.5 transition disabled:opacity-50"
-              title="Opretter kalenderen direkte på Mailcow/SOGo så telefon (iOS/Android) og Thunderbird får den med"
+              :title="L('Opretter kalenderen direkte på Mailcow/SOGo så telefon (iOS/Android) og Thunderbird får den med', 'Creates the calendar directly on Mailcow/SOGo so phones (iOS/Android) and Thunderbird sync it')"
               @click="store.syncBirthdaysToMailcow()"
             >
               <RefreshCw class="w-3 h-3 shrink-0" :class="store.isSyncingBirthdaysToMailcow ? 'animate-spin' : ''" />
               <span class="truncate">
                 {{
                   store.isSyncingBirthdaysToMailcow
-                    ? 'Synkroniserer...'
-                    : 'Sync til Mailcow'
+                    ? L('Synkroniserer...', 'Syncing...')
+                    : L('Sync til Mailcow', 'Sync to Mailcow')
                 }}
               </span>
             </button>
@@ -1048,7 +1070,7 @@ function removeSingleClipboardEvent(evId: string) {
           @click="store.restoreHiddenCalendars()"
         >
           <RotateCcw class="w-3 h-3" />
-          Vis {{ store.hiddenCalendarIds.length }} skjult(e) igen
+          {{ L(`Vis ${store.hiddenCalendarIds.length} skjult(e) igen`, `Show ${store.hiddenCalendarIds.length} hidden again`) }}
         </button>
 
         <button
@@ -1058,7 +1080,7 @@ function removeSingleClipboardEvent(evId: string) {
           @click="store.restoreDismissedSharedCalendars()"
         >
           <RotateCcw class="w-3 h-3" />
-          Vis {{ store.dismissedSharedCount }} forladt(e) delt(e) kalender(e) igen
+          {{ L(`Vis ${store.dismissedSharedCount} forladt(e) delt(e) kalender(e) igen`, `Restore ${store.dismissedSharedCount} left shared calendar(s)`) }}
         </button>
       </div>
 
@@ -1068,10 +1090,10 @@ function removeSingleClipboardEvent(evId: string) {
       >
         <div class="flex items-center gap-1.5 font-semibold">
           <Lock class="w-4 h-4 text-amber-400 shrink-0" />
-          <span class="truncate">Kun visning (Read-Only)</span>
+          <span class="truncate">{{ L('Kun visning (Read-Only)', 'View only (Read-Only)') }}</span>
         </div>
         <p class="text-[11px] text-slate-300 leading-relaxed">
-          Du ser en offentligt delt kalender. Klik på en aftale for at se detaljer.
+          {{ L('Du ser en offentligt delt kalender. Klik på en aftale for at se detaljer.', 'You are viewing a publicly shared calendar. Click an event to view details.') }}
         </p>
       </div>
     </div>
@@ -1086,7 +1108,7 @@ function removeSingleClipboardEvent(evId: string) {
           <div class="flex items-center gap-1.5 text-xs font-bold text-slate-100 truncate">
             <Clipboard v-if="store.clipboard.mode !== 'CUT'" class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
             <Scissors v-else class="w-3.5 h-3.5 text-amber-400 shrink-0" />
-            <span class="truncate">Udklipsholder</span>
+            <span class="truncate">{{ L('Udklipsholder', 'Clipboard') }}</span>
           </div>
 
           <div class="flex items-center gap-1 shrink-0">
@@ -1096,12 +1118,12 @@ function removeSingleClipboardEvent(evId: string) {
                 ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                 : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'"
             >
-              {{ store.clipboard.mode === 'CUT' ? 'KLIP' : 'KOPI' }} ({{ store.clipboard.events.length }})
+              {{ store.clipboard.mode === 'CUT' ? L('KLIP', 'CUT') : L('KOPI', 'COPY') }} ({{ store.clipboard.events.length }})
             </span>
             <button
               type="button"
               class="p-0.5 rounded hover:bg-slate-800 text-slate-400 hover:text-rose-400 transition"
-              title="Tøm udklipsholder"
+              :title="L('Tøm udklipsholder', 'Clear clipboard')"
               @click="store.clearClipboard()"
             >
               <X class="w-3.5 h-3.5" />
@@ -1134,7 +1156,7 @@ function removeSingleClipboardEvent(evId: string) {
               <button
                 type="button"
                 class="text-slate-500 hover:text-rose-400 p-0.5 shrink-0"
-                title="Fjern fra udklipsholder"
+                :title="L('Fjern fra udklipsholder', 'Remove from clipboard')"
                 @click="removeSingleClipboardEvent(ev.id)"
               >
                 <X class="w-3 h-3" />
@@ -1144,7 +1166,7 @@ function removeSingleClipboardEvent(evId: string) {
 
           <div class="pt-1.5 border-t border-slate-800/90 space-y-1.5">
             <div class="flex items-center justify-between text-[11px]">
-              <span class="text-slate-400">Mål-dato:</span>
+              <span class="text-slate-400">{{ L('Mål-dato:', 'Target date:') }}</span>
               <strong class="text-blue-400 font-semibold">{{ store.selectedDateStr.slice(0, 10) }}</strong>
             </div>
             <button
@@ -1153,7 +1175,7 @@ function removeSingleClipboardEvent(evId: string) {
               @click="store.pasteToDate()"
             >
               <ClipboardPaste class="w-3.5 h-3.5 shrink-0" />
-              <span class="truncate">Indsæt her (Ctrl+V)</span>
+              <span class="truncate">{{ L('Indsæt her (Ctrl+V)', 'Paste here (Ctrl+V)') }}</span>
             </button>
           </div>
         </div>
@@ -1163,21 +1185,21 @@ function removeSingleClipboardEvent(evId: string) {
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-xs text-blue-300 font-semibold transition"
-          title="Del kalender med brugere (Læs/Skriv) eller offentligt link"
+          :title="L('Del kalender med brugere (Læs/Skriv) eller offentligt link', 'Share calendar with users (Read/Write) or public link')"
           @click="store.openShareModal()"
         >
           <Share2 class="w-3.5 h-3.5 shrink-0" />
-          <span class="truncate">Del kalender</span>
+          <span class="truncate">{{ L('Del kalender', 'Share calendar') }}</span>
         </button>
 
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-800 border border-slate-700/80 text-xs text-slate-200 font-semibold transition"
-          title="Importér eller eksportér kalender (.ics)"
+          :title="L('Importér eller eksportér kalender (.ics)', 'Import or export calendar (.ics)')"
           @click="store.openImportExportModal()"
         >
           <ArrowUpDown class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-          <span class="truncate">Import/Eksport</span>
+          <span class="truncate">{{ L('Import/Eksport', 'Import/Export') }}</span>
         </button>
       </div>
 
@@ -1185,12 +1207,12 @@ function removeSingleClipboardEvent(evId: string) {
         <button
           type="button"
           class="flex items-center justify-between px-2 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 text-xs text-slate-200 transition"
-          title="Åbn 30-dages papirkurv"
+          :title="L('Åbn 30-dages papirkurv', 'Open 30-day trash')"
           @click="store.isTrashModalOpen = true"
         >
           <span class="flex items-center gap-1.5 font-medium truncate">
             <Trash2 class="w-3.5 h-3.5 text-rose-400 shrink-0" />
-            <span class="truncate">Papirkurv</span>
+            <span class="truncate">{{ L('Papirkurv', 'Trash') }}</span>
           </span>
           <span class="px-1.5 py-0.5 rounded-full bg-slate-900 text-slate-300 text-[10px] font-semibold shrink-0">
             {{ store.trashItems.length }}
@@ -1200,11 +1222,11 @@ function removeSingleClipboardEvent(evId: string) {
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 text-xs text-rose-300 font-semibold transition"
-          title="Bulk-oprydning: Find og slet gamle begivenheder før en valgt dato"
+          :title="L('Bulk-oprydning: Find og slet gamle begivenheder før en valgt dato', 'Bulk clean up: Find and delete old events before a chosen date')"
           @click="store.isBulkDeleteModalOpen = true"
         >
           <Trash2 class="w-3.5 h-3.5 shrink-0" />
-          <span class="truncate">Slet gamle</span>
+          <span class="truncate">{{ L('Slet gamle', 'Delete old') }}</span>
         </button>
       </div>
 
@@ -1215,7 +1237,7 @@ function removeSingleClipboardEvent(evId: string) {
         @click="enableNotifications"
       >
         <Bell class="w-3.5 h-3.5 shrink-0" />
-        <span class="truncate">Aktivér påmindelser</span>
+        <span class="truncate">{{ L('Aktivér påmindelser', 'Enable reminders') }}</span>
       </button>
 
       <div
@@ -1224,7 +1246,7 @@ function removeSingleClipboardEvent(evId: string) {
       >
         <span class="flex items-center gap-1.5">
           <Smartphone class="w-3.5 h-3.5 text-blue-400" />
-          <span>Visningstilstand</span>
+          <span>{{ L('Visningstilstand', 'Display mode') }}</span>
         </span>
         <span
           class="font-semibold"

@@ -25,6 +25,7 @@ import {
 import { useCalendarStore, type CalendarAutoRefreshMinutes } from '../../stores/calendarStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 import ThemePicker from '../shared/ThemePicker.vue';
 import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
 import SuiteTopActions from '../shared/SuiteTopActions.vue';
@@ -47,23 +48,24 @@ const emit = defineEmits<{
 const store = useCalendarStore();
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { dateLocale, L } = useI18n();
 const isSearchFocused = ref(false);
 const isHelpOpen = ref(false);
 const isSyncMenuOpen = ref(false);
 
-const refreshOptions: Array<{ label: string; value: CalendarAutoRefreshMinutes }> = [
-  { label: 'Hvert 1. minut', value: 1 },
-  { label: 'Hvert 2. minut (Standard)', value: 2 },
-  { label: 'Hvert 5. minut', value: 5 },
-  { label: 'Hvert 10. minut', value: 10 },
-  { label: 'Kun manuelt', value: 0 }
-];
+const refreshOptions = computed<Array<{ label: string; value: CalendarAutoRefreshMinutes }>>(() => [
+  { label: L('Hvert 1. minut', 'Every 1 minute'), value: 1 },
+  { label: L('Hvert 2. minut (Standard)', 'Every 2 minutes (Default)'), value: 2 },
+  { label: L('Hvert 5. minut', 'Every 5 minutes'), value: 5 },
+  { label: L('Hvert 10. minut', 'Every 10 minutes'), value: 10 },
+  { label: L('Kun manuelt', 'Manual only'), value: 0 }
+]);
 
 const formattedLastSyncedAt = computed(() => {
   if (!store.lastSyncedAt) return '';
   const dt = new Date(store.lastSyncedAt);
   if (isNaN(dt.getTime())) return '';
-  return dt.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+  return dt.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
 });
 
 const showSearchDropdown = computed(
@@ -95,11 +97,11 @@ function formatShortDateTime(ev: CalendarEvent): string {
   const dt = new Date(ev.start);
   if (ev.allDay) {
     return (
-      dt.toLocaleDateString('da-DK', { day: '2-digit', month: 'short', year: 'numeric' }) +
-      ' (Heldag)'
+      dt.toLocaleDateString(dateLocale.value, { day: '2-digit', month: 'short', year: 'numeric' }) +
+      L(' (Heldag)', ' (All-day)')
     );
   }
-  return dt.toLocaleString('da-DK', {
+  return dt.toLocaleString(dateLocale.value, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -129,7 +131,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
       <button
         type="button"
         class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
-        :title="props.sidebarCollapsed ? 'Vis sidepanel' : 'Skjul sidepanel (mere plads til kalenderen)'"
+        :title="props.sidebarCollapsed ? L('Vis sidepanel', 'Show sidebar') : L('Skjul sidepanel (mere plads til kalenderen)', 'Hide sidebar (more space for calendar)')"
         @click="emit('toggle-sidebar')"
       >
         <PanelLeftOpen v-if="props.sidebarCollapsed" class="w-4 h-4 text-blue-400" />
@@ -144,15 +146,15 @@ function formatShortDateTime(ev: CalendarEvent): string {
         </div>
         <div>
           <div class="font-bold text-slate-100 leading-tight tracking-tight flex items-center gap-2">
-            {{ store.session?.shareLabel || 'Delt Kalender' }}
+            {{ store.session?.shareLabel || L('Delt Kalender', 'Shared Calendar') }}
             <span
               class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-500/30"
             >
-              <Lock class="w-2.5 h-2.5" /> Kun visning (Delt link)
+              <Lock class="w-2.5 h-2.5" /> {{ L('Kun visning (Delt link)', 'View only (Shared link)') }}
             </span>
           </div>
           <p class="text-[11px] text-slate-400 hidden sm:block">
-            Delt af {{ store.session?.username }}
+            {{ L('Delt af', 'Shared by') }} {{ store.session?.username }}
           </p>
         </div>
       </div>
@@ -166,13 +168,13 @@ function formatShortDateTime(ev: CalendarEvent): string {
           class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
           @click="emit('today')"
         >
-          I dag
+          {{ L('I dag', 'Today') }}
         </button>
         <div class="flex items-center bg-slate-800/80 rounded-lg border border-slate-700/80 p-0.5">
           <button
             type="button"
             class="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition"
-            title="Forrige periode"
+            :title="L('Forrige periode', 'Previous period')"
             @click="emit('prev')"
           >
             <ChevronLeft class="w-4 h-4" />
@@ -180,7 +182,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           <button
             type="button"
             class="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition"
-            title="Næste periode"
+            :title="L('Næste periode', 'Next period')"
             @click="emit('next')"
           >
             <ChevronRight class="w-4 h-4" />
@@ -199,7 +201,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         <input
           v-model="store.searchQuery"
           type="text"
-          placeholder="Lyn-søg i kalenderen (titel, lokation)..."
+          :placeholder="L('Lyn-søg i kalenderen (titel, lokation)...', 'Quick-search calendar (title, location)...')"
           class="w-full pl-9 pr-8 py-1.5 text-sm rounded-xl text-slate-100 focus:outline-none transition"
           :class="
             currentTheme.wallpaper
@@ -227,7 +229,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           v-if="store.searchResults.length === 0"
           class="p-4 text-xs text-slate-400 text-center"
         >
-          Ingen begivenheder matcher "{{ store.searchQuery }}"
+          {{ L(`Ingen begivenheder matcher "${store.searchQuery}"`, `No events match "${store.searchQuery}"`) }}
         </div>
         <div
           v-for="ev in store.searchResults"
@@ -253,20 +255,20 @@ function formatShortDateTime(ev: CalendarEvent): string {
             <button
               type="button"
               class="px-2 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600 border border-blue-500/40 text-blue-300 hover:text-white text-[10.5px] font-semibold transition"
-              title="Hop til dagen i kalenderen"
+              :title="L('Hop til dagen i kalenderen', 'Jump to day in calendar')"
               @mousedown.stop.prevent="goToSearchResultDay(ev)"
             >
-              Gå til dag
+              {{ L('Gå til dag', 'Go to day') }}
             </button>
             <button
               v-if="!store.isCalendarReadOnly(ev.calendarId)"
               type="button"
               class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10.5px] font-medium transition"
-              title="Åbn og redigér begivenheden"
+              :title="L('Åbn og redigér begivenheden', 'Open and edit event')"
               @mousedown.stop.prevent="editSearchResult(ev)"
             >
               <Pencil class="w-3 h-3" />
-              <span>Redigér</span>
+              <span>{{ L('Redigér', 'Edit') }}</span>
             </button>
           </div>
         </div>
@@ -280,11 +282,11 @@ function formatShortDateTime(ev: CalendarEvent): string {
         type="button"
         :disabled="store.undoStack.length === 0"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
-        title="Fortryd seneste handling (Ctrl+Z)"
+        :title="L('Fortryd seneste handling (Ctrl+Z)', 'Undo last action (Ctrl+Z)')"
         @click="store.triggerUndo()"
       >
         <Undo2 class="w-3.5 h-3.5" />
-        <span class="hidden 2xl:inline">Fortryd</span>
+        <span class="hidden 2xl:inline">{{ L('Fortryd', 'Undo') }}</span>
         <span
           v-if="store.undoStack.length > 0"
           class="px-1.5 py-0.2 rounded-full bg-blue-500/30 text-blue-300 text-[10px]"
@@ -304,7 +306,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'multiMonthYear' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'multiMonthYear')"
         >
-          År
+          {{ L('År', 'Year') }}
         </button>
         <button
           type="button"
@@ -312,7 +314,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'dayGridMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'dayGridMonth')"
         >
-          Måned
+          {{ L('Måned', 'Month') }}
         </button>
         <button
           type="button"
@@ -320,7 +322,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'timeGridWeek' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'timeGridWeek')"
         >
-          Uge
+          {{ L('Uge', 'Week') }}
         </button>
         <button
           type="button"
@@ -328,7 +330,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'timeGridDay' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'timeGridDay')"
         >
-          Dag
+          {{ L('Dag', 'Day') }}
         </button>
         <button
           type="button"
@@ -336,7 +338,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'listMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'listMonth')"
         >
-          Liste
+          {{ L('Liste', 'List') }}
         </button>
       </div>
 
@@ -344,11 +346,11 @@ function formatShortDateTime(ev: CalendarEvent): string {
         v-if="!store.isPublicShareMode"
         type="button"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
-        title="Del kalender med 3. part via offentligt Read-Only link"
+        :title="L('Del kalender med 3. part via offentligt Read-Only link', 'Share calendar with third parties via public Read-Only link')"
         @click="store.openShareModal()"
       >
         <Share2 class="w-3.5 h-3.5 text-blue-400" />
-        <span class="hidden 2xl:inline">Del</span>
+        <span class="hidden 2xl:inline">{{ L('Del', 'Share') }}</span>
       </button>
 
       <ThemePicker variant="topbar" />
@@ -357,7 +359,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         <button
           type="button"
           class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-          title="Hurtige genveje & hjælp"
+          :title="L('Hurtige genveje & hjælp', 'Keyboard shortcuts & help')"
           @click="isHelpOpen = !isHelpOpen"
         >
           <HelpCircle class="w-4 h-4 text-blue-400" />
@@ -375,7 +377,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <span class="flex items-center gap-1.5 font-bold text-slate-100">
               <Keyboard class="w-4 h-4 text-blue-400" />
-              Hurtige Genveje &amp; Hjælp
+              {{ L('Hurtige Genveje & Hjælp', 'Keyboard Shortcuts & Help') }}
             </span>
             <button
               type="button"
@@ -387,30 +389,30 @@ function formatShortDateTime(ev: CalendarEvent): string {
           </div>
 
           <div class="grid grid-cols-2 gap-y-2 text-[11px] text-slate-300">
-            <span>Skift Mail / Kalender / Kontakter:</span>
+            <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-            <span>Kopiér begivenhed:</span>
+            <span>{{ L('Kopiér begivenhed:', 'Copy event:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + C</kbd>
-            <span>Klip begivenhed:</span>
+            <span>{{ L('Klip begivenhed:', 'Cut event:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + X</kbd>
-            <span>Indsæt på valgt dag:</span>
+            <span>{{ L('Indsæt på valgt dag:', 'Paste on selected date:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + V</kbd>
-            <span>Fortryd handling:</span>
+            <span>{{ L('Fortryd handling:', 'Undo action:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Z</kbd>
-            <span>Slet til papirkurv:</span>
+            <span>{{ L('Slet til papirkurv:', 'Move to Trash:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Delete</kbd>
-            <span>Markér flere aftaler:</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Klik</kbd>
-            <span>Opret / Redigér:</span>
-            <span class="justify-self-end text-[10px] text-slate-400">Dobbeltklik</span>
-            <span>Kontekstmenu:</span>
-            <span class="justify-self-end text-[10px] text-slate-400">Højreklik</span>
+            <span>{{ L('Markér flere aftaler:', 'Select multiple events:') }}</span>
+            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">{{ L('Ctrl + Klik', 'Ctrl + Click') }}</kbd>
+            <span>{{ L('Opret / Redigér:', 'Create / Edit:') }}</span>
+            <span class="justify-self-end text-[10px] text-slate-400">{{ L('Dobbeltklik', 'Double-click') }}</span>
+            <span>{{ L('Kontekstmenu:', 'Context menu:') }}</span>
+            <span class="justify-self-end text-[10px] text-slate-400">{{ L('Højreklik', 'Right-click') }}</span>
           </div>
 
           <div class="pt-2 border-t border-slate-800 flex items-start gap-2 text-[11px] text-slate-400">
             <ShieldCheck class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
             <span>
-              <strong class="text-slate-200">Mødesikkerhed aktiv:</strong> Møder med andre inviterede deltagere spærres automatisk for <code class="text-slate-300">Ctrl+C</code>.
+              <strong class="text-slate-200">{{ L('Mødesikkerhed aktiv:', 'Meeting safeguard active:') }}</strong> {{ L('Møder med andre inviterede deltagere spærres automatisk for', 'Meetings with invited attendees automatically lock') }} <code class="text-slate-300">Ctrl+C</code>.
             </span>
           </div>
         </div>
@@ -421,7 +423,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         v-if="store.isPublicShareMode"
         type="button"
         class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-        :title="store.isOnline ? 'Online — Klik for at opdatere nu' : 'Offline'"
+        :title="store.isOnline ? L('Online — Klik for at opdatere nu', 'Online — Click to refresh now') : 'Offline'"
         @click="store.syncWithServer(false)"
       >
         <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
@@ -433,7 +435,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         <button
           type="button"
           class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-          :title="store.isOnline ? 'Online — Klik for synkronisering og auto-opdatering' : 'Offline — Ændringer gemmes i kø i IndexedDB'"
+          :title="store.isOnline ? L('Online — Klik for synkronisering og auto-opdatering', 'Online — Click for sync and auto-refresh') : L('Offline — Ændringer gemmes i kø i IndexedDB', 'Offline — Changes queued in IndexedDB')"
           @click="isSyncMenuOpen = !isSyncMenuOpen"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
@@ -449,7 +451,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
             v-else
             class="px-1.5 py-0.2 rounded-full bg-slate-700 text-slate-400 text-[10px]"
           >
-            Manuel
+            {{ L('Manuel', 'Manual') }}
           </span>
           <span
             v-if="store.syncQueue.length > 0"
@@ -472,10 +474,10 @@ function formatShortDateTime(ev: CalendarEvent): string {
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <span class="flex items-center gap-1.5 font-bold text-slate-100">
               <Clock class="w-3.5 h-3.5 text-blue-400" />
-              Synkronisering &amp; Interval
+              {{ L('Synkronisering & Interval', 'Sync & Interval') }}
             </span>
             <span v-if="formattedLastSyncedAt" class="text-[10px] text-slate-400">
-              Sidst: {{ formattedLastSyncedAt }}
+              {{ L('Sidst:', 'Last:') }} {{ formattedLastSyncedAt }}
             </span>
           </div>
 
@@ -486,12 +488,12 @@ function formatShortDateTime(ev: CalendarEvent): string {
             @click="store.syncWithServer(false); isSyncMenuOpen = false"
           >
             <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': store.isSyncing }" />
-            <span>{{ store.isSyncing ? 'Synkroniserer...' : 'Synkronisér kalendere nu' }}</span>
+            <span>{{ store.isSyncing ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér kalendere nu', 'Sync calendars now') }}</span>
           </button>
 
           <div class="pt-1 space-y-1">
             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-              Automatisk opdatering
+              {{ L('Automatisk opdatering', 'Auto refresh') }}
             </div>
             <button
               v-for="opt in refreshOptions"
@@ -517,7 +519,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         @click="store.openCreateEventModal()"
       >
         <Plus class="w-4 h-4" />
-        <span class="hidden sm:inline">Ny begivenhed</span>
+        <span class="hidden sm:inline">{{ L('Ny begivenhed', 'New event') }}</span>
       </button>
 
       <SuiteTopActions v-if="!store.isPublicShareMode" />
@@ -545,7 +547,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         <button
           type="button"
           class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition shrink-0"
-          :title="props.sidebarCollapsed ? 'Vis sidepanel' : 'Skjul sidepanel'"
+          :title="props.sidebarCollapsed ? L('Vis sidepanel', 'Show sidebar') : L('Skjul sidepanel', 'Hide sidebar')"
           @click="emit('toggle-sidebar')"
         >
           <PanelLeftOpen v-if="props.sidebarCollapsed" class="w-4 h-4 text-blue-400" />
@@ -556,7 +558,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           <button
             type="button"
             class="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition"
-            title="Forrige periode"
+            :title="L('Forrige periode', 'Previous period')"
             @click="emit('prev')"
           >
             <ChevronLeft class="w-3.5 h-3.5" />
@@ -564,7 +566,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           <button
             type="button"
             class="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition"
-            title="Næste periode"
+            :title="L('Næste periode', 'Next period')"
             @click="emit('next')"
           >
             <ChevronRight class="w-3.5 h-3.5" />
@@ -581,7 +583,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           v-if="store.isPublicShareMode"
           type="button"
           class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1 text-xs"
-          :title="store.isOnline ? 'Online — Klik for at opdatere nu' : 'Offline'"
+          :title="store.isOnline ? L('Online — Klik for at opdatere nu', 'Online — Click to refresh now') : 'Offline'"
           @click="store.syncWithServer(false)"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
@@ -592,7 +594,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           <button
             type="button"
             class="px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1 text-xs"
-            :title="store.isOnline ? 'Synkronisering og auto-opdatering' : 'Offline'"
+            :title="store.isOnline ? L('Synkronisering og auto-opdatering', 'Sync and auto-refresh') : 'Offline'"
             @click="isSyncMenuOpen = !isSyncMenuOpen"
           >
             <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
@@ -607,7 +609,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
               v-else
               class="px-1.5 py-0.2 rounded-full bg-slate-700 text-slate-400 text-[10px]"
             >
-              Man.
+              {{ L('Man.', 'Man.') }}
             </span>
           </button>
 
@@ -624,10 +626,10 @@ function formatShortDateTime(ev: CalendarEvent): string {
             <div class="flex items-center justify-between border-b border-slate-800 pb-2">
               <span class="flex items-center gap-1.5 font-bold text-slate-100">
                 <Clock class="w-3.5 h-3.5 text-blue-400" />
-                Synkronisering &amp; Interval
+                {{ L('Synkronisering & Interval', 'Sync & Interval') }}
               </span>
               <span v-if="formattedLastSyncedAt" class="text-[10px] text-slate-400">
-                Sidst: {{ formattedLastSyncedAt }}
+                {{ L('Sidst:', 'Last:') }} {{ formattedLastSyncedAt }}
               </span>
             </div>
 
@@ -638,12 +640,12 @@ function formatShortDateTime(ev: CalendarEvent): string {
               @click="store.syncWithServer(false); isSyncMenuOpen = false"
             >
               <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': store.isSyncing }" />
-              <span>{{ store.isSyncing ? 'Synkroniserer...' : 'Synkronisér kalendere nu' }}</span>
+              <span>{{ store.isSyncing ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér kalendere nu', 'Sync calendars now') }}</span>
             </button>
 
             <div class="pt-1 space-y-1">
               <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-                Automatisk opdatering
+                {{ L('Automatisk opdatering', 'Auto refresh') }}
               </div>
               <button
                 v-for="opt in refreshOptions"
@@ -666,7 +668,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           v-if="!store.isPublicShareMode"
           type="button"
           class="p-2 rounded-lg dav-theme-btn text-xs font-semibold shadow-sm transition"
-          title="Opret ny begivenhed"
+          :title="L('Opret ny begivenhed', 'Create new event')"
           @click="store.openCreateEventModal()"
         >
           <Plus class="w-4 h-4" />
@@ -683,7 +685,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         class="px-2.5 py-1.5 text-[11.5px] font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition shrink-0"
         @click="emit('today')"
       >
-        I dag
+        {{ L('I dag', 'Today') }}
       </button>
 
       <div
@@ -696,7 +698,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'multiMonthYear' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'multiMonthYear')"
         >
-          År
+          {{ L('År', 'Year') }}
         </button>
         <button
           type="button"
@@ -704,7 +706,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'dayGridMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'dayGridMonth')"
         >
-          Måned
+          {{ L('Måned', 'Month') }}
         </button>
         <button
           type="button"
@@ -712,7 +714,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'timeGridWeek' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'timeGridWeek')"
         >
-          Uge
+          {{ L('Uge', 'Week') }}
         </button>
         <button
           type="button"
@@ -720,7 +722,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'timeGridDay' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'timeGridDay')"
         >
-          Dag
+          {{ L('Dag', 'Day') }}
         </button>
         <button
           type="button"
@@ -728,7 +730,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
           :class="store.currentView === 'listMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="emit('change-view', 'listMonth')"
         >
-          Liste
+          {{ L('Liste', 'List') }}
         </button>
       </div>
 

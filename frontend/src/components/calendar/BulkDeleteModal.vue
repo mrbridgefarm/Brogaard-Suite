@@ -2,9 +2,11 @@
 import { ref, computed, watch } from 'vue';
 import { Trash2, X, Calendar as CalendarIcon, Search, AlertTriangle, CheckSquare, Square } from 'lucide-vue-next';
 import { useCalendarStore, toDateOnlyString } from '../../stores/calendarStore';
+import { useI18n } from '../../i18n';
 import type { CalendarEvent } from '../../types/calendar';
 
 const store = useCalendarStore();
+const { dateLocale, L } = useI18n();
 
 const selectedCalendarId = ref<string>('ALL');
 const cutoffDate = ref<string>(getOffsetDateStr(-90)); // Standard: ældre end 3 måneder
@@ -111,7 +113,7 @@ function toggleSelectAll() {
 function formatEventDate(ev: CalendarEvent): string {
   const d = new Date(ev.start);
   if (Number.isNaN(d.getTime())) return ev.start.slice(0, 10);
-  return d.toLocaleDateString('da-DK', {
+  return d.toLocaleDateString(dateLocale.value, {
     year: 'numeric',
     month: 'short',
     day: '2-digit'
@@ -123,8 +125,14 @@ async function handleConfirmBulkDelete() {
   if (ids.length === 0) return;
 
   const confirmMsg = moveToTrash.value
-    ? `Er du sikker på, at du vil slette ${ids.length} gamle begivenheder og flytte dem til 30-dages papirkurven?`
-    : `Er du sikker på, at du vil slette ${ids.length} gamle begivenheder PERMANENT?\n\nDette kan ikke fortrydes.`;
+    ? L(
+        `Er du sikker på, at du vil slette ${ids.length} gamle begivenheder og flytte dem til 30-dages papirkurven?`,
+        `Are you sure you want to delete ${ids.length} old events and move them to the 30-day trash?`
+      )
+    : L(
+        `Er du sikker på, at du vil slette ${ids.length} gamle begivenheder PERMANENT?\n\nDette kan ikke fortrydes.`,
+        `Are you sure you want to delete ${ids.length} old events PERMANENTLY?\n\nThis cannot be undone.`
+      );
 
   if (!window.confirm(confirmMsg)) return;
 
@@ -154,10 +162,10 @@ async function handleConfirmBulkDelete() {
             </div>
             <div>
               <h3 class="text-base font-bold text-slate-100 leading-tight">
-                Bulk-oprydning i gamle begivenheder
+                {{ L('Bulk-oprydning i gamle begivenheder', 'Bulk Clean Up Old Events') }}
               </h3>
               <p class="text-[11px] text-slate-400">
-                Find og slet gamle begivenheder før en valgt dato på tværs af dine kalendere
+                {{ L('Find og slet gamle begivenheder før en valgt dato på tværs af dine kalendere', 'Find and delete old events before a chosen date across your calendars') }}
               </p>
             </div>
           </div>
@@ -176,7 +184,7 @@ async function handleConfirmBulkDelete() {
           <!-- Hurtigvalg af skæringsdato -->
           <div>
             <label class="block text-slate-300 font-semibold mb-1.5">
-              Hurtigvalg af periode (slet alt før):
+              {{ L('Hurtigvalg af periode (slet alt før):', 'Quick period preset (delete everything before):') }}
             </label>
             <div class="flex flex-wrap gap-1.5">
               <button
@@ -184,42 +192,42 @@ async function handleConfirmBulkDelete() {
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
                 @click="setPreset('TODAY')"
               >
-                Før i dag
+                {{ L('Før i dag', 'Before today') }}
               </button>
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
                 @click="setPreset('1M')"
               >
-                Ældre end 1 måned
+                {{ L('Ældre end 1 måned', 'Older than 1 month') }}
               </button>
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
                 @click="setPreset('3M')"
               >
-                Ældre end 3 måneder
+                {{ L('Ældre end 3 måneder', 'Older than 3 months') }}
               </button>
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
                 @click="setPreset('6M')"
               >
-                Ældre end 6 måneder
+                {{ L('Ældre end 6 måneder', 'Older than 6 months') }}
               </button>
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
                 @click="setPreset('YEAR_START')"
               >
-                Før i år (1. jan)
+                {{ L('Før i år (1. jan)', 'Before this year (Jan 1)') }}
               </button>
               <button
                 type="button"
                 class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium transition"
                 @click="setPreset('1Y')"
               >
-                Ældre end 1 år
+                {{ L('Ældre end 1 år', 'Older than 1 year') }}
               </button>
             </div>
           </div>
@@ -227,12 +235,12 @@ async function handleConfirmBulkDelete() {
           <!-- Filtre: Kalender + Dato + Søgeord -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-slate-300 font-medium mb-1">Kalender</label>
+              <label class="block text-slate-300 font-medium mb-1">{{ L('Kalender', 'Calendar') }}</label>
               <select
                 v-model="selectedCalendarId"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               >
-                <option value="ALL">Alle egne kalendere ({{ store.writableCalendars.length }})</option>
+                <option value="ALL">{{ L(`Alle egne kalendere (${store.writableCalendars.length})`, `All own calendars (${store.writableCalendars.length})`) }}</option>
                 <option
                   v-for="cal in store.writableCalendars"
                   :key="cal.id"
@@ -246,7 +254,7 @@ async function handleConfirmBulkDelete() {
             <div>
               <label class="flex items-center gap-1 text-slate-300 font-medium mb-1">
                 <CalendarIcon class="w-3.5 h-3.5 text-blue-400" />
-                Slet begivenheder før dato
+                {{ L('Slet begivenheder før dato', 'Delete events before date') }}
               </label>
               <input
                 v-model="cutoffDate"
@@ -258,12 +266,12 @@ async function handleConfirmBulkDelete() {
             <div>
               <label class="flex items-center gap-1 text-slate-300 font-medium mb-1">
                 <Search class="w-3.5 h-3.5 text-blue-400" />
-                Valgfrit tekstfilter
+                {{ L('Valgfrit tekstfilter', 'Optional text filter') }}
               </label>
               <input
                 v-model="titleFilter"
                 type="text"
-                placeholder="Alle titler (eller søg)..."
+                :placeholder="L('Alle titler (eller søg)...', 'All titles (or search)...')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -278,11 +286,11 @@ async function handleConfirmBulkDelete() {
                 class="rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-0"
               />
               <span class="text-slate-200 font-medium">
-                Gem en kopi i den lokale 30-dages papirkurv
+                {{ L('Gem en kopi i den lokale 30-dages papirkurv', 'Keep a copy in the local 30-day trash') }}
               </span>
             </label>
             <span class="text-[11px] text-slate-400">
-              {{ moveToTrash ? 'Kan gendannes i 30 dage' : 'Slettes permanent med det samme' }}
+              {{ moveToTrash ? L('Kan gendannes i 30 dage', 'Recoverable for 30 days') : L('Slettes permanent med det samme', 'Deleted permanently immediately') }}
             </span>
           </div>
 
@@ -290,10 +298,10 @@ async function handleConfirmBulkDelete() {
           <div class="space-y-2">
             <div class="flex items-center justify-between">
               <span class="font-semibold text-slate-200">
-                Fundne begivenheder før {{ cutoffDate }}:
+                {{ L('Fundne begivenheder før', 'Events found before') }} {{ cutoffDate }}:
                 <strong class="text-rose-400 ml-1">{{ selectedToDeleteIds.length }}</strong>
                 <span v-if="excludedIds.size > 0" class="text-slate-400 font-normal">
-                  (af {{ matchingEvents.length }} fundne)
+                  ({{ L(`af ${matchingEvents.length} fundne`, `of ${matchingEvents.length} found`) }})
                 </span>
               </span>
 
@@ -303,7 +311,7 @@ async function handleConfirmBulkDelete() {
                 class="text-[11px] text-blue-400 hover:text-blue-300 font-medium"
                 @click="toggleSelectAll"
               >
-                {{ excludedIds.size === 0 ? 'Fravælg alle' : 'Vælg alle' }}
+                {{ excludedIds.size === 0 ? L('Fravælg alle', 'Deselect all') : L('Vælg alle', 'Select all') }}
               </button>
             </div>
 
@@ -311,7 +319,7 @@ async function handleConfirmBulkDelete() {
               v-if="matchingEvents.length === 0"
               class="p-6 rounded-xl bg-slate-950/60 border border-slate-800 text-center text-slate-400"
             >
-              Ingen begivenheder fundet før {{ cutoffDate }}.
+              {{ L(`Ingen begivenheder fundet før ${cutoffDate}.`, `No events found before ${cutoffDate}.`) }}
             </div>
 
             <div
@@ -342,7 +350,7 @@ async function handleConfirmBulkDelete() {
 
                 <div class="flex items-center gap-2 shrink-0 text-[11px] text-slate-400">
                   <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                    {{ store.getCalendarById(ev.calendarId)?.name || 'Kalender' }}
+                    {{ store.getCalendarById(ev.calendarId)?.name || L('Kalender', 'Calendar') }}
                   </span>
                   <span>{{ formatEventDate(ev) }}</span>
                 </div>
@@ -352,7 +360,7 @@ async function handleConfirmBulkDelete() {
                 v-if="matchingEvents.length > 200"
                 class="px-3 py-2 text-center text-[11px] text-slate-400 bg-slate-900/60"
               >
-                ... og {{ matchingEvents.length - 200 }} flere gamle begivenheder
+                {{ L(`... og ${matchingEvents.length - 200} flere gamle begivenheder`, `... and ${matchingEvents.length - 200} more old events`) }}
               </div>
             </div>
           </div>
@@ -362,7 +370,7 @@ async function handleConfirmBulkDelete() {
         <div class="px-5 py-3.5 border-t border-slate-800 bg-slate-950/60 flex items-center justify-between gap-3">
           <div class="flex items-center gap-1.5 text-[11px] text-amber-300/90">
             <AlertTriangle class="w-4 h-4 shrink-0" />
-            <span>Abonnerede og skrivebeskyttede kalendere berøres aldrig.</span>
+            <span>{{ L('Abonnerede og skrivebeskyttede kalendere berøres aldrig.', 'Subscribed and read-only calendars are never affected.') }}</span>
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
@@ -371,7 +379,7 @@ async function handleConfirmBulkDelete() {
               class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
               @click="store.isBulkDeleteModalOpen = false"
             >
-              Annullér
+              {{ L('Annullér', 'Cancel') }}
             </button>
             <button
               type="button"
@@ -383,8 +391,8 @@ async function handleConfirmBulkDelete() {
               <span>
                 {{
                   isDeleting
-                    ? 'Sletter...'
-                    : `Slet ${selectedToDeleteIds.length} begivenhed(er)`
+                    ? L('Sletter...', 'Deleting...')
+                    : L(`Slet ${selectedToDeleteIds.length} begivenhed(er)`, `Delete ${selectedToDeleteIds.length} event(s)`)
                 }}
               </span>
             </button>

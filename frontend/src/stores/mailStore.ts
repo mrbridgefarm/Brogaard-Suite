@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { db } from '../db/database';
 import { useSuiteStore } from './suiteStore';
+import { L, dateLocale } from '../i18n';
 import type {
   MailFolder,
   MailHeader,
@@ -237,7 +238,24 @@ export const useMailStore = defineStore('mail', () => {
   });
 
   function getFolderDisplayName(folderPath: string): string {
-    return folders.value.find((f) => f.path === folderPath)?.name || folderPath;
+    const folder = folders.value.find((f) => f.path === folderPath);
+    if (!folder) return folderPath;
+    switch (folder.specialUse) {
+      case 'inbox':
+        return L('Indbakke', 'Inbox');
+      case 'sent':
+        return L('Sendt', 'Sent');
+      case 'drafts':
+        return L('Kladder', 'Drafts');
+      case 'trash':
+        return L('Papirkurv', 'Trash');
+      case 'archive':
+        return L('Arkiv', 'Archive');
+      case 'junk':
+        return 'Spam';
+      default:
+        return folder.name || folderPath;
+    }
   }
 
   function isDraftMessage(msg?: MailHeader | MailDetail | null): boolean {
@@ -307,11 +325,18 @@ export const useMailStore = defineStore('mail', () => {
     localStorage.setItem(AUTO_REFRESH_KEY, String(minutes));
     setupAutoRefreshTimer();
     if (minutes === 0) {
-      notify('Auto-opdatering slået fra', 'E-mails opdateres nu kun ved manuelt klik.', 'info');
+      notify(
+        L('Auto-opdatering slået fra', 'Auto refresh disabled'),
+        L('E-mails opdateres nu kun ved manuelt klik.', 'Emails now update only when clicked manually.'),
+        'info'
+      );
     } else {
       notify(
-        'Auto-opdatering aktiv',
-        `Tjekker automatisk for nye e-mails hvert ${minutes}. minut.`,
+        L('Auto-opdatering aktiv', 'Auto refresh active'),
+        L(
+          `Tjekker automatisk for nye e-mails hvert ${minutes}. minut.`,
+          `Automatically checks for new emails every ${minutes} minute(s).`
+        ),
         'success'
       );
     }
@@ -419,7 +444,7 @@ export const useMailStore = defineStore('mail', () => {
       }
 
       await loadFolderMessages(activeFolderPath.value, true, true);
-      lastSyncedAt.value = new Date().toLocaleTimeString('da-DK', {
+      lastSyncedAt.value = new Date().toLocaleTimeString(dateLocale.value, {
         hour: '2-digit',
         minute: '2-digit'
       });
@@ -428,15 +453,23 @@ export const useMailStore = defineStore('mail', () => {
       if (isAutoBackground && prevIds.size > 0) {
         const newArrivals = messages.value.filter((m) => !prevIds.has(m.id) && !m.seen);
         if (newArrivals.length > 0) {
-          notify(`Ny e-mail (${newArrivals.length})`, newArrivals[0].subject, 'info');
+          notify(L(`Ny e-mail (${newArrivals.length})`, `New email (${newArrivals.length})`), newArrivals[0].subject, 'info');
         }
       } else if (!silent) {
-        notify('Synkroniseret', 'Mapper og e-mails er opdateret fra IMAP-serveren.', 'success');
+        notify(
+          L('Synkroniseret', 'Synced'),
+          L('Mapper og e-mails er opdateret fra IMAP-serveren.', 'Folders and emails updated from the IMAP server.'),
+          'success'
+        );
       }
     } catch (err: any) {
       suiteStore.reportMailcowStatus(false);
       if (!silent) {
-        notify('Synkroniseringsfejl', err?.message || 'Kunne ikke kontakte IMAP-serveren.', 'error');
+        notify(
+          L('Synkroniseringsfejl', 'Sync error'),
+          err?.message || L('Kunne ikke kontakte IMAP-serveren.', 'Could not contact the IMAP server.'),
+          'error'
+        );
       }
     } finally {
       isSyncing.value = false;
@@ -529,7 +562,11 @@ export const useMailStore = defineStore('mail', () => {
     } catch (err: any) {
       suiteStore.reportMailcowStatus(false);
       if (!silent && !loadedFromCache) {
-        notify('Kunne ikke hente mappe', err?.message || 'Fejl ved læsning af IMAP-mappe.', 'error');
+        notify(
+          L('Kunne ikke hente mappe', 'Could not load folder'),
+          err?.message || L('Fejl ved læsning af IMAP-mappe.', 'Error reading IMAP folder.'),
+          'error'
+        );
       }
     } finally {
       isSyncing.value = false;
@@ -579,8 +616,8 @@ export const useMailStore = defineStore('mail', () => {
       return grew && res.messages.length > 0;
     } catch (err: any) {
       notify(
-        'Kunne ikke indlæse flere',
-        err?.message || 'Fejl ved hentning af ældre e-mails.',
+        L('Kunne ikke indlæse flere', 'Could not load more'),
+        err?.message || L('Fejl ved hentning af ældre e-mails.', 'Error fetching older emails.'),
         'error'
       );
       return false;
@@ -619,13 +656,21 @@ export const useMailStore = defineStore('mail', () => {
     const targetPath = folderPath || activeFolderPath.value;
     const folderObj = folders.value.find((f) => f.path === targetPath);
     if (!folderObj || (folderObj.specialUse !== 'trash' && folderObj.specialUse !== 'junk')) {
-      notify('Ikke tilladt', 'Kun Papirkurv og Spam kan tømmes helt.', 'warning');
+      notify(
+        L('Ikke tilladt', 'Not allowed'),
+        L('Kun Papirkurv og Spam kan tømmes helt.', 'Only Trash and Spam can be emptied completely.'),
+        'warning'
+      );
       return;
     }
+    const displayName = getFolderDisplayName(folderObj.path);
     const countLabel =
-      folderObj.totalMessages > 0 ? ` (${folderObj.totalMessages} e-mail(s))` : '';
+      folderObj.totalMessages > 0 ? ` (${folderObj.totalMessages} ${L('e-mail(s)', 'email(s)')})` : '';
     const confirmed = window.confirm(
-      `Tøm "${folderObj.name}"${countLabel}?\n\nAlle e-mails i mappen slettes permanent og kan ikke fortrydes.`
+      L(
+        `Tøm "${displayName}"${countLabel}?\n\nAlle e-mails i mappen slettes permanent og kan ikke fortrydes.`,
+        `Empty "${displayName}"${countLabel}?\n\nAll emails in this folder will be permanently deleted and cannot be undone.`
+      )
     );
     if (!confirmed) return;
 
@@ -652,13 +697,17 @@ export const useMailStore = defineStore('mail', () => {
       }
 
       notify(
-        folderObj.specialUse === 'trash' ? 'Papirkurv tømt' : 'Spam tømt',
-        `${res.deletedCount} e-mail(s) blev slettet permanent.`,
+        folderObj.specialUse === 'trash' ? L('Papirkurv tømt', 'Trash emptied') : L('Spam tømt', 'Spam emptied'),
+        L(`${res.deletedCount} e-mail(s) blev slettet permanent.`, `${res.deletedCount} email(s) permanently deleted.`),
         'success'
       );
       void fetchFoldersApi().then((f) => (folders.value = f));
     } catch (err: any) {
-      notify('Kunne ikke tømme mappe', err?.message || 'Fejl ved tømning af mappe.', 'error');
+      notify(
+        L('Kunne ikke tømme mappe', 'Could not empty folder'),
+        err?.message || L('Fejl ved tømning af mappe.', 'Error emptying folder.'),
+        'error'
+      );
     } finally {
       isEmptyingFolder.value = false;
     }
@@ -684,15 +733,22 @@ export const useMailStore = defineStore('mail', () => {
         messages.value = res.messages;
         if (!silent) {
           notify(
-            'Søgning i alle mapper',
-            `Fandt ${res.messages.length} e-mail(s) på tværs af alle mapper (inkl. Papirkurv).`,
+            L('Søgning i alle mapper', 'Search across all folders'),
+            L(
+              `Fandt ${res.messages.length} e-mail(s) på tværs af alle mapper (inkl. Papirkurv).`,
+              `Found ${res.messages.length} email(s) across all folders (incl. Trash).`
+            ),
             'info'
           );
         }
       }
     } catch (err: any) {
       if (!silent) {
-        notify('Søgefejl', err?.message || 'Kunne ikke udføre søgning på serveren.', 'error');
+        notify(
+          L('Søgefejl', 'Search error'),
+          err?.message || L('Kunne ikke udføre søgning på serveren.', 'Could not search on the server.'),
+          'error'
+        );
       }
     } finally {
       isSyncing.value = false;
@@ -732,8 +788,8 @@ export const useMailStore = defineStore('mail', () => {
     if (!suiteStore.isOnline) {
       if (!hasCachedDetail) {
         notify(
-          'Ikke gemt til offline',
-          'Denne e-mail er endnu ikke hentet til lokal offline-visning.',
+          L('Ikke gemt til offline', 'Not saved for offline'),
+          L('Denne e-mail er endnu ikke hentet til lokal offline-visning.', 'This email has not yet been downloaded for local offline viewing.'),
           'warning'
         );
       }
@@ -767,7 +823,11 @@ export const useMailStore = defineStore('mail', () => {
     } catch (err: any) {
       suiteStore.reportMailcowStatus(false);
       if (!hasCachedDetail) {
-        notify('Fejl ved åbning af mail', err?.message || 'Kunne ikke hente beskedens indhold.', 'error');
+        notify(
+          L('Fejl ved åbning af mail', 'Error opening email'),
+          err?.message || L('Kunne ikke hente beskedens indhold.', 'Could not fetch message content.'),
+          'error'
+        );
       }
     } finally {
       isLoadingMessage.value = false;
@@ -791,8 +851,11 @@ export const useMailStore = defineStore('mail', () => {
       if (missing.length === 0) {
         await refreshOfflineCachedCount();
         notify(
-          'Allerede klar til offline',
-          `De seneste ${candidates.length} e-mail(s) i denne mappe er allerede gemt lokalt.`,
+          L('Allerede klar til offline', 'Already ready for offline'),
+          L(
+            `De seneste ${candidates.length} e-mail(s) i denne mappe er allerede gemt lokalt.`,
+            `The latest ${candidates.length} email(s) in this folder are already saved locally.`
+          ),
           'info'
         );
         return 0;
@@ -825,8 +888,11 @@ export const useMailStore = defineStore('mail', () => {
       await Promise.all(Array.from({ length: concurrency }, () => worker()));
       await refreshOfflineCachedCount();
       notify(
-        'Offline-cache opdateret',
-        `Gemte ${savedCount} e-mail(s) lokalt på denne enhed (i alt ${offlineCachedCount.value} cached).`,
+        L('Offline-cache opdateret', 'Offline cache updated'),
+        L(
+          `Gemte ${savedCount} e-mail(s) lokalt på denne enhed (i alt ${offlineCachedCount.value} cached).`,
+          `Saved ${savedCount} email(s) locally on this device (${offlineCachedCount.value} total cached).`
+        ),
         'success'
       );
       return savedCount;
@@ -947,17 +1013,24 @@ export const useMailStore = defineStore('mail', () => {
           seen: latest.previousSeen
         });
         await loadFolderMessages(activeFolderPath.value, true, true);
-        notify('Fortrudt (Ctrl+Z)', latest.label, 'info');
+        notify(L('Fortrudt (Ctrl+Z)', 'Undone (Ctrl+Z)'), latest.label, 'info');
       } else if (latest.type === 'TRANSFER' && latest.targetFolder) {
         await selectFolder(latest.targetFolder);
         notify(
-          'Åbnede mål-mappen',
-          `Beskederne ligger i "${latest.targetFolder}" og kan flyttes tilbage med Ctrl+X / Ctrl+V.`,
+          L('Åbnede mål-mappen', 'Opened target folder'),
+          L(
+            `Beskederne ligger i "${getFolderDisplayName(latest.targetFolder)}" og kan flyttes tilbage med Ctrl+X / Ctrl+V.`,
+            `Messages are in "${getFolderDisplayName(latest.targetFolder)}" and can be moved back with Ctrl+X / Ctrl+V.`
+          ),
           'info'
         );
       }
     } catch (err: any) {
-      notify('Kunne ikke fortryde', err?.message || 'Handling kunne ikke fortrydes.', 'error');
+      notify(
+        L('Kunne ikke fortryde', 'Could not undo'),
+        err?.message || L('Handling kunne ikke fortrydes.', 'Action could not be undone.'),
+        'error'
+      );
     }
   }
 
@@ -977,7 +1050,7 @@ export const useMailStore = defineStore('mail', () => {
         }
       }
       pushUndoAction({
-        label: `Markeret som ${newSeen ? 'læst' : 'ulæst'}`,
+        label: newSeen ? L('Markeret som læst', 'Marked as read') : L('Markeret som ulæst', 'Marked as unread'),
         type: 'FLAGS',
         sourceFolder: folder,
         uids,
@@ -985,7 +1058,11 @@ export const useMailStore = defineStore('mail', () => {
       });
       void fetchFoldersApi().then((f) => (folders.value = f));
     } catch (err: any) {
-      notify('Fejl', err?.message || 'Kunne ikke ændre læst-status.', 'error');
+      notify(
+        L('Fejl', 'Error'),
+        err?.message || L('Kunne ikke ændre læst-status.', 'Could not update read status.'),
+        'error'
+      );
     }
   }
 
@@ -994,7 +1071,7 @@ export const useMailStore = defineStore('mail', () => {
     try {
       const res = await markAllFolderMessagesAsReadApi(folderPath);
       const folderObj = folders.value.find((f) => f.path === folderPath);
-      const folderName = folderObj?.name || folderPath;
+      const folderName = getFolderDisplayName(folderPath);
       if (folderObj) {
         folderObj.unreadMessages = 0;
       }
@@ -1007,15 +1084,25 @@ export const useMailStore = defineStore('mail', () => {
       }
 
       notify(
-        'Mappe markeret som læst',
+        L('Mappe markeret som læst', 'Folder marked as read'),
         res.markedCount > 0
-          ? `${res.markedCount} e-mail(s) i "${folderName}" blev markeret som læst.`
-          : `Alle e-mails i "${folderName}" var allerede læst.`,
+          ? L(
+              `${res.markedCount} e-mail(s) i "${folderName}" blev markeret som læst.`,
+              `${res.markedCount} email(s) in "${folderName}" marked as read.`
+            )
+          : L(
+              `Alle e-mails i "${folderName}" var allerede læst.`,
+              `All emails in "${folderName}" were already read.`
+            ),
         'success'
       );
       void fetchFoldersApi().then((f) => (folders.value = f));
     } catch (err: any) {
-      notify('Fejl', err?.message || 'Kunne ikke markere mappen som læst.', 'error');
+      notify(
+        L('Fejl', 'Error'),
+        err?.message || L('Kunne ikke markere mappen som læst.', 'Could not mark folder as read.'),
+        'error'
+      );
     } finally {
       isSyncing.value = false;
     }
@@ -1037,7 +1124,11 @@ export const useMailStore = defineStore('mail', () => {
         }
       }
     } catch (err: any) {
-      notify('Fejl', err?.message || 'Kunne ikke ændre stjernemarkering.', 'error');
+      notify(
+        L('Fejl', 'Error'),
+        err?.message || L('Kunne ikke ændre stjernemarkering.', 'Could not update star status.'),
+        'error'
+      );
     }
   }
 
@@ -1046,7 +1137,11 @@ export const useMailStore = defineStore('mail', () => {
       explicitMessages || messages.value.filter((m) => selectedMessageIds.value.includes(m.id));
 
     if (selected.length === 0) {
-      notify('Ingen e-mails valgt', 'Klik på én eller flere e-mails først.', 'warning');
+      notify(
+        L('Ingen e-mails valgt', 'No emails selected'),
+        L('Klik på én eller flere e-mails først.', 'Click one or more emails first.'),
+        'warning'
+      );
       return;
     }
 
@@ -1058,9 +1153,12 @@ export const useMailStore = defineStore('mail', () => {
 
     notify(
       mode === 'CUT'
-        ? `${selected.length} e-mail(s) klippet (Ctrl+X)`
-        : `${selected.length} e-mail(s) kopieret (Ctrl+C)`,
-      'Vælg en mål-mappe i sidepanelet og tryk Ctrl+V (eller klik Indsæt).',
+        ? L(`${selected.length} e-mail(s) klippet (Ctrl+X)`, `${selected.length} email(s) cut (Ctrl+X)`)
+        : L(`${selected.length} e-mail(s) kopieret (Ctrl+C)`, `${selected.length} email(s) copied (Ctrl+C)`),
+      L(
+        'Vælg en mål-mappe i sidepanelet og tryk Ctrl+V (eller klik Indsæt).',
+        'Select a target folder in the sidebar and press Ctrl+V (or click Paste).'
+      ),
       'info'
     );
   }
@@ -1079,7 +1177,11 @@ export const useMailStore = defineStore('mail', () => {
 
     if (!mode || clipMsgs.length === 0) return;
     if (sourceFolder === target && mode === 'CUT') {
-      notify('Samme mappe', 'Beskederne ligger allerede i denne mappe.', 'warning');
+      notify(
+        L('Samme mappe', 'Same folder'),
+        L('Beskederne ligger allerede i denne mappe.', 'These messages are already in this folder.'),
+        'warning'
+      );
       return;
     }
 
@@ -1093,16 +1195,18 @@ export const useMailStore = defineStore('mail', () => {
         mode: mode === 'CUT' ? 'MOVE' : 'COPY'
       });
 
-      const targetName = folders.value.find((f) => f.path === target)?.name || target;
+      const targetName = getFolderDisplayName(target);
       notify(
-        mode === 'CUT' ? 'E-mails flyttet (Ctrl+V)' : 'E-mails kopieret (Ctrl+V)',
-        `${uids.length} e-mail(s) blev ${mode === 'CUT' ? 'flyttet' : 'kopieret'} til "${targetName}".`,
+        mode === 'CUT' ? L('E-mails flyttet (Ctrl+V)', 'Emails moved (Ctrl+V)') : L('E-mails kopieret (Ctrl+V)', 'Emails copied (Ctrl+V)'),
+        mode === 'CUT'
+          ? L(`${uids.length} e-mail(s) blev flyttet til "${targetName}".`, `${uids.length} email(s) moved to "${targetName}".`)
+          : L(`${uids.length} e-mail(s) blev kopieret til "${targetName}".`, `${uids.length} email(s) copied to "${targetName}".`),
         'success'
       );
 
       if (mode === 'CUT') {
         pushUndoAction({
-          label: `Flyttede ${uids.length} e-mail(s) til ${targetName}`,
+          label: L(`Flyttede ${uids.length} e-mail(s) til ${targetName}`, `Moved ${uids.length} email(s) to ${targetName}`),
           type: 'TRANSFER',
           sourceFolder,
           targetFolder: target,
@@ -1113,7 +1217,11 @@ export const useMailStore = defineStore('mail', () => {
 
       await syncWithServer(true);
     } catch (err: any) {
-      notify('Fejl ved indsæt', err?.message || 'Kunne ikke overføre e-mails.', 'error');
+      notify(
+        L('Fejl ved indsæt', 'Paste error'),
+        err?.message || L('Kunne ikke overføre e-mails.', 'Could not transfer emails.'),
+        'error'
+      );
     } finally {
       isSyncing.value = false;
     }
@@ -1148,20 +1256,27 @@ export const useMailStore = defineStore('mail', () => {
       }
       selectedMessageIds.value = selectedMessageIds.value.filter((id) => !idSet.has(id));
 
-      const targetName =
-        folders.value.find((f) => f.path === targetFolderPath)?.name || targetFolderPath;
+      const targetName = getFolderDisplayName(targetFolderPath);
       pushUndoAction({
-        label: `Flyttede ${uids.length} e-mail(s) til ${targetName}`,
+        label: L(`Flyttede ${uids.length} e-mail(s) til ${targetName}`, `Moved ${uids.length} email(s) to ${targetName}`),
         type: 'TRANSFER',
         sourceFolder,
         targetFolder: targetFolderPath,
         uids
       });
 
-      notify('Flyttet', `${uids.length} e-mail(s) flyttet til "${targetName}".`, 'success');
+      notify(
+        L('Flyttet', 'Moved'),
+        L(`${uids.length} e-mail(s) flyttet til "${targetName}".`, `${uids.length} email(s) moved to "${targetName}".`),
+        'success'
+      );
       void fetchFoldersApi().then((f) => (folders.value = f));
     } catch (err: any) {
-      notify('Fejl ved flytning', err?.message || 'Kunne ikke flytte e-mails.', 'error');
+      notify(
+        L('Fejl ved flytning', 'Move error'),
+        err?.message || L('Kunne ikke flytte e-mails.', 'Could not move emails.'),
+        'error'
+      );
     } finally {
       isSyncing.value = false;
     }
@@ -1191,8 +1306,14 @@ export const useMailStore = defineStore('mail', () => {
     if (needsPermanentConfirm) {
       const confirmText =
         targets.length === 1
-          ? `Vil du slette "${targets[0].subject || '(Intet emne)'}" permanent?\n\nE-mailen flyttes IKKE til papirkurven og kan ikke gendannes.`
-          : `Vil du slette ${targets.length} e-mails permanent?\n\nDe flyttes IKKE til papirkurven og kan ikke gendannes.`;
+          ? L(
+              `Vil du slette "${targets[0].subject || '(Intet emne)'}" permanent?\n\nE-mailen flyttes IKKE til papirkurven og kan ikke gendannes.`,
+              `Permanently delete "${targets[0].subject || '(No subject)'}"?\n\nThe email will NOT be moved to Trash and cannot be recovered.`
+            )
+          : L(
+              `Vil du slette ${targets.length} e-mails permanent?\n\nDe flyttes IKKE til papirkurven og kan ikke gendannes.`,
+              `Permanently delete ${targets.length} emails?\n\nThey will NOT be moved to Trash and cannot be recovered.`
+            );
       if (!window.confirm(confirmText)) {
         return;
       }
@@ -1254,7 +1375,7 @@ export const useMailStore = defineStore('mail', () => {
       if (movedToTrashCount > 0 && deletedPermanentCount === 0) {
         if (movedBackups.length === 1) {
           pushUndoAction({
-            label: `Flyttede ${movedToTrashCount} e-mail(s) til Papirkurv`,
+            label: L(`Flyttede ${movedToTrashCount} e-mail(s) til Papirkurv`, `Moved ${movedToTrashCount} email(s) to Trash`),
             type: 'TRANSFER',
             sourceFolder: movedBackups[0].folder,
             targetFolder: lastTrashFolder,
@@ -1262,27 +1383,31 @@ export const useMailStore = defineStore('mail', () => {
           });
         }
         notify(
-          'Flyttet til Papirkurv',
-          `${movedToTrashCount} e-mail(s) blev lagt i papirkurven.`,
+          L('Flyttet til Papirkurv', 'Moved to Trash'),
+          L(`${movedToTrashCount} e-mail(s) blev lagt i papirkurven.`, `${movedToTrashCount} email(s) moved to Trash.`),
           'info'
         );
       } else if (deletedPermanentCount > 0 && movedToTrashCount === 0) {
         notify(
-          'Slettet permanent',
-          `${deletedPermanentCount} e-mail(s) blev slettet permanent uden om papirkurven.`,
+          L('Slettet permanent', 'Deleted permanently'),
+          L(`${deletedPermanentCount} e-mail(s) blev slettet permanent uden om papirkurven.`, `${deletedPermanentCount} email(s) permanently deleted.`),
           'warning'
         );
       } else {
         notify(
-          'Sletning fuldført',
-          `${movedToTrashCount} lagt i papirkurv, ${deletedPermanentCount} slettet permanent.`,
+          L('Sletning fuldført', 'Deletion complete'),
+          L(`${movedToTrashCount} lagt i papirkurv, ${deletedPermanentCount} slettet permanent.`, `${movedToTrashCount} moved to Trash, ${deletedPermanentCount} deleted permanently.`),
           'info'
         );
       }
 
       void fetchFoldersApi().then((f) => (folders.value = f));
     } catch (err: any) {
-      notify('Sletning mislykkedes', err?.message || 'Kunne ikke slette e-mails.', 'error');
+      notify(
+        L('Sletning mislykkedes', 'Delete failed'),
+        err?.message || L('Kunne ikke slette e-mails.', 'Could not delete emails.'),
+        'error'
+      );
     } finally {
       isSyncing.value = false;
     }
@@ -1322,8 +1447,8 @@ export const useMailStore = defineStore('mail', () => {
 
       pushUndoAction({
         label: isSpam
-          ? `Markerede ${uids.length} e-mail(s) som Spam`
-          : `Flyttede ${uids.length} e-mail(s) tilbage til Indbakke`,
+          ? L(`Markerede ${uids.length} e-mail(s) som Spam`, `Marked ${uids.length} email(s) as Spam`)
+          : L(`Flyttede ${uids.length} e-mail(s) tilbage til Indbakke`, `Moved ${uids.length} email(s) back to Inbox`),
         type: 'TRANSFER',
         sourceFolder: folder,
         targetFolder: res.targetFolder,
@@ -1332,21 +1457,25 @@ export const useMailStore = defineStore('mail', () => {
 
       if (isSpam) {
         notify(
-          'Markeret som Spam (Rspamd)',
-          `${uids.length} e-mail(s) blev flyttet til Spam-mappen, så Rspamd lærer af det.`,
+          L('Markeret som Spam (Rspamd)', 'Marked as Spam (Rspamd)'),
+          L(`${uids.length} e-mail(s) blev flyttet til Spam-mappen, så Rspamd lærer af det.`, `${uids.length} email(s) moved to Spam so Rspamd can learn.`),
           'warning'
         );
       } else {
         notify(
-          'Markeret som Ikke-spam (Rspamd)',
-          `${uids.length} e-mail(s) blev flyttet tilbage til Indbakke.`,
+          L('Markeret som Ikke-spam (Rspamd)', 'Marked as Not spam (Rspamd)'),
+          L(`${uids.length} e-mail(s) blev flyttet tilbage til Indbakke.`, `${uids.length} email(s) moved back to Inbox.`),
           'success'
         );
       }
 
       void fetchFoldersApi().then((f) => (folders.value = f));
     } catch (err: any) {
-      notify('Fejl ved spam-markering', err?.message || 'Kunne ikke flytte e-mails til Spam.', 'error');
+      notify(
+        L('Fejl ved spam-markering', 'Spam marking error'),
+        err?.message || L('Kunne ikke flytte e-mails til Spam.', 'Could not move emails to Spam.'),
+        'error'
+      );
     } finally {
       isSyncing.value = false;
     }
@@ -1356,10 +1485,18 @@ export const useMailStore = defineStore('mail', () => {
     try {
       const updated = await createFolderApi(path);
       folders.value = updated;
-      notify('Mappe oprettet', `Mappen "${path}" blev oprettet på serveren.`, 'success');
+      notify(
+        L('Mappe oprettet', 'Folder created'),
+        L(`Mappen "${path}" blev oprettet på serveren.`, `Folder "${path}" created on server.`),
+        'success'
+      );
       return true;
     } catch (err: any) {
-      notify('Fejl ved oprettelse', err?.message || 'Kunne ikke oprette mappen.', 'error');
+      notify(
+        L('Fejl ved oprettelse', 'Creation error'),
+        err?.message || L('Kunne ikke oprette mappen.', 'Could not create folder.'),
+        'error'
+      );
       return false;
     }
   }
@@ -1371,10 +1508,18 @@ export const useMailStore = defineStore('mail', () => {
       if (activeFolderPath.value === oldPath) {
         activeFolderPath.value = newPath;
       }
-      notify('Mappe omdøbt', `Omdøbt til "${newPath}".`, 'success');
+      notify(
+        L('Mappe omdøbt', 'Folder renamed'),
+        L(`Omdøbt til "${newPath}".`, `Renamed to "${newPath}".`),
+        'success'
+      );
       return true;
     } catch (err: any) {
-      notify('Fejl ved omdøbning', err?.message || 'Kunne ikke omdøbe mappen.', 'error');
+      notify(
+        L('Fejl ved omdøbning', 'Rename error'),
+        err?.message || L('Kunne ikke omdøbe mappen.', 'Could not rename folder.'),
+        'error'
+      );
       return false;
     }
   }
@@ -1387,10 +1532,18 @@ export const useMailStore = defineStore('mail', () => {
         activeFolderPath.value = 'INBOX';
         await loadFolderMessages('INBOX', true);
       }
-      notify('Mappe slettet', `Mappen "${path}" blev slettet.`, 'warning');
+      notify(
+        L('Mappe slettet', 'Folder deleted'),
+        L(`Mappen "${path}" blev slettet.`, `Folder "${path}" deleted.`),
+        'warning'
+      );
       return true;
     } catch (err: any) {
-      notify('Fejl ved sletning', err?.message || 'Kunne ikke slette mappen.', 'error');
+      notify(
+        L('Fejl ved sletning', 'Delete error'),
+        err?.message || L('Kunne ikke slette mappen.', 'Could not delete folder.'),
+        'error'
+      );
       return false;
     }
   }
@@ -1405,10 +1558,18 @@ export const useMailStore = defineStore('mail', () => {
     try {
       const updated = await upsertAliasApi(params);
       syncLocalAliasesCache(username.value, updated);
-      notify('Afsender-alias gemt', `${params.email} er nu gemt i dine afsenderadresser.`, 'success');
+      notify(
+        L('Afsender-alias gemt', 'Sender alias saved'),
+        L(`${params.email} er nu gemt i dine afsenderadresser.`, `${params.email} is now saved in your sender addresses.`),
+        'success'
+      );
       return true;
     } catch (err: any) {
-      notify('Kunne ikke gemme alias', err?.message || 'Kontrollér e-mailadressen.', 'error');
+      notify(
+        L('Kunne ikke gemme alias', 'Could not save alias'),
+        err?.message || L('Kontrollér e-mailadressen.', 'Check the email address.'),
+        'error'
+      );
       return false;
     }
   }
@@ -1417,10 +1578,14 @@ export const useMailStore = defineStore('mail', () => {
     try {
       const updated = await deleteAliasApi(id);
       syncLocalAliasesCache(username.value, updated);
-      notify('Alias fjernet', 'Afsender-aliaset er slettet.', 'info');
+      notify(L('Alias fjernet', 'Alias removed'), L('Afsender-aliaset er slettet.', 'Sender alias deleted.'), 'info');
       return true;
     } catch (err: any) {
-      notify('Kunne ikke fjerne alias', err?.message || 'Fejl ved sletning af alias.', 'error');
+      notify(
+        L('Kunne ikke fjerne alias', 'Could not remove alias'),
+        err?.message || L('Fejl ved sletning af alias.', 'Error deleting alias.'),
+        'error'
+      );
       return false;
     }
   }
@@ -1438,17 +1603,20 @@ export const useMailStore = defineStore('mail', () => {
             ? 'Mailcow API'
             : res.sources.sogoDav
               ? 'Mailcow / SOGo DAV'
-              : 'serveren';
+              : L('serveren', 'the server');
       notify(
-        'Aliaser synkroniseret',
-        `Fandt ${res.discoveredCount} adresse(r) fra ${viaLabel}. Du har i alt ${res.aliases.length} afsender-alias(er).`,
+        L('Aliaser synkroniseret', 'Aliases synced'),
+        L(
+          `Fandt ${res.discoveredCount} adresse(r) fra ${viaLabel}. Du har i alt ${res.aliases.length} afsender-alias(er).`,
+          `Found ${res.discoveredCount} address(es) from ${viaLabel}. You have ${res.aliases.length} sender alias(es) total.`
+        ),
         'success'
       );
       return true;
     } catch (err: any) {
       notify(
-        'Alias-synkronisering fejlede',
-        err?.message || 'Kunne ikke hente aliaser fra Mailcow.',
+        L('Alias-synkronisering fejlede', 'Alias sync failed'),
+        err?.message || L('Kunne ikke hente aliaser fra Mailcow.', 'Could not fetch aliases from Mailcow.'),
         'error'
       );
       return false;
@@ -1530,11 +1698,19 @@ export const useMailStore = defineStore('mail', () => {
       }
       await purgeReplacedDraftLocally(params.replaceDraft);
       isComposeModalOpen.value = false;
-      notify('E-mail sendt', `Sendt fra ${params.fromEmail} til ${params.to.join(', ')}`, 'success');
+      notify(
+        L('E-mail sendt', 'Email sent'),
+        L(`Sendt fra ${params.fromEmail} til ${params.to.join(', ')}`, `Sent from ${params.fromEmail} to ${params.to.join(', ')}`),
+        'success'
+      );
       void syncWithServer(true);
       return true;
     } catch (err: any) {
-      notify('Kunne ikke sende e-mail', err?.message || 'SMTP-afsendelse fejlede.', 'error');
+      notify(
+        L('Kunne ikke sende e-mail', 'Could not send email'),
+        err?.message || L('SMTP-afsendelse fejlede.', 'SMTP sending failed.'),
+        'error'
+      );
       return false;
     } finally {
       isSendingMail.value = false;
@@ -1564,11 +1740,19 @@ export const useMailStore = defineStore('mail', () => {
       await saveDraftApi(params);
       await purgeReplacedDraftLocally(params.replaceDraft);
       isComposeModalOpen.value = false;
-      notify('Kladde gemt', 'E-mailen blev gemt i mappen Kladder på IMAP-serveren.', 'info');
+      notify(
+        L('Kladde gemt', 'Draft saved'),
+        L('E-mailen blev gemt i mappen Kladder på IMAP-serveren.', 'The email was saved in the Drafts folder on the IMAP server.'),
+        'info'
+      );
       void syncWithServer(true);
       return true;
     } catch (err: any) {
-      notify('Kunne ikke gemme kladde', err?.message || 'Fejl ved gem af kladde.', 'error');
+      notify(
+        L('Kunne ikke gemme kladde', 'Could not save draft'),
+        err?.message || L('Fejl ved gem af kladde.', 'Error saving draft.'),
+        'error'
+      );
       return false;
     } finally {
       isSendingMail.value = false;
@@ -1656,7 +1840,7 @@ export const useMailStore = defineStore('mail', () => {
     } catch (err: any) {
       notify(
         'ManageSieve (Port 4190)',
-        err?.message || 'Kunne ikke hente Sieve-regler fra serveren.',
+        err?.message || L('Kunne ikke hente Sieve-regler fra serveren.', 'Could not load Sieve rules from server.'),
         'warning'
       );
     } finally {
@@ -1674,7 +1858,11 @@ export const useMailStore = defineStore('mail', () => {
         sieveOverview.value.rules = res.rules;
       }
     } catch (err: any) {
-      notify('Sieve fejl', err?.message || 'Kunne ikke indlæse det valgte Sieve-script.', 'error');
+      notify(
+        L('Sieve fejl', 'Sieve error'),
+        err?.message || L('Kunne ikke indlæse det valgte Sieve-script.', 'Could not load the selected Sieve script.'),
+        'error'
+      );
     } finally {
       isLoadingSieve.value = false;
     }
@@ -1690,13 +1878,17 @@ export const useMailStore = defineStore('mail', () => {
       const ov = await saveSieveApi(params);
       sieveOverview.value = ov;
       notify(
-        'Sieve-filterregler gemt',
-        `Reglerne er nu aktive på serveren (${ov.activeScriptName}).`,
+        L('Sieve-filterregler gemt', 'Sieve filter rules saved'),
+        L(`Reglerne er nu aktive på serveren (${ov.activeScriptName}).`, `Rules are now active on the server (${ov.activeScriptName}).`),
         'success'
       );
       return true;
     } catch (err: any) {
-      notify('Kunne ikke gemme Sieve-regler', err?.message || 'Syntaks- eller forbindelsesfejl.', 'error');
+      notify(
+        L('Kunne ikke gemme Sieve-regler', 'Could not save Sieve rules'),
+        err?.message || L('Syntaks- eller forbindelsesfejl.', 'Syntax or connection error.'),
+        'error'
+      );
       return false;
     } finally {
       isLoadingSieve.value = false;

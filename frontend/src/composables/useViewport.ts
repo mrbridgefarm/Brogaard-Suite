@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue';
+import { L } from '../i18n';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -126,7 +127,7 @@ const showMobilePwaInstallBanner = computed<boolean>(
 const displayModeLabel = computed<string>(() => {
   if (isStandalonePwa.value) return 'PWA App';
   if (isTablet.value) return 'Tablet';
-  if (isMobile.value) return 'Mobilbrowser';
+  if (isMobile.value) return L('Mobilbrowser', 'Mobile browser');
   return 'Desktop';
 });
 

@@ -1,3 +1,4 @@
+import { L } from '../i18n';
 import type { CalendarEvent } from '../types/calendar';
 
 const notifiedEventKeys = new Set<string>();
@@ -38,8 +39,8 @@ export function startReminderWatcher(getEvents: () => CalendarEvent[]) {
       const key = `${ev.id}::${ev.start}::${ev.reminderMinutes}`;
       if (diffMs >= 0 && diffMs <= 90_000 && !notifiedEventKeys.has(key)) {
         notifiedEventKeys.add(key);
-        new Notification(`Påmindelse: ${ev.title}`, {
-          body: `${ev.reminderMinutes === 0 ? 'Starter nu' : `Starter om ${ev.reminderMinutes} min.`}${ev.location ? ` • ${ev.location}` : ''}`,
+        new Notification(`${L('Påmindelse:', 'Reminder:')} ${ev.title}`, {
+          body: `${ev.reminderMinutes === 0 ? L('Starter nu', 'Starting now') : L(`Starter om ${ev.reminderMinutes} min.`, `Starts in ${ev.reminderMinutes} min.`)}${ev.location ? ` • ${ev.location}` : ''}`,
           icon: '/suite-icon.svg',
           tag: key
         });

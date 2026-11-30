@@ -22,9 +22,11 @@ import {
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
 import { useContactsStore } from '../../stores/contactsStore';
+import { useI18n } from '../../i18n';
 
 const store = useMailStore();
 const contactsStore = useContactsStore();
+const { dateLocale, L } = useI18n();
 
 const selectedAliasEmail = ref('');
 const customAliasMode = ref(false);
@@ -225,7 +227,10 @@ watch(
       bccInput.value = formatDraftAddresses(src.bcc);
       showCcBcc.value = Boolean(ccInput.value.length > 0 || bccInput.value.length > 0);
       subject.value =
-        src.subject === '(Kladde uden emne)' || src.subject === '(Intet emne)'
+        src.subject === '(Kladde uden emne)' ||
+        src.subject === '(Intet emne)' ||
+        src.subject === '(Draft without subject)' ||
+        src.subject === '(No subject)'
           ? ''
           : src.subject || '';
       textBody.value = src.textBody || '';
@@ -265,12 +270,12 @@ watch(
       replyFolder.value = undefined;
       replyUid.value = undefined;
     } else {
-      const quotedDate = new Date(src.date).toLocaleString('da-DK');
+      const quotedDate = new Date(src.date).toLocaleString(dateLocale.value);
       const quotedSender = src.from[0]
         ? src.from[0].name
           ? `${src.from[0].name} <${src.from[0].address}>`
           : src.from[0].address
-        : 'Afsender';
+        : L('Afsender', 'Sender');
       const quotedText = (src.textBody || '')
         .split('\n')
         .map((line) => `> ${line}`)
@@ -298,7 +303,7 @@ watch(
 
         bccInput.value = '';
         subject.value = /^re:/i.test(src.subject) ? src.subject : `Re: ${src.subject}`;
-        textBody.value = `\n${sig}\n\nDen ${quotedDate} skrev ${quotedSender}:\n${quotedText}`;
+        textBody.value = `\n${sig}\n\n${L(`Den ${quotedDate} skrev ${quotedSender}:`, `On ${quotedDate}, ${quotedSender} wrote:`)}\n${quotedText}`;
         inReplyTo.value = src.messageId;
         references.value = Array.from(new Set([...(src.references || []), src.messageId]));
         replyFolder.value = src.folder;
@@ -309,7 +314,7 @@ watch(
         bccInput.value = '';
         showCcBcc.value = false;
         subject.value = /^fwd?:/i.test(src.subject) ? src.subject : `Fwd: ${src.subject}`;
-        textBody.value = `\n${sig}\n\n---------- Videresendt besked ----------\nFra: ${quotedSender}\nDato: ${quotedDate}\nEmne: ${src.subject}\nTil: ${(src.to || []).map((a) => a.address).join(', ')}\n\n${src.textBody || ''}`;
+        textBody.value = `\n${sig}\n\n${L('---------- Videresendt besked ----------', '---------- Forwarded message ----------')}\n${L('Fra:', 'From:')} ${quotedSender}\n${L('Dato:', 'Date:')} ${quotedDate}\n${L('Emne:', 'Subject:')} ${src.subject}\n${L('Til:', 'To:')} ${(src.to || []).map((a) => a.address).join(', ')}\n\n${src.textBody || ''}`;
         inReplyTo.value = undefined;
         references.value = [];
         replyFolder.value = undefined;
@@ -333,7 +338,7 @@ function execFormat(command: string, value?: string) {
 }
 
 function promptInsertLink() {
-  const url = window.prompt('Indtast link-URL (f.eks. https://...):', 'https://');
+  const url = window.prompt(L('Indtast link-URL (f.eks. https://...):', 'Enter link URL (e.g. https://...):'), 'https://');
   if (url && url.trim()) {
     execFormat('createLink', url.trim());
   }
@@ -444,13 +449,21 @@ async function handleSubmitSend() {
     : selectedAliasEmail.value.trim() || store.username;
 
   if (!fromEmail || !fromEmail.includes('@')) {
-    store.notify('Mangler afsender', 'Vælg eller indtast en gyldig afsenderadresse (alias).', 'warning');
+    store.notify(
+      L('Mangler afsender', 'Missing sender'),
+      L('Vælg eller indtast en gyldig afsenderadresse (alias).', 'Select or enter a valid sender address (alias).'),
+      'warning'
+    );
     return;
   }
 
   const toList = parseEmailList(toInput.value);
   if (toList.length === 0) {
-    store.notify('Mangler modtager', 'Angiv mindst én modtager i feltet "Til".', 'warning');
+    store.notify(
+      L('Mangler modtager', 'Missing recipient'),
+      L('Angiv mindst én modtager i feltet "Til".', 'Enter at least one recipient in the "To" field.'),
+      'warning'
+    );
     return;
   }
 
@@ -463,7 +476,7 @@ async function handleSubmitSend() {
     to: toList,
     cc: parseEmailList(ccInput.value),
     bcc: parseEmailList(bccInput.value),
-    subject: subject.value.trim() || '(Intet emne)',
+    subject: subject.value.trim() || L('(Intet emne)', '(No subject)'),
     textBody: content.text,
     htmlBody: content.html,
     inReplyTo: inReplyTo.value,
@@ -492,7 +505,7 @@ async function handleSaveDraft() {
     to: parseEmailList(toInput.value),
     cc: parseEmailList(ccInput.value),
     bcc: parseEmailList(bccInput.value),
-    subject: subject.value.trim() || '(Kladde uden emne)',
+    subject: subject.value.trim() || L('(Kladde uden emne)', '(Draft without subject)'),
     textBody: content.text,
     htmlBody: content.html,
     inReplyTo: inReplyTo.value,
@@ -533,18 +546,18 @@ async function handleDiscardDraft() {
               <h3 class="text-sm font-bold text-slate-100">
                 {{
                   store.composeMode === 'DRAFT'
-                    ? 'Redigér kladde'
+                    ? L('Redigér kladde', 'Edit draft')
                     : store.composeMode === 'REPLY'
-                      ? 'Besvar e-mail'
+                      ? L('Besvar e-mail', 'Reply to email')
                       : store.composeMode === 'REPLY_ALL'
-                        ? 'Besvar alle'
+                        ? L('Besvar alle', 'Reply all')
                         : store.composeMode === 'FORWARD'
-                          ? 'Videresend e-mail'
-                          : 'Skriv ny e-mail'
+                          ? L('Videresend e-mail', 'Forward email')
+                          : L('Skriv ny e-mail', 'Compose new email')
                 }}
               </h3>
               <p class="text-[11px] text-slate-400">
-                Vælg afsender-alias og søg direkte blandt dine Mailcow-kontakter
+                {{ L('Vælg afsender-alias og søg direkte blandt dine Mailcow-kontakter', 'Choose sender alias and autocomplete directly from your Mailcow contacts') }}
               </p>
             </div>
           </div>
@@ -568,7 +581,7 @@ async function handleDiscardDraft() {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <label class="flex items-center gap-1.5 text-slate-300 font-semibold">
                 <AtSign class="w-3.5 h-3.5 text-blue-400" />
-                Fra (Afsender-alias):
+                {{ L('Fra (Afsender-alias):', 'From (Sender alias):') }}
               </label>
               <div class="flex items-center gap-2">
                 <button
@@ -577,7 +590,7 @@ async function handleDiscardDraft() {
                   @click="customAliasMode = !customAliasMode"
                 >
                   <Plus class="w-3 h-3" />
-                  {{ customAliasMode ? 'Vælg fra gemte aliaser' : 'Indtast nyt alias' }}
+                  {{ customAliasMode ? L('Vælg fra gemte aliaser', 'Choose from saved aliases') : L('Indtast nyt alias', 'Enter new alias') }}
                 </button>
                 <span class="text-slate-700">•</span>
                 <button
@@ -585,7 +598,7 @@ async function handleDiscardDraft() {
                   class="text-[11px] text-slate-400 hover:text-slate-200"
                   @click="store.isAliasModalOpen = true"
                 >
-                  Administrér alle ({{ store.aliases.length }})
+                  {{ L(`Administrér alle (${store.aliases.length})`, `Manage all (${store.aliases.length})`) }}
                 </button>
               </div>
             </div>
@@ -603,9 +616,9 @@ async function handleDiscardDraft() {
                     :value="alias.email"
                   >
                     {{ alias.displayName ? `${alias.displayName} <${alias.email}>` : alias.email }}
-                    {{ alias.isDefault ? ' (Standard)' : '' }}
+                    {{ alias.isDefault ? L(' (Standard)', ' (Default)') : '' }}
                   </option>
-                  <option value="__CUSTOM__">+ Indtast et nyt afsender-alias...</option>
+                  <option value="__CUSTOM__">{{ L('+ Indtast et nyt afsender-alias...', '+ Enter a new sender alias...') }}</option>
                 </select>
               </div>
               <div class="sm:col-span-5 relative flex items-center">
@@ -613,7 +626,7 @@ async function handleDiscardDraft() {
                 <input
                   v-model="customFromName"
                   type="text"
-                  placeholder="Visningsnavn (valgfrit)"
+                  :placeholder="L('Visningsnavn (valgfrit)', 'Display name (optional)')"
                   class="w-full pl-8 pr-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                 />
               </div>
@@ -626,7 +639,7 @@ async function handleDiscardDraft() {
                     v-model="customFromEmail"
                     type="email"
                     required
-                    placeholder="nyt-alias@ditdomæne.dk"
+                    :placeholder="L('nyt-alias@ditdomæne.dk', 'new-alias@example.com')"
                     class="w-full px-3 py-2 bg-slate-900 border border-blue-500/60 rounded-xl text-slate-100 focus:outline-none focus:border-blue-400"
                   />
                 </div>
@@ -634,7 +647,7 @@ async function handleDiscardDraft() {
                   <input
                     v-model="customFromName"
                     type="text"
-                    placeholder="Visningsnavn (valgfrit)"
+                    :placeholder="L('Visningsnavn (valgfrit)', 'Display name (optional)')"
                     class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
@@ -642,11 +655,11 @@ async function handleDiscardDraft() {
                   <button
                     type="button"
                     class="w-full h-full py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold flex items-center justify-center gap-1 transition"
-                    title="Gem dette alias nu"
+                    :title="L('Gem dette alias nu', 'Save this alias now')"
                     @click="quickSaveCustomAlias"
                   >
                     <Check class="w-3.5 h-3.5" />
-                    <span>Gem</span>
+                    <span>{{ L('Gem', 'Save') }}</span>
                   </button>
                 </div>
               </div>
@@ -656,7 +669,7 @@ async function handleDiscardDraft() {
                   type="checkbox"
                   class="rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-0"
                 />
-                <span>Gem automatisk dette alias på min liste til fremtidige e-mails</span>
+                <span>{{ L('Gem automatisk dette alias på min liste til fremtidige e-mails', 'Automatically save this alias to my list for future emails') }}</span>
               </label>
             </div>
           </div>
@@ -664,20 +677,20 @@ async function handleDiscardDraft() {
           <!-- Til + Kontakt Auto-complete -->
           <div class="relative">
             <div class="flex items-center justify-between mb-1">
-              <label class="text-slate-300 font-medium">Til (skriv navn eller e-mail, adskil med komma)</label>
+              <label class="text-slate-300 font-medium">{{ L('Til (skriv navn eller e-mail, adskil med komma)', 'To (type name or email, separate with commas)') }}</label>
               <button
                 type="button"
                 class="text-[11px] text-blue-400 hover:text-blue-300"
                 @click="showCcBcc = !showCcBcc"
               >
-                {{ showCcBcc ? 'Skjul CC / BCC' : '+ Tilføj CC / BCC' }}
+                {{ showCcBcc ? L('Skjul CC / BCC', 'Hide CC / BCC') : L('+ Tilføj CC / BCC', '+ Add CC / BCC') }}
               </button>
             </div>
             <input
               v-model="toInput"
               type="text"
               required
-              placeholder="modtager@eksempel.dk eller søg i kontakter..."
+              :placeholder="L('modtager@example.com eller søg i kontakter...', 'recipient@example.com or search contacts...')"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               @focus="activeAutocompleteField = 'to'"
               @input="activeAutocompleteField = 'to'"
@@ -708,11 +721,11 @@ async function handleDiscardDraft() {
           <!-- CC / BCC + Kontakt Auto-complete -->
           <div v-if="showCcBcc" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div class="relative">
-              <label class="block text-slate-400 font-medium mb-1">CC (Kopi)</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('CC (Kopi)', 'CC') }}</label>
               <input
                 v-model="ccInput"
                 type="text"
-                placeholder="cc@eksempel.dk"
+                placeholder="cc@example.com"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                 @focus="activeAutocompleteField = 'cc'"
                 @input="activeAutocompleteField = 'cc'"
@@ -735,11 +748,11 @@ async function handleDiscardDraft() {
               </div>
             </div>
             <div class="relative">
-              <label class="block text-slate-400 font-medium mb-1">BCC (Blind kopi)</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('BCC (Blind kopi)', 'BCC') }}</label>
               <input
                 v-model="bccInput"
                 type="text"
-                placeholder="bcc@eksempel.dk"
+                placeholder="bcc@example.com"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                 @focus="activeAutocompleteField = 'bcc'"
                 @input="activeAutocompleteField = 'bcc'"
@@ -765,12 +778,12 @@ async function handleDiscardDraft() {
 
           <!-- Emne -->
           <div>
-            <label class="block text-slate-300 font-medium mb-1">Emne</label>
+            <label class="block text-slate-300 font-medium mb-1">{{ L('Emne', 'Subject') }}</label>
             <input
               v-model="subject"
               type="text"
               required
-              placeholder="Indtast emne..."
+              :placeholder="L('Indtast emne...', 'Enter subject...')"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
             />
           </div>
@@ -782,7 +795,7 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Fed (Ctrl+B)"
+                  :title="L('Fed (Ctrl+B)', 'Bold (Ctrl+B)')"
                   @click="execFormat('bold')"
                 >
                   <Bold class="w-3.5 h-3.5" />
@@ -790,7 +803,7 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Kursiv (Ctrl+I)"
+                  :title="L('Kursiv (Ctrl+I)', 'Italic (Ctrl+I)')"
                   @click="execFormat('italic')"
                 >
                   <Italic class="w-3.5 h-3.5" />
@@ -798,7 +811,7 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Understreget (Ctrl+U)"
+                  :title="L('Understreget (Ctrl+U)', 'Underline (Ctrl+U)')"
                   @click="execFormat('underline')"
                 >
                   <Underline class="w-3.5 h-3.5" />
@@ -807,7 +820,7 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Punktopstilling"
+                  :title="L('Punktopstilling', 'Bulleted list')"
                   @click="execFormat('insertUnorderedList')"
                 >
                   <List class="w-3.5 h-3.5" />
@@ -815,7 +828,7 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Nummereret liste"
+                  :title="L('Nummereret liste', 'Numbered list')"
                   @click="execFormat('insertOrderedList')"
                 >
                   <ListOrdered class="w-3.5 h-3.5" />
@@ -823,7 +836,7 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Indsæt link"
+                  :title="L('Indsæt link', 'Insert link')"
                   @click="promptInsertLink"
                 >
                   <Link class="w-3.5 h-3.5" />
@@ -831,14 +844,14 @@ async function handleDiscardDraft() {
                 <button
                   type="button"
                   class="p-1.5 rounded hover:bg-slate-800 text-slate-300"
-                  title="Fjern formatering"
+                  :title="L('Fjern formatering', 'Clear formatting')"
                   @click="execFormat('removeFormat')"
                 >
                   <Eraser class="w-3.5 h-3.5" />
                 </button>
               </div>
               <div v-else class="text-[11px] text-slate-400 px-1">
-                Ren tekst-tilstand (Plain text)
+                {{ L('Ren tekst-tilstand (Plain text)', 'Plain text mode') }}
               </div>
 
               <button
@@ -847,7 +860,7 @@ async function handleDiscardDraft() {
                 @click="toggleEditorMode"
               >
                 <FileCode class="w-3 h-3 text-blue-400" />
-                <span>{{ useRichHtml ? 'Skift til ren tekst' : 'Skift til HTML-editor' }}</span>
+                <span>{{ useRichHtml ? L('Skift til ren tekst', 'Switch to plain text') : L('Skift til HTML-editor', 'Switch to HTML editor') }}</span>
               </button>
             </div>
 
@@ -862,7 +875,7 @@ async function handleDiscardDraft() {
               v-else
               v-model="textBody"
               rows="10"
-              placeholder="Skriv din besked her..."
+              :placeholder="L('Skriv din besked her...', 'Write your message here...')"
               class="w-full p-3.5 bg-slate-950 text-slate-100 text-sm leading-relaxed focus:outline-none resize-y"
             ></textarea>
           </div>
@@ -872,7 +885,7 @@ async function handleDiscardDraft() {
             <div class="flex items-center justify-between">
               <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 cursor-pointer transition">
                 <Paperclip class="w-3.5 h-3.5 text-blue-400" />
-                <span>Vedhæft filer</span>
+                <span>{{ L('Vedhæft filer', 'Attach files') }}</span>
                 <input
                   type="file"
                   multiple
@@ -881,7 +894,7 @@ async function handleDiscardDraft() {
                 />
               </label>
               <span v-if="attachments.length > 0" class="text-[11px] text-slate-400">
-                {{ attachments.length }} fil(er) vedhæftet
+                {{ L(`${attachments.length} fil(er) vedhæftet`, `${attachments.length} file(s) attached`) }}
               </span>
             </div>
 
@@ -914,7 +927,7 @@ async function handleDiscardDraft() {
                 @click="handleSaveDraft"
               >
                 <Save class="w-3.5 h-3.5 text-amber-400" />
-                <span>{{ draftRef ? 'Opdatér kladde' : 'Gem som kladde' }}</span>
+                <span>{{ draftRef ? L('Opdatér kladde', 'Update draft') : L('Gem som kladde', 'Save as draft') }}</span>
               </button>
 
               <button
@@ -922,11 +935,11 @@ async function handleDiscardDraft() {
                 type="button"
                 :disabled="store.isSendingMail"
                 class="px-3 py-2 rounded-xl bg-slate-900 hover:bg-rose-500/20 border border-slate-800 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 font-medium flex items-center gap-1.5 transition"
-                title="Flyt kladden til papirkurven"
+                :title="L('Flyt kladden til papirkurven', 'Move draft to Trash')"
                 @click="handleDiscardDraft"
               >
                 <Trash2 class="w-3.5 h-3.5" />
-                <span>Kassér kladde</span>
+                <span>{{ L('Kassér kladde', 'Discard draft') }}</span>
               </button>
             </div>
 
@@ -936,16 +949,16 @@ async function handleDiscardDraft() {
                 class="px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
                 @click="store.isComposeModalOpen = false"
               >
-                Annullér
+                {{ L('Annullér', 'Cancel') }}
               </button>
               <button
                 type="submit"
                 :disabled="store.isSendingMail"
-                title="Send e-mail (Ctrl+Enter)"
+                :title="L('Send e-mail (Ctrl+Enter)', 'Send email (Ctrl+Enter)')"
                 class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold flex items-center gap-1.5 shadow transition"
               >
                 <Send class="w-3.5 h-3.5" />
-                <span>{{ store.isSendingMail ? 'Sender...' : 'Send e-mail' }}</span>
+                <span>{{ store.isSendingMail ? L('Sender...', 'Sending...') : L('Send e-mail', 'Send email') }}</span>
                 <kbd class="hidden sm:inline-block ml-1 px-1.5 py-0.5 rounded bg-blue-700/80 text-blue-100 text-[10px] font-normal">
                   Ctrl+Enter
                 </kbd>

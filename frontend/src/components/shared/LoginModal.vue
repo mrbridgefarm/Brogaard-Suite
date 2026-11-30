@@ -14,9 +14,11 @@ import {
 } from 'lucide-vue-next';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
+import { useI18n } from '../../i18n';
 
 const suiteStore = useSuiteStore();
 const { currentTheme } = useTheme();
+const { locale, dateLocale, L, toggleLocale } = useI18n();
 
 const username = ref('');
 const password = ref('');
@@ -37,16 +39,16 @@ const isScreenVisible = computed(
 
 const greetingTitle = computed(() => {
   const hour = now.value.getHours();
-  if (hour >= 5 && hour < 10) return 'Godmorgen';
-  if (hour >= 10 && hour < 12) return 'God formiddag';
-  if (hour >= 12 && hour < 18) return 'God eftermiddag';
-  return 'Godaften';
+  if (hour >= 5 && hour < 10) return L('Godmorgen', 'Good morning');
+  if (hour >= 10 && hour < 12) return L('God formiddag', 'Good morning');
+  if (hour >= 12 && hour < 18) return L('God eftermiddag', 'Good afternoon');
+  return L('Godaften', 'Good evening');
 });
 
 const dateEyebrow = computed(() => {
   const dt = now.value;
-  const weekday = dt.toLocaleDateString('da-DK', { weekday: 'long' }).replace(/\.$/, '');
-  const dayMonth = dt.toLocaleDateString('da-DK', { day: 'numeric', month: 'long' });
+  const weekday = dt.toLocaleDateString(dateLocale.value, { weekday: 'long' }).replace(/\.$/, '');
+  const dayMonth = dt.toLocaleDateString(dateLocale.value, { day: 'numeric', month: 'long' });
   return `${weekday} · ${dayMonth}`;
 });
 
@@ -141,7 +143,10 @@ async function handleLogin() {
   const effectiveCustomHost = !suiteStore.hasDefaultServer ? customServerHost.value.trim() : '';
 
   if (!effectiveCustomHost && !suiteStore.hasDefaultServer) {
-    errorMsg.value = 'Angiv venligst en Mailcow-server (eller sæt DEFAULT_MAIL_HOST i .env).';
+    errorMsg.value = L(
+      'Angiv venligst en Mailcow-server (eller sæt DEFAULT_MAIL_HOST i .env).',
+      'Please enter a Mailcow server (or set DEFAULT_MAIL_HOST in .env).'
+    );
     showCustomServerField.value = true;
     return;
   }
@@ -156,7 +161,10 @@ async function handleLogin() {
     showPassword.value = false;
     isLoginBoxOpen.value = false;
   } catch (err: any) {
-    errorMsg.value = err?.message || 'Kunne ikke logge ind. Kontrollér e-mail og adgangskode.';
+    errorMsg.value = err?.message || L(
+      'Kunne ikke logge ind. Kontrollér e-mail og adgangskode.',
+      'Unable to sign in. Check your email and password.'
+    );
   }
 }
 </script>
@@ -181,28 +189,40 @@ async function handleLogin() {
         :style="{ background: currentTheme.loginOverlay }"
       ></div>
 
-      <!-- Tydelig, frostet Log ind-glasknap i øverste højre hjørne -->
-      <button
-        type="button"
-        :aria-label="isLoginBoxOpen ? 'Skjul loginboks' : 'Log ind'"
-        :aria-expanded="isLoginBoxOpen"
-        :title="isLoginBoxOpen ? 'Skjul loginboks (Esc)' : 'Klik for at logge ind'"
-        class="group fixed top-5 right-6 z-30 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 hover:border-white/45 text-white/95 hover:text-white backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.5)] transition-all duration-300 cursor-pointer focus:outline-none focus:border-white/60 select-none"
-        @click="toggleTopRightLogin"
-      >
-        <span
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/65 to-transparent"
-        ></span>
-        <template v-if="isLoginBoxOpen">
-          <X class="w-4 h-4 text-slate-200 group-hover:text-white transition-transform duration-300 group-hover:rotate-90" />
-          <span class="text-xs font-medium tracking-wide">Luk</span>
-        </template>
-        <template v-else>
-          <LogIn class="w-4 h-4 text-sky-200 group-hover:text-white transition-transform duration-300 group-hover:translate-x-0.5" />
-          <span class="text-xs font-semibold tracking-wide">Log ind</span>
-        </template>
-      </button>
+      <!-- Tydelig sprogskifter + frostet Log ind-glasknap i øverste højre hjørne -->
+      <div class="fixed top-5 right-6 z-30 flex items-center gap-2">
+        <button
+          type="button"
+          :aria-label="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
+          :title="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
+          class="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 hover:border-white/45 text-white/95 text-xs font-bold tracking-wider uppercase backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.5)] transition-all duration-200 cursor-pointer focus:outline-none select-none"
+          @click="toggleLocale()"
+        >
+          {{ locale === 'en' ? 'EN' : 'DA' }}
+        </button>
+
+        <button
+          type="button"
+          :aria-label="isLoginBoxOpen ? L('Skjul loginboks', 'Hide login box') : L('Log ind', 'Sign in')"
+          :aria-expanded="isLoginBoxOpen"
+          :title="isLoginBoxOpen ? L('Skjul loginboks (Esc)', 'Hide login box (Esc)') : L('Klik for at logge ind', 'Click to sign in')"
+          class="group relative inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 hover:border-white/45 text-white/95 hover:text-white backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.5)] transition-all duration-300 cursor-pointer focus:outline-none focus:border-white/60 select-none"
+          @click="toggleTopRightLogin"
+        >
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute inset-x-3 top-0 h-px bg-gradient-to-r from-transparent via-white/65 to-transparent"
+          ></span>
+          <template v-if="isLoginBoxOpen">
+            <X class="w-4 h-4 text-slate-200 group-hover:text-white transition-transform duration-300 group-hover:rotate-90" />
+            <span class="text-xs font-medium tracking-wide">{{ L('Luk', 'Close') }}</span>
+          </template>
+          <template v-else>
+            <LogIn class="w-4 h-4 text-sky-200 group-hover:text-white transition-transform duration-300 group-hover:translate-x-0.5" />
+            <span class="text-xs font-semibold tracking-wide">{{ L('Log ind', 'Sign in') }}</span>
+          </template>
+        </button>
+      </div>
 
       <!-- Stor, ren Brogaard Suite-signatur placeret højt i billedet (uden ikon) -->
       <header
@@ -256,8 +276,8 @@ async function handleLogin() {
           <!-- Diskret luk-knap inde i selve glas-kortets hjørne -->
           <button
             type="button"
-            aria-label="Skjul loginboks"
-            title="Skjul (Esc)"
+            :aria-label="L('Skjul loginboks', 'Hide login box')"
+            :title="L('Skjul (Esc)', 'Hide (Esc)')"
             class="absolute top-3.5 right-3.5 z-20 p-1.5 rounded-xl text-slate-200/65 hover:text-white hover:bg-white/10 transition cursor-pointer"
             @click="closeLoginBox"
           >
@@ -287,14 +307,14 @@ async function handleLogin() {
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[11px] font-medium text-slate-100/95 shadow-sm"
                 >
                   <Calendar class="w-3 h-3 text-indigo-300/95 shrink-0" />
-                  <span>Kalender</span>
+                  <span>{{ L('Kalender', 'Calendar') }}</span>
                 </span>
                 <span
                   v-if="suiteStore.isAnyModuleEnabled('contacts')"
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 border border-white/15 backdrop-blur-md text-[11px] font-medium text-slate-100/95 shadow-sm"
                 >
                   <Users class="w-3 h-3 text-emerald-300/95 shrink-0" />
-                  <span>Kontakter</span>
+                  <span>{{ L('Kontakter', 'Contacts') }}</span>
                 </span>
               </div>
             </div>
@@ -313,7 +333,7 @@ async function handleLogin() {
                   for="suite-login-email"
                   class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
                 >
-                  E-mailadresse
+                  {{ L('E-mailadresse', 'Email address') }}
                 </label>
                 <input
                   id="suite-login-email"
@@ -324,7 +344,7 @@ async function handleLogin() {
                   autocomplete="username"
                   required
                   autofocus
-                  placeholder="bruger@domæne.dk"
+                  :placeholder="L('bruger@domæne.dk', 'user@example.com')"
                   class="w-full px-3.5 py-2.5 bg-black/20 backdrop-blur-sm border border-white/20 rounded-xl text-sm text-white placeholder-slate-200/65 focus:outline-none focus:bg-black/30 focus:border-white/45 transition"
                 />
               </div>
@@ -335,14 +355,14 @@ async function handleLogin() {
                   for="suite-login-server"
                   class="flex items-center gap-1.5 text-slate-100 font-medium"
                 >
-                  <Globe class="w-3.5 h-3.5 opacity-80" /> Mailcow Server (IMAP, SMTP &amp; DAV vært)
+                  <Globe class="w-3.5 h-3.5 opacity-80" /> {{ L('Mailcow Server (IMAP, SMTP & DAV vært)', 'Mailcow Server (IMAP, SMTP & DAV host)') }}
                 </label>
                 <input
                   id="suite-login-server"
                   v-model="customServerHost"
                   type="text"
                   required
-                  placeholder="f.eks. mail.ditdomæne.dk"
+                  :placeholder="L('f.eks. mail.ditdomæne.dk', 'e.g. mail.example.com')"
                   class="w-full px-3 py-2 bg-black/25 border border-white/20 rounded-xl text-slate-100 placeholder-slate-200/65 focus:outline-none focus:bg-black/35 focus:border-white/45 transition"
                 />
               </div>
@@ -352,7 +372,7 @@ async function handleLogin() {
                   for="suite-login-password"
                   class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
                 >
-                  Adgangskode
+                  {{ L('Adgangskode', 'Password') }}
                 </label>
                 <div class="relative">
                   <input
@@ -367,9 +387,9 @@ async function handleLogin() {
                   />
                   <button
                     type="button"
-                    :aria-label="showPassword ? 'Skjul adgangskode' : 'Vis adgangskode'"
+                    :aria-label="showPassword ? L('Skjul adgangskode', 'Hide password') : L('Vis adgangskode', 'Show password')"
                     :aria-pressed="showPassword"
-                    :title="showPassword ? 'Skjul adgangskode' : 'Vis adgangskode'"
+                    :title="showPassword ? L('Skjul adgangskode', 'Hide password') : L('Vis adgangskode', 'Show password')"
                     class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-200/70 hover:text-white focus:outline-none transition"
                     @click="showPassword = !showPassword"
                   >
@@ -384,7 +404,7 @@ async function handleLogin() {
                 :disabled="suiteStore.isLoggingIn"
                 class="dav-theme-btn w-full py-2.5 rounded-xl font-semibold text-sm shadow-lg transition disabled:opacity-50 mt-2"
               >
-                {{ suiteStore.isLoggingIn ? 'Logger ind...' : 'Log ind' }}
+                {{ suiteStore.isLoggingIn ? L('Logger ind...', 'Signing in...') : L('Log ind', 'Sign in') }}
               </button>
             </form>
 
@@ -399,7 +419,7 @@ async function handleLogin() {
                 rel="noopener noreferrer"
                 class="inline-flex items-center gap-1.5 text-[11px] text-slate-200/90 hover:text-white transition"
               >
-                <span>Foretrækker du klassisk SOGo? Åbn SOGo</span>
+                <span>{{ L('Foretrækker du klassisk SOGo? Åbn SOGo', 'Prefer classic SOGo? Open SOGo') }}</span>
                 <ExternalLink class="w-3 h-3" />
               </a>
             </div>

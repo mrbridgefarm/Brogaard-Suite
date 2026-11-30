@@ -1,3 +1,5 @@
+import type { DefaultLanguageConfig } from '../i18n';
+
 export type SuiteModule = 'mail' | 'calendar' | 'contacts';
 
 export interface ToastMessage {
@@ -10,5 +12,6 @@ export interface ToastMessage {
 export interface SuiteConfig {
   hasDefaultServer: boolean;
   enabledModules: SuiteModule[];
+  defaultLanguage?: DefaultLanguageConfig;
   sogoUrl: string | null;
 }

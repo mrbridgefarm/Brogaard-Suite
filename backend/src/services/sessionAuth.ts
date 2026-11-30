@@ -5,6 +5,7 @@ import { resolveServerConfig, type MailServerCredentials } from './mailClient.js
 import { normalizeMailcowUrl, type CalDavCredentials } from './davClient.js';
 
 export type SuiteModule = 'mail' | 'calendar' | 'contacts';
+export type SuiteLanguageConfig = 'da' | 'en' | 'auto';
 
 const SESSION_COOKIE_NAME = 'brogaard_suite_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dage
@@ -192,6 +193,13 @@ export function getEnabledModules(): SuiteModule[] {
     return ['mail', 'calendar', 'contacts'];
   }
   return Array.from(new Set(raw));
+}
+
+export function getDefaultLanguage(): SuiteLanguageConfig {
+  const raw = (process.env.DEFAULT_LANGUAGE || '').trim().toLowerCase();
+  if (raw === 'en' || raw === 'english') return 'en';
+  if (raw === 'auto') return 'auto';
+  return 'da';
 }
 
 export function getConfiguredSogoUrl(): string | null {

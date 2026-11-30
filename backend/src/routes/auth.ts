@@ -30,6 +30,7 @@ import {
   clearSessionCookie,
   hasDefaultServerConfigured,
   getEnabledModules,
+  getDefaultLanguage,
   getConfiguredSogoUrl,
   resolveSuiteServerConfig
 } from '../services/sessionAuth.js';
@@ -75,6 +76,7 @@ authRouter.get('/config', (_req: Request, res: Response) => {
     ok: true,
     hasDefaultServer: hasDefaultServerConfigured(),
     enabledModules: getEnabledModules(),
+    defaultLanguage: getDefaultLanguage(),
     sogoUrl: getConfiguredSogoUrl()
   });
 });

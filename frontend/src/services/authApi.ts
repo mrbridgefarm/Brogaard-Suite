@@ -1,6 +1,7 @@
 import type { MailFolder, SenderAlias } from '../types/mail';
 import type { CalendarSource } from '../types/calendar';
 import type { SuiteConfig, SuiteModule } from '../types/suite';
+import type { DefaultLanguageConfig } from '../i18n';
 
 export interface SuiteSessionResponse {
   ok: boolean;
@@ -37,9 +38,13 @@ export async function apiGetSuiteConfig(): Promise<SuiteConfig & { networkError?
     const modules = Array.isArray(data?.enabledModules)
       ? (data.enabledModules as SuiteModule[])
       : (['mail', 'calendar', 'contacts'] as SuiteModule[]);
+    const rawLang = typeof data?.defaultLanguage === 'string' ? data.defaultLanguage.toLowerCase() : '';
+    const defaultLanguage: DefaultLanguageConfig =
+      rawLang === 'en' ? 'en' : rawLang === 'auto' ? 'auto' : 'da';
     return {
       hasDefaultServer: Boolean(data?.hasDefaultServer),
       enabledModules: modules.length > 0 ? modules : ['mail', 'calendar', 'contacts'],
+      defaultLanguage,
       sogoUrl: typeof data?.sogoUrl === 'string' && data.sogoUrl ? data.sogoUrl : null
     };
   } catch {

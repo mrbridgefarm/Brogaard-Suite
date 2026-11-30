@@ -18,6 +18,7 @@ import {
 import { useMailStore } from '../../stores/mailStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 import type { MailFolder, MailHeader } from '../../types/mail';
 
 const props = defineProps<{
@@ -32,6 +33,7 @@ const emit = defineEmits<{
 const store = useMailStore();
 const { currentTheme } = useTheme();
 const { isStandalonePwa, displayModeLabel } = useViewport();
+const { L } = useI18n();
 
 const showNewFolderForm = ref(false);
 const newFolderName = ref('');
@@ -97,15 +99,23 @@ async function submitNewFolder() {
 }
 
 async function promptRenameFolder(folder: MailFolder) {
-  const newPath = window.prompt(`Omdøb mappen "${folder.name}" til:`, folder.path);
+  const displayName = store.getFolderDisplayName(folder.path);
+  const newPath = window.prompt(
+    L(`Omdøb mappen "${displayName}" til:`, `Rename folder "${displayName}" to:`),
+    folder.path
+  );
   if (newPath && newPath.trim() && newPath.trim() !== folder.path) {
     await store.renameFolder(folder.path, newPath.trim());
   }
 }
 
 async function confirmDeleteFolder(folder: MailFolder) {
+  const displayName = store.getFolderDisplayName(folder.path);
   const ok = window.confirm(
-    `Slet mappen "${folder.name}" permanent?\n\nAlle e-mails i mappen slettes også på IMAP-serveren.`
+    L(
+      `Slet mappen "${displayName}" permanent?\n\nAlle e-mails i mappen slettes også på IMAP-serveren.`,
+      `Delete folder "${displayName}" permanently?\n\nAll emails inside will also be deleted on the IMAP server.`
+    )
   );
   if (ok) {
     await store.deleteFolder(folder.path);
@@ -153,7 +163,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
       <div>
         <div class="flex items-center justify-between mb-2">
           <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 truncate">
-            IMAP Mapper
+            {{ L('IMAP Mapper', 'IMAP Folders') }}
           </h2>
           <div class="flex items-center gap-1.5 shrink-0">
             <span class="text-[11px] text-slate-500">
@@ -162,7 +172,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
             <button
               type="button"
               class="p-1 rounded-md bg-slate-800 hover:bg-blue-600 text-slate-300 hover:text-white border border-slate-700 transition"
-              title="Opret ny IMAP-mappe"
+              :title="L('Opret ny IMAP-mappe', 'Create new IMAP folder')"
               @click="showNewFolderForm = !showNewFolderForm"
             >
               <Plus class="w-3.5 h-3.5" />
@@ -171,7 +181,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
               v-if="props.mobileDrawer"
               type="button"
               class="p-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white border border-slate-700 transition"
-              title="Luk sidepanel"
+              :title="L('Luk sidepanel', 'Close sidebar')"
               @click="emit('close-drawer')"
             >
               <X class="w-3.5 h-3.5" />
@@ -189,7 +199,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
             v-model="newFolderName"
             type="text"
             required
-            placeholder="Mappenavn (f.eks. Fakturaer)..."
+            :placeholder="L('Mappenavn (f.eks. Fakturaer)...', 'Folder name (e.g. Invoices)...')"
             class="w-full px-2.5 py-1.5 text-xs bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-blue-500"
           />
           <div class="flex items-center justify-end gap-1.5">
@@ -198,14 +208,14 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
               class="px-2 py-1 rounded-lg text-[11px] text-slate-300 hover:bg-slate-800"
               @click="showNewFolderForm = false"
             >
-              Annullér
+              {{ L('Annullér', 'Cancel') }}
             </button>
             <button
               type="submit"
               :disabled="isCreatingFolder"
               class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-blue-600 hover:bg-blue-500 text-white disabled:opacity-50"
             >
-              {{ isCreatingFolder ? 'Opretter...' : 'Opret mappe' }}
+              {{ isCreatingFolder ? L('Opretter...', 'Creating...') : L('Opret mappe', 'Create folder') }}
             </button>
           </div>
         </form>
@@ -235,7 +245,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
                 :class="getFolderColorClass(folder.specialUse)"
               />
               <span class="text-xs font-medium truncate" :title="folder.path">
-                {{ folder.name }}
+                {{ store.getFolderDisplayName(folder.path) }}
               </span>
             </div>
 
@@ -245,7 +255,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
                 <button
                   type="button"
                   class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-slate-700 text-slate-400 hover:text-slate-200 transition"
-                  title="Omdøb mappe"
+                  :title="L('Omdøb mappe', 'Rename folder')"
                   @click.stop="promptRenameFolder(folder)"
                 >
                   <Pencil class="w-3 h-3" />
@@ -253,7 +263,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
                 <button
                   type="button"
                   class="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
-                  title="Slet mappe"
+                  :title="L('Slet mappe', 'Delete folder')"
                   @click.stop="confirmDeleteFolder(folder)"
                 >
                   <Trash2 class="w-3 h-3" />
@@ -263,7 +273,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
               <span
                 v-if="folder.unreadMessages > 0"
                 class="px-1.5 py-0.5 rounded-full bg-blue-600 text-white text-[10px] font-bold"
-                title="Ulæste beskeder"
+                :title="L('Ulæste beskeder', 'Unread messages')"
               >
                 {{ folder.unreadMessages }}
               </span>
@@ -285,12 +295,12 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
         <button
           type="button"
           class="flex items-center justify-between px-2 py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-xs text-blue-300 font-semibold transition"
-          title="Administrér dine afsender-aliaser"
+          :title="L('Administrér dine afsender-aliaser', 'Manage your sender aliases')"
           @click="store.isAliasModalOpen = true; if (props.mobileDrawer) emit('close-drawer')"
         >
           <span class="flex items-center gap-1 truncate">
             <AtSign class="w-3.5 h-3.5 text-blue-400 shrink-0" />
-            <span class="truncate">Aliaser</span>
+            <span class="truncate">{{ L('Aliaser', 'Aliases') }}</span>
           </span>
           <span class="px-1.5 py-0.5 rounded-full bg-slate-900 text-blue-300 text-[10px] font-bold shrink-0">
             {{ store.aliases.length }}
@@ -300,11 +310,11 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 border border-purple-500/30 text-xs text-purple-300 font-semibold transition"
-          title="Sieve Mail-Filtre & Regler på Mailcow/SOGo (Port 4190)"
+          :title="L('Sieve Mail-Filtre & Regler på Mailcow/SOGo (Port 4190)', 'Sieve Mail Filters & Rules on Mailcow/SOGo (Port 4190)')"
           @click="store.openSieveModal(); if (props.mobileDrawer) emit('close-drawer')"
         >
           <Filter class="w-3.5 h-3.5 text-purple-400 shrink-0" />
-          <span class="truncate">Sieve Filtre</span>
+          <span class="truncate">{{ L('Sieve Filtre', 'Sieve Filters') }}</span>
         </button>
       </div>
 
@@ -314,7 +324,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
       >
         <span class="flex items-center gap-1.5">
           <Smartphone class="w-3.5 h-3.5 text-blue-400" />
-          <span>Visningstilstand</span>
+          <span>{{ L('Visningstilstand', 'Display mode') }}</span>
         </span>
         <span
           class="font-semibold"

@@ -11,6 +11,7 @@ import ImportExportModal from './ImportExportModal.vue';
 import BulkDeleteModal from './BulkDeleteModal.vue';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 
 const SIDEBAR_WIDTH_KEY = 'dav_sync_cal_sidebar_width_v1';
 const SIDEBAR_COLLAPSED_KEY = 'dav_sync_cal_sidebar_collapsed_v1';
@@ -20,6 +21,7 @@ const currentTitle = ref('');
 
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { L } = useI18n();
 const mobileDrawerOpen = ref(false);
 const sidebarCollapsed = ref<boolean>(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true');
 const sidebarWidth = ref<number>(
@@ -127,7 +129,7 @@ defineExpose({
         <div
           class="cursor-col-resize transition-colors shrink-0 relative"
           :class="currentTheme.wallpaper ? 'w-2 bg-transparent hover:bg-white/15 active:bg-white/25 rounded-full my-2' : 'w-1.5 bg-slate-800/80 hover:bg-blue-500 active:bg-blue-400'"
-          title="Træk for at tilpasse sidepanelets bredde (dobbeltklik for standardbredde)"
+          :title="L('Træk for at tilpasse sidepanelets bredde (dobbeltklik for standardbredde)', 'Drag to resize sidebar width (double-click for default width)')"
           @mousedown="startResizeSidebar"
           @dblclick="resetSidebarWidth"
         >

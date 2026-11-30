@@ -11,6 +11,7 @@ import {
   apiCheckMailcowStatus
 } from '../services/authApi';
 import { clearAllSuiteCaches } from '../db/database';
+import { L, applyServerDefaultLanguage, type DefaultLanguageConfig } from '../i18n';
 import { useMailStore } from './mailStore';
 import { useCalendarStore } from './calendarStore';
 import { useContactsStore } from './contactsStore';
@@ -22,6 +23,7 @@ interface OfflineSessionMeta {
   enabledModules: SuiteModule[];
   sogoUrl: string | null;
   hasDefaultServer: boolean;
+  defaultLanguage?: DefaultLanguageConfig;
 }
 
 function saveOfflineSessionMeta(meta: OfflineSessionMeta) {
@@ -46,7 +48,11 @@ function loadOfflineSessionMeta(): OfflineSessionMeta | null {
         ? (parsed.enabledModules as SuiteModule[])
         : ['mail', 'calendar', 'contacts'],
       sogoUrl: typeof parsed.sogoUrl === 'string' && parsed.sogoUrl ? parsed.sogoUrl : null,
-      hasDefaultServer: parsed.hasDefaultServer !== false
+      hasDefaultServer: parsed.hasDefaultServer !== false,
+      defaultLanguage:
+        parsed.defaultLanguage === 'en' || parsed.defaultLanguage === 'auto'
+          ? parsed.defaultLanguage
+          : 'da'
     };
   } catch {
     return null;
@@ -80,6 +86,7 @@ export const useSuiteStore = defineStore('suite', () => {
   // Konfiguration & Autentificering
   const hasDefaultServer = ref<boolean>(true);
   const enabledModules = ref<SuiteModule[]>(['mail', 'calendar', 'contacts']);
+  const defaultLanguage = ref<DefaultLanguageConfig>('da');
   const sogoUrl = ref<string | null>(null);
 
   const isAuthenticated = ref<boolean>(false);
@@ -175,12 +182,19 @@ export const useSuiteStore = defineStore('suite', () => {
     mailcowReachable.value = reachable;
     if (!reachable && wasReachable && isAuthenticated.value && !isPublicShareMode.value && browserOnline.value) {
       notify(
-        'Mailcow svarer ikke',
-        'Viser lokalt gemte data fra denne enhed, indtil serveren er online igen.',
+        L('Mailcow svarer ikke', 'Mailcow unreachable'),
+        L(
+          'Viser lokalt gemte data fra denne enhed, indtil serveren er online igen.',
+          'Showing locally cached data from this device until the server is back online.'
+        ),
         'warning'
       );
     } else if (reachable && !wasReachable && isAuthenticated.value && !isPublicShareMode.value && browserOnline.value) {
-      notify('Forbindelse til Mailcow genoprettet', 'Synkroniserer Mail, Kalender & Kontakter...', 'success');
+      notify(
+        L('Forbindelse til Mailcow genoprettet', 'Connection to Mailcow restored'),
+        L('Synkroniserer Mail, Kalender & Kontakter...', 'Syncing Mail, Calendar & Contacts...'),
+        'success'
+      );
       triggerRecoverySync();
     }
   }
@@ -203,7 +217,11 @@ export const useSuiteStore = defineStore('suite', () => {
         isAuthenticated.value &&
         !isPublicShareMode.value
       ) {
-        notify('Forbindelse til Mailcow genoprettet', 'Synkroniserer Mail, Kalender & Kontakter...', 'success');
+        notify(
+          L('Forbindelse til Mailcow genoprettet', 'Connection to Mailcow restored'),
+          L('Synkroniserer Mail, Kalender & Kontakter...', 'Syncing Mail, Calendar & Contacts...'),
+          'success'
+        );
         triggerRecoverySync();
       }
       return Boolean(res.reachable);
@@ -247,8 +265,11 @@ export const useSuiteStore = defineStore('suite', () => {
         browserOnline.value = false;
         if (isAuthenticated.value) {
           notify(
-            'Offline-tilstand aktiv',
-            'Ingen netværksforbindelse — viser lokalt gemte data fra denne enhed.',
+            L('Offline-tilstand aktiv', 'Offline mode active'),
+            L(
+              'Ingen netværksforbindelse — viser lokalt gemte data fra denne enhed.',
+              'No network connection — showing locally cached data from this device.'
+            ),
             'warning'
           );
         }
@@ -286,6 +307,10 @@ export const useSuiteStore = defineStore('suite', () => {
     hasDefaultServer.value = cfg.hasDefaultServer;
     enabledModules.value = cfg.enabledModules;
     sogoUrl.value = cfg.sogoUrl;
+    if (!cfg.networkError && cfg.defaultLanguage) {
+      defaultLanguage.value = cfg.defaultLanguage;
+      applyServerDefaultLanguage(cfg.defaultLanguage);
+    }
 
     const initialMod = detectInitialModule(cfg.enabledModules);
     activeModule.value = initialMod;
@@ -302,7 +327,8 @@ export const useSuiteStore = defineStore('suite', () => {
           username: sess.username,
           enabledModules: enabledModules.value,
           sogoUrl: sogoUrl.value,
-          hasDefaultServer: hasDefaultServer.value
+          hasDefaultServer: hasDefaultServer.value,
+          defaultLanguage: defaultLanguage.value
         });
         startConnectionHeartbeat();
         void checkMailcowReachability(false);
@@ -326,6 +352,10 @@ export const useSuiteStore = defineStore('suite', () => {
           enabledModules.value = offlineMeta.enabledModules;
           sogoUrl.value = offlineMeta.sogoUrl;
           hasDefaultServer.value = offlineMeta.hasDefaultServer;
+          if (offlineMeta.defaultLanguage) {
+            defaultLanguage.value = offlineMeta.defaultLanguage;
+            applyServerDefaultLanguage(offlineMeta.defaultLanguage);
+          }
           mailcowReachable.value = false;
           isLoginModalOpen.value = false;
           startConnectionHeartbeat();
@@ -342,8 +372,11 @@ export const useSuiteStore = defineStore('suite', () => {
               : Promise.resolve()
           ]);
           notify(
-            'Offline-tilstand aktiv',
-            'Viser lokalt gemte e-mails, kalendere og kontakter fra denne enhed.',
+            L('Offline-tilstand aktiv', 'Offline mode active'),
+            L(
+              'Viser lokalt gemte e-mails, kalendere og kontakter fra denne enhed.',
+              'Showing locally cached emails, calendars, and contacts from this device.'
+            ),
             'warning'
           );
         } else {
@@ -411,7 +444,8 @@ export const useSuiteStore = defineStore('suite', () => {
         username: res.username,
         enabledModules: enabledModules.value,
         sogoUrl: sogoUrl.value,
-        hasDefaultServer: hasDefaultServer.value
+        hasDefaultServer: hasDefaultServer.value,
+        defaultLanguage: defaultLanguage.value
       });
       startConnectionHeartbeat();
 
@@ -431,7 +465,11 @@ export const useSuiteStore = defineStore('suite', () => {
       ]);
 
       setActiveModule(activeModule.value);
-      notify('Logget ind i Brogaard Suite', `Velkommen ${res.username}`, 'success');
+      notify(
+        L('Logget ind i Brogaard Suite', 'Signed in to Brogaard Suite'),
+        L(`Velkommen ${res.username}`, `Welcome ${res.username}`),
+        'success'
+      );
     } finally {
       isLoggingIn.value = false;
     }
@@ -533,6 +571,7 @@ export const useSuiteStore = defineStore('suite', () => {
   return {
     hasDefaultServer,
     enabledModules,
+    defaultLanguage,
     sogoUrl,
     isAuthenticated,
     isPublicShareMode,

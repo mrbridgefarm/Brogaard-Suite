@@ -17,10 +17,12 @@ import {
 } from 'lucide-vue-next';
 import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
+import { useI18n } from '../../i18n';
 import type { CalendarSharePermission } from '../../types/calendar';
 
 const store = useCalendarStore();
 const contactsStore = useContactsStore();
+const { L } = useI18n();
 
 const activeTab = ref<'USERS' | 'PUBLIC_LINK'>('USERS');
 
@@ -81,10 +83,10 @@ watch(
     if (pre) {
       selectedCalendarIds.value = [pre];
       const cal = store.getCalendarById(pre);
-      label.value = cal ? cal.name : 'Delt kalender';
+      label.value = cal ? cal.name : L('Delt kalender', 'Shared calendar');
     } else {
       selectedCalendarIds.value = store.calendars.map((c) => c.id);
-      label.value = 'Min Kalender';
+      label.value = L('Min Kalender', 'My Calendar');
     }
     hideDetails.value = false;
   }
@@ -129,12 +131,16 @@ async function copyShareUrl(token: string) {
       document.body.removeChild(ta);
     }
     copiedToken.value = token;
-    store.notify('Delingslink kopieret!', 'Du kan nu sende linket til 3. part.', 'success');
+    store.notify(
+      L('Delingslink kopieret!', 'Share link copied!'),
+      L('Du kan nu sende linket til 3. part.', 'You can now send the link to third parties.'),
+      'success'
+    );
     window.setTimeout(() => {
       if (copiedToken.value === token) copiedToken.value = null;
     }, 2500);
   } catch {
-    store.notify('Kunne ikke kopiere automatisk', url, 'info');
+    store.notify(L('Kunne ikke kopiere automatisk', 'Could not copy automatically'), url, 'info');
   }
 }
 
@@ -143,7 +149,7 @@ async function handleCreateShare() {
   isCreating.value = true;
   try {
     const created = await store.createShare({
-      label: label.value.trim() || 'Delt kalender',
+      label: label.value.trim() || L('Delt kalender', 'Shared calendar'),
       calendarIds: selectedCalendarIds.value,
       hideDetails: hideDetails.value
     });
@@ -169,7 +175,7 @@ async function handleCreateShare() {
           <div class="flex items-center gap-2">
             <Share2 class="w-4 h-4 text-blue-400" />
             <h3 class="text-base font-bold text-slate-100">
-              Del Kalender
+              {{ L('Del Kalender', 'Share Calendar') }}
             </h3>
           </div>
           <button
@@ -191,7 +197,7 @@ async function handleCreateShare() {
               @click="activeTab = 'USERS'"
             >
               <Users class="w-3.5 h-3.5" />
-              <span>Del med bruger (Læs / Skriv)</span>
+              <span>{{ L('Del med bruger (Læs / Skriv)', 'Share with user (Read / Write)') }}</span>
             </button>
             <button
               type="button"
@@ -200,7 +206,7 @@ async function handleCreateShare() {
               @click="activeTab = 'PUBLIC_LINK'"
             >
               <Link2 class="w-3.5 h-3.5" />
-              <span>Offentligt link (3. part)</span>
+              <span>{{ L('Offentligt link (3. part)', 'Public link (3rd party)') }}</span>
             </button>
           </div>
         </div>
@@ -209,17 +215,17 @@ async function handleCreateShare() {
         <div v-if="activeTab === 'USERS'" class="p-5 overflow-y-auto space-y-5 text-xs">
           <form class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3.5" @submit.prevent="handleShareWithUser">
             <div class="flex items-center justify-between gap-2">
-              <span class="font-semibold text-slate-200">Giv adgang til en anden bruger</span>
-              <span class="text-[10.5px] text-slate-400">Læs eller Læs &amp; Skriv</span>
+              <span class="font-semibold text-slate-200">{{ L('Giv adgang til en anden bruger', 'Grant access to another user') }}</span>
+              <span class="text-[10.5px] text-slate-400">{{ L('Læs eller Læs & Skriv', 'Read or Read & Write') }}</span>
             </div>
 
             <div v-if="ownCalendars.length === 0" class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-[11px]">
-              Du har ingen egne kalendere at dele lige nu (kun dine egne kalendere kan deles videre).
+              {{ L('Du har ingen egne kalendere at dele lige nu (kun dine egne kalendere kan deles videre).', 'You have no own calendars to share right now (only your own calendars can be shared).') }}
             </div>
 
             <template v-else>
               <div>
-                <label class="block text-slate-400 font-medium mb-1">Vælg din kalender</label>
+                <label class="block text-slate-400 font-medium mb-1">{{ L('Vælg din kalender', 'Select your calendar') }}</label>
                 <select
                   v-model="shareCalendarId"
                   class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
@@ -231,13 +237,13 @@ async function handleCreateShare() {
               </div>
 
               <div class="relative">
-                <label class="block text-slate-400 font-medium mb-1">Brugerens e-mailadresse</label>
+                <label class="block text-slate-400 font-medium mb-1">{{ L('Brugerens e-mailadresse', 'User email address') }}</label>
                 <input
                   v-model="recipientEmail"
                   type="email"
                   required
                   autocomplete="off"
-                  placeholder="f.eks. anne@ditdomæne.dk"
+                  :placeholder="L('f.eks. anne@example.com', 'e.g. anna@example.com')"
                   class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                   @focus="showUserSuggestions = true"
                   @blur="handleRecipientBlur"
@@ -261,7 +267,7 @@ async function handleCreateShare() {
               </div>
 
               <div>
-                <label class="block text-slate-400 font-medium mb-1.5">Rettighedsniveau</label>
+                <label class="block text-slate-400 font-medium mb-1.5">{{ L('Rettighedsniveau', 'Permission level') }}</label>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -275,10 +281,10 @@ async function handleCreateShare() {
                   >
                     <div class="flex items-center gap-1.5 font-semibold">
                       <Eye class="w-3.5 h-3.5 text-amber-400" />
-                      <span>Kun læsning</span>
+                      <span>{{ L('Kun læsning', 'Read only') }}</span>
                     </div>
                     <p class="text-[10.5px] text-slate-400 leading-snug">
-                      Modtageren kan se aftaler i kalenderen.
+                      {{ L('Modtageren kan se aftaler i kalenderen.', 'Recipient can view events in this calendar.') }}
                     </p>
                   </button>
 
@@ -294,10 +300,10 @@ async function handleCreateShare() {
                   >
                     <div class="flex items-center gap-1.5 font-semibold">
                       <Pencil class="w-3.5 h-3.5 text-emerald-400" />
-                      <span>Læs &amp; Skriv</span>
+                      <span>{{ L('Læs & Skriv', 'Read & Write') }}</span>
                     </div>
                     <p class="text-[10.5px] text-slate-400 leading-snug">
-                      Modtageren kan oprette, redigere, flytte og slette aftaler.
+                      {{ L('Modtageren kan oprette, redigere, flytte og slette aftaler.', 'Recipient can create, edit, move, and delete events.') }}
                     </p>
                   </button>
                 </div>
@@ -309,12 +315,12 @@ async function handleCreateShare() {
                 class="w-full py-2 rounded-xl dav-theme-btn disabled:opacity-50 font-semibold flex items-center justify-center gap-1.5 shadow transition"
               >
                 <UserPlus class="w-4 h-4" />
-                {{ isSharingUser ? 'Gemmer adgang...' : 'Del kalender med bruger' }}
+                {{ isSharingUser ? L('Gemmer adgang...', 'Saving access...') : L('Del kalender med bruger', 'Share calendar with user') }}
               </button>
             </template>
 
             <p class="text-[11px] text-slate-400 leading-relaxed pt-1 border-t border-slate-800/80">
-              Delingen gemmes direkte i Mailcow/SOGo – så den virker automatisk i både Brogaard Suite, SOGo Webmail, mobil og andre kalenderapps uden dobbelt-deling.
+              {{ L('Delingen gemmes direkte i Mailcow/SOGo – så den virker automatisk i både Brogaard Suite, SOGo Webmail, mobil og andre kalenderapps uden dobbelt-deling.', 'Sharing is saved directly in Mailcow/SOGo so it works seamlessly across Brogaard Suite, SOGo Webmail, mobile, and external calendar apps.') }}
             </p>
           </form>
 
@@ -322,20 +328,20 @@ async function handleCreateShare() {
           <div class="space-y-2">
             <div class="flex items-center justify-between gap-2">
               <h4 class="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
-                Brugere med adgang ({{ store.userShares.length }})
+                {{ L(`Brugere med adgang (${store.userShares.length})`, `Users with access (${store.userShares.length})`) }}
               </h4>
               <button
                 type="button"
                 :disabled="store.isLoadingUserShares"
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[10.5px] text-slate-300 hover:text-slate-100 disabled:opacity-50 transition"
-                title="Opdatér status fra Mailcow/SOGo"
+                :title="L('Opdatér status fra Mailcow/SOGo', 'Refresh status from Mailcow/SOGo')"
                 @click="store.loadUserShares()"
               >
                 <RefreshCw
                   class="w-3 h-3"
                   :class="store.isLoadingUserShares ? 'animate-spin' : ''"
                 />
-                <span>Opdatér</span>
+                <span>{{ L('Opdatér', 'Refresh') }}</span>
               </button>
             </div>
 
@@ -343,14 +349,14 @@ async function handleCreateShare() {
               v-if="store.isLoadingUserShares && store.userShares.length === 0"
               class="p-5 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400"
             >
-              Henter eksisterende delinger fra SOGo...
+              {{ L('Henter eksisterende delinger fra SOGo...', 'Fetching existing shares from SOGo...') }}
             </div>
 
             <div
               v-else-if="store.userShares.length === 0"
               class="p-5 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400"
             >
-              Du har ikke delt nogen kalendere med andre brugere endnu.
+              {{ L('Du har ikke delt nogen kalendere med andre brugere endnu.', 'You have not shared any calendars with other users yet.') }}
             </div>
 
             <div
@@ -374,13 +380,13 @@ async function handleCreateShare() {
                   <span
                     v-if="uShare.source === 'sogo'"
                     class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 text-[9.5px] font-semibold shrink-0"
-                    title="Gemt direkte i Mailcow/SOGo ACL"
+                    :title="L('Gemt direkte i Mailcow/SOGo ACL', 'Saved directly in Mailcow/SOGo ACL')"
                   >
                     SOGo
                   </span>
                 </div>
                 <div class="text-[11px] text-slate-400 truncate pl-4">
-                  Kalender: {{ uShare.calendarName }}
+                  {{ L('Kalender:', 'Calendar:') }} {{ uShare.calendarName }}
                 </div>
               </div>
 
@@ -393,7 +399,7 @@ async function handleCreateShare() {
                       ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
                       : 'bg-amber-500/15 border-amber-500/40 text-amber-300 hover:bg-amber-500/25'
                   "
-                  title="Klik for at skifte mellem Kun læsning og Læs & Skriv"
+                  :title="L('Klik for at skifte mellem Kun læsning og Læs & Skriv', 'Click to toggle between Read only and Read & Write')"
                   @click="
                     store.updateUserSharePermission(
                       uShare.id,
@@ -403,13 +409,13 @@ async function handleCreateShare() {
                 >
                   <Pencil v-if="uShare.permission === 'write'" class="w-3 h-3" />
                   <Eye v-else class="w-3 h-3" />
-                  <span>{{ uShare.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning' }}</span>
+                  <span>{{ uShare.permission === 'write' ? L('Læs & Skriv', 'Read & Write') : L('Kun læsning', 'Read only') }}</span>
                 </button>
 
                 <button
                   type="button"
                   class="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition"
-                  title="Tilbagekald adgang"
+                  :title="L('Tilbagekald adgang', 'Revoke access')"
                   @click="store.revokeUserShare(uShare.id)"
                 >
                   <Trash2 class="w-3.5 h-3.5" />
@@ -424,25 +430,25 @@ async function handleCreateShare() {
           <!-- Opret nyt delingslink -->
           <form class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3.5" @submit.prevent="handleCreateShare">
             <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-200">Opret nyt delingslink</span>
+              <span class="font-semibold text-slate-200">{{ L('Opret nyt delingslink', 'Create new share link') }}</span>
               <span class="inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 font-semibold">
-                <Lock class="w-3 h-3" /> Kun visning (Read-Only uden login)
+                <Lock class="w-3 h-3" /> {{ L('Kun visning (Read-Only uden login)', 'View only (Read-Only without login)') }}
               </span>
             </div>
 
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Navn / Titel på deling</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Navn / Titel på deling', 'Share name / title') }}</label>
               <input
                 v-model="label"
                 type="text"
                 required
-                placeholder="F.eks. Carstens Kalender eller Vagtplan..."
+                :placeholder="L('F.eks. Min Kalender eller Vagtplan...', 'e.g. My Calendar or Shift Schedule...')"
                 class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
 
             <div>
-              <label class="block text-slate-400 font-medium mb-1.5">Vælg kalendere der skal indgå i linket</label>
+              <label class="block text-slate-400 font-medium mb-1.5">{{ L('Vælg kalendere der skal indgå i linket', 'Select calendars to include in the link') }}</label>
               <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                 <label
                   v-for="cal in store.calendars"
@@ -471,7 +477,7 @@ async function handleCreateShare() {
                 class="rounded border-slate-600 bg-slate-900 text-blue-600"
               />
               <span class="text-slate-300">
-                Anonymisér titler (vis kun <strong>"Optaget"</strong> + tidspunkt til modtageren)
+                {{ L('Anonymisér titler (vis kun', 'Anonymize titles (show only') }} <strong>"{{ L('Optaget', 'Busy') }}"</strong> {{ L('+ tidspunkt til modtageren)', '+ time to recipients)') }}
               </span>
             </label>
 
@@ -481,21 +487,21 @@ async function handleCreateShare() {
               class="w-full py-2 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 shadow transition"
             >
               <Link2 class="w-4 h-4" />
-              {{ isCreating ? 'Opretter delingslink...' : 'Opret & Kopiér offentligt link' }}
+              {{ isCreating ? L('Opretter delingslink...', 'Creating share link...') : L('Opret & Kopiér offentligt link', 'Create & Copy public link') }}
             </button>
           </form>
 
           <!-- Aktive delingslinks -->
           <div class="space-y-2">
             <h4 class="font-bold uppercase tracking-wider text-slate-400 text-[11px]">
-              Dine aktive delingslinks ({{ store.shares.length }})
+              {{ L(`Dine aktive delingslinks (${store.shares.length})`, `Your active share links (${store.shares.length})`) }}
             </h4>
 
             <div
               v-if="store.shares.length === 0"
               class="p-6 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400"
             >
-              Du har ingen aktive delingslinks endnu.
+              {{ L('Du har ingen aktive delingslinks endnu.', 'You have no active share links yet.') }}
             </div>
 
             <div
@@ -509,8 +515,8 @@ async function handleCreateShare() {
                     {{ share.label }}
                   </div>
                   <div class="text-[11px] text-slate-400 truncate">
-                    Kalendere: {{ share.calendarNames.join(', ') }}
-                    <span v-if="share.hideDetails" class="text-amber-300 ml-1">(Kun "Optaget")</span>
+                    {{ L('Kalendere:', 'Calendars:') }} {{ share.calendarNames.join(', ') }}
+                    <span v-if="share.hideDetails" class="text-amber-300 ml-1">{{ L('(Kun "Optaget")', '(\"Busy\" only)') }}</span>
                   </div>
                 </div>
 
@@ -520,14 +526,14 @@ async function handleCreateShare() {
                     target="_blank"
                     rel="noopener noreferrer"
                     class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
-                    title="Åbn delingslink i ny fane"
+                    :title="L('Åbn delingslink i ny fane', 'Open share link in new tab')"
                   >
                     <ExternalLink class="w-3.5 h-3.5" />
                   </a>
                   <button
                     type="button"
                     class="p-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 transition"
-                    title="Tilbagekald / slet dette delingslink"
+                    :title="L('Tilbagekald / slet dette delingslink', 'Revoke / delete this share link')"
                     @click="store.revokeShare(share.token)"
                   >
                     <Trash2 class="w-3.5 h-3.5" />
@@ -552,7 +558,7 @@ async function handleCreateShare() {
                 >
                   <Check v-if="copiedToken === share.token" class="w-3.5 h-3.5" />
                   <Copy v-else class="w-3.5 h-3.5" />
-                  {{ copiedToken === share.token ? 'Kopieret!' : 'Kopiér link' }}
+                  {{ copiedToken === share.token ? L('Kopieret!', 'Copied!') : L('Kopiér link', 'Copy link') }}
                 </button>
               </div>
             </div>
@@ -565,7 +571,7 @@ async function handleCreateShare() {
             class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
             @click="store.isShareModalOpen = false"
           >
-            Luk
+            {{ L('Luk', 'Close') }}
           </button>
         </div>
       </div>

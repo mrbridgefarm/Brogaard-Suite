@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
 import { useTheme } from '../../composables/useTheme';
+import { useI18n } from '../../i18n';
 import type { MailHeader } from '../../types/mail';
 
 const props = defineProps<{
@@ -30,6 +31,7 @@ const emit = defineEmits<{
 
 const store = useMailStore();
 const { currentTheme } = useTheme();
+const { dateLocale, L } = useI18n();
 const listScrollRef = ref<HTMLElement | null>(null);
 
 function handleListScroll() {
@@ -110,7 +112,7 @@ function formatPrimaryParty(msg: MailHeader): string {
     store.activeFolder?.specialUse === 'drafts';
   const list = isSentOrDraft ? msg.to : msg.from;
   const first = list[0];
-  if (!first) return isSentOrDraft ? '(Ingen modtager)' : 'Ukendt afsender';
+  if (!first) return isSentOrDraft ? L('(Ingen modtager)', '(No recipient)') : L('Ukendt afsender', 'Unknown sender');
   return first.name || first.address;
 }
 
@@ -133,13 +135,13 @@ function formatSmartDate(iso: string): string {
     dt.getDate() === now.getDate();
 
   if (isSameDay) {
-    return dt.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+    return dt.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
   }
   const isSameYear = dt.getFullYear() === now.getFullYear();
   if (isSameYear) {
-    return dt.toLocaleDateString('da-DK', { day: '2-digit', month: 'short' });
+    return dt.toLocaleDateString(dateLocale.value, { day: '2-digit', month: 'short' });
   }
-  return dt.toLocaleDateString('da-DK', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  return dt.toLocaleDateString(dateLocale.value, { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
 </script>
 
@@ -174,14 +176,14 @@ function formatSmartDate(iso: string): string {
         <button
           type="button"
           class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition"
-          :title="allSelected ? 'Fravælg alle' : 'Markér alle i listen (Ctrl+A)'"
+          :title="allSelected ? L('Fravælg alle', 'Deselect all') : L('Markér alle i listen (Ctrl+A)', 'Select all in list (Ctrl+A)')"
           @click="toggleSelectAll"
         >
           <CheckSquare v-if="allSelected" class="w-4 h-4 text-blue-400" />
           <Square v-else class="w-4 h-4" />
         </button>
         <h2 class="text-xs font-bold text-slate-100 truncate">
-          {{ store.searchQuery.trim() ? 'Søgeresultater (Alle mapper)' : (store.activeFolder?.name || store.activeFolderPath) }}
+          {{ store.searchQuery.trim() ? L('Søgeresultater (Alle mapper)', 'Search Results (All folders)') : store.getFolderDisplayName(store.activeFolderPath) }}
         </h2>
         <span class="text-[11px] text-slate-400 whitespace-nowrap">
           <template
@@ -191,7 +193,7 @@ function formatSmartDate(iso: string): string {
               store.totalFolderMessages > store.filteredMessages.length
             "
           >
-            ({{ store.filteredMessages.length }} af {{ store.totalFolderMessages }})
+            ({{ store.filteredMessages.length }} {{ L('af', 'of') }} {{ store.totalFolderMessages }})
           </template>
           <template v-else>
             ({{ store.filteredMessages.length }})
@@ -201,7 +203,7 @@ function formatSmartDate(iso: string): string {
           v-if="store.selectedMessageIds.length > 1"
           class="px-1.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/35 text-blue-200 text-[10px] font-semibold whitespace-nowrap"
         >
-          {{ store.selectedMessageIds.length }} valgt
+          {{ L(`${store.selectedMessageIds.length} valgt`, `${store.selectedMessageIds.length} selected`) }}
         </span>
       </div>
 
@@ -210,7 +212,7 @@ function formatSmartDate(iso: string): string {
         <button
           type="button"
           class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 transition"
-          title="Skift læst/ulæst"
+          :title="L('Skift læst/ulæst', 'Toggle read/unread')"
           @click="
             store.toggleSeenForMessages(
               store.filteredMessages.filter((m) => selectedIdSet.has(m.id))
@@ -222,7 +224,7 @@ function formatSmartDate(iso: string): string {
         <button
           type="button"
           class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 transition"
-          title="Skift stjernemarkering"
+          :title="L('Skift stjernemarkering', 'Toggle star')"
           @click="
             store.toggleFlaggedForMessages(
               store.filteredMessages.filter((m) => selectedIdSet.has(m.id))
@@ -235,8 +237,8 @@ function formatSmartDate(iso: string): string {
           type="button"
           class="p-1.5 rounded-lg hover:bg-orange-500/20 text-slate-300 hover:text-orange-400 transition"
           :title="store.activeFolder?.specialUse === 'junk'
-            ? 'Markér valgte som Ikke-spam (flyt til Indbakke og træn Rspamd)'
-            : 'Markér valgte som Spam (flyt til Spam-mappen så Rspamd lærer af det)'"
+            ? L('Markér valgte som Ikke-spam (flyt til Indbakke og træn Rspamd)', 'Mark selected as Not spam (move to Inbox and train Rspamd)')
+            : L('Markér valgte som Spam (flyt til Spam-mappen så Rspamd lærer af det)', 'Mark selected as Spam (move to Spam folder to train Rspamd)')"
           @click="
             store.markMessagesAsSpam(
               store.filteredMessages.filter((m) => selectedIdSet.has(m.id))
@@ -249,7 +251,7 @@ function formatSmartDate(iso: string): string {
         <button
           type="button"
           class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-300 hover:text-rose-400 transition"
-          title="Flyt til papirkurv (Del) • Hold Shift for permanent sletning (Shift+Del)"
+          :title="L('Flyt til papirkurv (Del) • Hold Shift for permanent sletning (Shift+Del)', 'Move to Trash (Del) • Hold Shift to delete permanently (Shift+Del)')"
           @click="store.deleteSelectedMessages(undefined, $event.shiftKey)"
         >
           <Trash2 class="w-3.5 h-3.5" />
@@ -269,17 +271,17 @@ function formatSmartDate(iso: string): string {
           type="button"
           :disabled="store.isEmptyingFolder || store.isSyncing"
           class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/35 text-rose-200 text-[11px] font-semibold disabled:opacity-50 transition whitespace-nowrap"
-          :title="store.activeFolder?.specialUse === 'trash' ? 'Slet alle e-mails i Papirkurv permanent' : 'Slet alle e-mails i Spam permanent'"
+          :title="store.activeFolder?.specialUse === 'trash' ? L('Slet alle e-mails i Papirkurv permanent', 'Permanently delete all emails in Trash') : L('Slet alle e-mails i Spam permanent', 'Permanently delete all emails in Spam')"
           @click="store.emptyFolder(store.activeFolderPath)"
         >
           <Trash2 class="w-3 h-3 text-rose-400" />
           <span>
             {{
               store.isEmptyingFolder
-                ? 'Tømmer...'
+                ? L('Tømmer...', 'Emptying...')
                 : store.activeFolder?.specialUse === 'trash'
-                  ? 'Tøm papirkurv'
-                  : 'Tøm spam'
+                  ? L('Tøm papirkurv', 'Empty Trash')
+                  : L('Tøm spam', 'Empty Spam')
             }}
           </span>
         </button>
@@ -297,9 +299,9 @@ function formatSmartDate(iso: string): string {
         class="p-8 text-center text-xs text-slate-400 space-y-2"
       >
         <Mail class="w-8 h-8 text-slate-600 mx-auto" />
-        <div class="font-medium text-slate-300">Ingen e-mails i denne visning</div>
+        <div class="font-medium text-slate-300">{{ L('Ingen e-mails i denne visning', 'No emails in this view') }}</div>
         <p v-if="store.searchQuery" class="text-[11px] text-slate-500">
-          Tryk <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Enter</kbd> i søgefeltet for at søge dybt på IMAP-serveren.
+          {{ L('Tryk', 'Press') }} <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-300">Enter</kbd> {{ L('i søgefeltet for at søge dybt på IMAP-serveren.', 'in the search box for a full IMAP server search.') }}
         </p>
       </div>
 
@@ -336,12 +338,12 @@ function formatSmartDate(iso: string): string {
           <span
             class="w-2 h-2 rounded-full transition"
             :class="msg.seen ? 'bg-transparent' : 'bg-blue-500 shadow-sm shadow-blue-500/50'"
-            :title="msg.seen ? 'Læst' : 'Ulæst'"
+            :title="msg.seen ? L('Læst', 'Read') : L('Ulæst', 'Unread')"
           ></span>
           <button
             type="button"
             class="text-slate-500 hover:text-amber-400 transition"
-            title="Stjernemarkér"
+            :title="L('Stjernemarkér', 'Star message')"
             @click.stop="store.toggleFlaggedForMessages([msg])"
           >
             <Star
@@ -374,28 +376,28 @@ function formatSmartDate(iso: string): string {
                 v-if="store.isDraftMessage(msg)"
                 type="button"
                 class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-amber-200 text-[10px] font-semibold transition"
-                title="Klik for at redigere kladden videre"
+                :title="L('Klik for at redigere kladden videre', 'Click to continue editing draft')"
                 @click.stop="store.editDraftMessage(msg)"
               >
                 <Pencil class="w-2.5 h-2.5" />
-                <span>Redigér</span>
+                <span>{{ L('Redigér', 'Edit') }}</span>
               </button>
               <span
                 v-if="store.searchQuery.trim() || msg.folder !== store.activeFolderPath"
                 class="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700 text-blue-300 text-[10px] font-semibold"
-                :title="`Mappe: ${store.getFolderDisplayName(msg.folder)}`"
+                :title="`${L('Mappe', 'Folder')}: ${store.getFolderDisplayName(msg.folder)}`"
               >
                 {{ store.getFolderDisplayName(msg.folder) }}
               </span>
               <Reply
                 v-if="msg.answered"
                 class="w-3 h-3 text-emerald-400"
-                title="Besvaret"
+                :title="L('Besvaret', 'Replied')"
               />
               <Paperclip
                 v-if="msg.hasAttachments"
                 class="w-3 h-3 text-blue-400"
-                title="Har vedhæftede filer"
+                :title="L('Har vedhæftede filer', 'Has attachments')"
               />
               <span
                 class="text-[11px] whitespace-nowrap"
@@ -424,8 +426,8 @@ function formatSmartDate(iso: string): string {
         >
           {{
             store.isLoadingMore
-              ? 'Indlæser flere...'
-              : `Indlæs flere (${store.messages.length} af ${store.totalFolderMessages})`
+              ? L('Indlæser flere...', 'Loading more...')
+              : L(`Indlæs flere (${store.messages.length} af ${store.totalFolderMessages})`, `Load more (${store.messages.length} of ${store.totalFolderMessages})`)
           }}
         </button>
         <button
@@ -436,8 +438,8 @@ function formatSmartDate(iso: string): string {
         >
           {{
             store.isLoadingAll
-              ? `Indlæser alle (${store.messages.length} af ${store.totalFolderMessages})...`
-              : `Indlæs alle (${store.totalFolderMessages})`
+              ? L(`Indlæser alle (${store.messages.length} af ${store.totalFolderMessages})...`, `Loading all (${store.messages.length} of ${store.totalFolderMessages})...`)
+              : L(`Indlæs alle (${store.totalFolderMessages})`, `Load all (${store.totalFolderMessages})`)
           }}
         </button>
       </div>

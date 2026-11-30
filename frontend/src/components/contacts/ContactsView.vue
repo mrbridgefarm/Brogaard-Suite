@@ -32,6 +32,7 @@ import { useContactsStore } from '../../stores/contactsStore';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { L, dateLocale } from '../../i18n';
 import { processContactPhotoFile } from '../../utils/contactPhoto';
 import { resolveContactAvatarSrc, markGravatarFailed } from '../../utils/gravatar';
 import type { Contact } from '../../types/contacts';
@@ -98,7 +99,7 @@ const selectedContactsTagSummary = computed<Array<{ name: string; count: number 
     }
   }
   return Array.from(counts.values()).sort(
-    (a, b) => b.count - a.count || a.name.localeCompare(b.name, 'da-DK')
+    (a, b) => b.count - a.count || a.name.localeCompare(b.name, dateLocale.value)
   );
 });
 
@@ -280,7 +281,7 @@ function formatBirthdayLabel(bday: string): string {
   const month = Number(match[2]);
   const day = Number(match[3]);
   const dt = new Date(year, month - 1, day);
-  const formatted = dt.toLocaleDateString('da-DK', {
+  const formatted = dt.toLocaleDateString(dateLocale.value, {
     day: 'numeric',
     month: 'long',
     year: 'numeric'
@@ -293,7 +294,7 @@ function formatBirthdayLabel(bday: string): string {
   ) {
     age--;
   }
-  return year >= 1900 && age >= 0 && age <= 130 ? `${formatted} (${age} år)` : formatted;
+  return year >= 1900 && age >= 0 && age <= 130 ? `${formatted} (${age} ${L('år', 'yrs')})` : formatted;
 }
 
 function formatAddressString(contact: Contact): string {
@@ -324,21 +325,24 @@ function getSafeWebsite(url?: string): string {
 }
 
 function emailTypeLabel(type: string): string {
-  if (type === 'work') return 'Arbejde';
-  if (type === 'home') return 'Privat';
-  return 'Anden';
+  if (type === 'work') return L('Arbejde', 'Work');
+  if (type === 'home') return L('Privat', 'Personal');
+  return L('Anden', 'Other');
 }
 
 function phoneTypeLabel(type: string): string {
-  if (type === 'mobile') return 'Mobil';
-  if (type === 'work') return 'Arbejde';
-  if (type === 'home') return 'Privat';
-  return 'Anden';
+  if (type === 'mobile') return L('Mobil', 'Mobile');
+  if (type === 'work') return L('Arbejde', 'Work');
+  if (type === 'home') return L('Privat', 'Home');
+  return L('Anden', 'Other');
 }
 
 function confirmDelete(contact: Contact) {
   const ok = window.confirm(
-    `Er du sikker på, at du vil slette kontakten "${contact.fullName}" fra Mailcow?`
+    L(
+      `Er du sikker på, at du vil slette kontakten "${contact.fullName}" fra Mailcow?`,
+      `Are you sure you want to delete contact "${contact.fullName}" from Mailcow?`
+    )
   );
   if (ok) {
     void store.deleteContact(contact);
@@ -414,10 +418,16 @@ function confirmBulkDelete() {
   if (writableCount === 0) return;
   const readOnlyNote =
     store.readOnlySelectedCount > 0
-      ? `\n\n(${store.readOnlySelectedCount} skrivebeskyttet(e) kontakt(er) springes over.)`
+      ? L(
+          `\n\n(${store.readOnlySelectedCount} skrivebeskyttet(e) kontakt(er) springes over.)`,
+          `\n\n(${store.readOnlySelectedCount} read-only contact(s) will be skipped.)`
+        )
       : '';
   const ok = window.confirm(
-    `Er du sikker på, at du vil slette ${writableCount} valgt(e) kontakt(er) fra Mailcow?${readOnlyNote}`
+    L(
+      `Er du sikker på, at du vil slette ${writableCount} valgt(e) kontakt(er) fra Mailcow?${readOnlyNote}`,
+      `Are you sure you want to delete ${writableCount} selected contact(s) from Mailcow?${readOnlyNote}`
+    )
   );
   if (ok) {
     void store.bulkDeleteContacts();
@@ -430,7 +440,10 @@ async function confirmMergeSelected() {
   const primary = list.find((c) => c.id === mergePrimaryId.value) || list[0];
   const secondaries = list.filter((c) => c.id !== primary.id);
   const ok = window.confirm(
-    `Flet ${list.length} valgte kontakter sammen til "${primary.fullName}"?\n\nAlle e-mailadresser, telefonnumre, tags, noter og evt. manglende profilbillede samles på hovedkontakten, og de ${secondaries.length} øvrige dublet(ter) slettes.`
+    L(
+      `Flet ${list.length} valgte kontakter sammen til "${primary.fullName}"?\n\nAlle e-mailadresser, telefonnumre, tags, noter og evt. manglende profilbillede samles på hovedkontakten, og de ${secondaries.length} øvrige dublet(ter) slettes.`,
+      `Merge ${list.length} selected contacts into "${primary.fullName}"?\n\nAll email addresses, phone numbers, tags, notes, and any missing profile photo will be combined into the primary contact, and the ${secondaries.length} other duplicate(s) will be deleted.`
+    )
   );
   if (ok) {
     await store.mergeContacts(primary, secondaries);
@@ -452,8 +465,8 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
     await store.updateContactPhotoQuick(contact, dataUrl);
   } catch (err: any) {
     suiteStore.notify(
-      'Kunne ikke indlæse billede',
-      err?.message || 'Vælg venligst et gyldigt billede.',
+      L('Kunne ikke indlæse billede', 'Could not load image'),
+      err?.message || L('Vælg venligst et gyldigt billede.', 'Please choose a valid image.'),
       'error'
     );
   }
@@ -510,7 +523,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             <div class="space-y-1.5">
               <div class="flex items-center justify-between px-1">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Adressebøger
+                  {{ L('Adressebøger', 'Address Books') }}
                 </span>
                 <div class="flex items-center gap-1.5">
                   <span class="text-[10px] text-slate-500">
@@ -520,7 +533,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                     v-if="isMobile"
                     type="button"
                     class="p-1 rounded-md bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700"
-                    title="Luk sidepanel"
+                    :title="L('Luk sidepanel', 'Close sidebar')"
                     @click="mobileDrawerOpen = false"
                   >
                     <X class="w-3.5 h-3.5" />
@@ -540,7 +553,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               >
                 <span class="flex items-center gap-2 truncate">
                   <Users class="w-3.5 h-3.5 shrink-0" />
-                  <span class="truncate">Alle kontakter</span>
+                  <span class="truncate">{{ L('Alle kontakter', 'All contacts') }}</span>
                 </span>
                 <span class="text-[10.5px] opacity-80 shrink-0">{{ store.contacts.length }}</span>
               </button>
@@ -569,7 +582,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                         : 'fill-amber-400 text-amber-400'
                     "
                   />
-                  <span class="truncate">Favoritter</span>
+                  <span class="truncate">{{ L('Favoritter', 'Favorites') }}</span>
                 </span>
                 <span class="text-[10.5px] opacity-80 shrink-0">{{ store.favoritesCount }}</span>
               </button>
@@ -589,7 +602,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 <span class="flex items-center gap-2 min-w-0">
                   <BookUser class="w-3.5 h-3.5 shrink-0" />
                   <span class="truncate">{{ book.name }}</span>
-                  <Lock v-if="book.readOnly" class="w-3 h-3 text-amber-300 shrink-0" title="Skrivebeskyttet" />
+                  <Lock v-if="book.readOnly" class="w-3 h-3 text-amber-300 shrink-0" :title="L('Skrivebeskyttet', 'Read-only')" />
                 </span>
                 <span class="text-[10.5px] opacity-80 shrink-0">{{ countContactsInBook(book.id) }}</span>
               </button>
@@ -599,7 +612,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             <div v-if="store.allCategories.length > 0" class="space-y-1.5">
               <div class="flex items-center justify-between px-1">
                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                  Grupper &amp; Tags
+                  {{ L('Grupper & Tags', 'Groups & Tags') }}
                 </span>
                 <button
                   v-if="store.selectedCategory !== 'ALL'"
@@ -607,7 +620,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   class="text-[10px] text-blue-400 hover:underline"
                   @click="store.selectedCategory = 'ALL'; if (isMobile) mobileDrawerOpen = false"
                 >
-                  Nulstil
+                  {{ L('Nulstil', 'Reset') }}
                 </button>
               </div>
 
@@ -640,7 +653,12 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             >
               <Cake class="w-4 h-4 text-pink-400 shrink-0 mt-0.5" />
               <span>
-                <strong>{{ store.contactsWithSpecialDatesCount }}</strong> kontakt(er) med fødselsdag/mærkedag vises automatisk i din kalender.
+                <template v-if="L('da', 'en') === 'da'">
+                  <strong>{{ store.contactsWithSpecialDatesCount }}</strong> kontakt(er) med fødselsdag/mærkedag vises automatisk i din kalender.
+                </template>
+                <template v-else>
+                  <strong>{{ store.contactsWithSpecialDatesCount }}</strong> contact(s) with a birthday/anniversary appear automatically in your calendar.
+                </template>
               </span>
             </div>
 
@@ -650,7 +668,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             >
               <span class="flex items-center gap-1.5">
                 <Smartphone class="w-3.5 h-3.5 text-blue-400" />
-                <span>Visningstilstand</span>
+                <span>{{ L('Visningstilstand', 'Display mode') }}</span>
               </span>
               <span
                 class="font-semibold"
@@ -666,7 +684,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           v-if="!isMobile"
           class="cursor-col-resize transition-colors shrink-0 relative"
           :class="currentTheme.wallpaper ? 'w-2 bg-transparent hover:bg-white/15 active:bg-white/25 rounded-full my-2' : 'w-1.5 bg-slate-800/80 hover:bg-blue-500 active:bg-blue-400'"
-          title="Træk for at tilpasse sidepanelets bredde (dobbeltklik for standardbredde)"
+          :title="L('Træk for at tilpasse sidepanelets bredde (dobbeltklik for standardbredde)', 'Drag to resize sidebar (double-click to reset)')"
           @mousedown="startResizeSidebar"
           @dblclick="resetSidebarWidth"
         >
@@ -701,34 +719,34 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               type="button"
               class="p-0.5 rounded transition shrink-0"
               :class="allVisibleSelected ? 'text-blue-400' : 'text-slate-400 hover:text-slate-200'"
-              :title="allVisibleSelected ? 'Fravælg alle viste' : 'Markér alle viste (Ctrl+A)'"
+              :title="allVisibleSelected ? L('Fravælg alle viste', 'Deselect all visible') : L('Markér alle viste (Ctrl+A)', 'Select all visible (Ctrl+A)')"
               @click="store.selectAllInCurrentList()"
             >
               <CheckSquare v-if="allVisibleSelected" class="w-4 h-4" />
               <Square v-else class="w-4 h-4" />
             </button>
             <span class="font-semibold text-slate-200 truncate">
-              {{ store.selectedAddressBookId === 'FAVORITES' ? 'Favoritter' : 'Kontakter' }} ({{ store.filteredContacts.length }})
+              {{ store.selectedAddressBookId === 'FAVORITES' ? L('Favoritter', 'Favorites') : L('Kontakter', 'Contacts') }} ({{ store.filteredContacts.length }})
             </span>
             <span
               v-if="store.selectedContactIds.length > 0"
               class="px-1.5 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/35 text-blue-300 text-[10.5px] font-semibold shrink-0"
             >
-              {{ store.selectedContactIds.length }} valgt
+              {{ store.selectedContactIds.length }} {{ L('valgt', 'selected') }}
             </span>
             <button
               v-if="store.selectedContactIds.length > 0"
               type="button"
               class="text-[10.5px] text-slate-400 hover:text-white underline shrink-0"
-              title="Ryd markering (Esc)"
+              :title="L('Ryd markering (Esc)', 'Clear selection (Esc)')"
               @click="store.clearSelection()"
             >
-              Ryd
+              {{ L('Ryd', 'Clear') }}
             </button>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
             <span v-if="store.selectedCategory !== 'ALL'" class="text-[11px] text-blue-400 truncate max-w-[110px]">
-              Tag: {{ store.selectedCategory }}
+              {{ L('Tag:', 'Tag:') }} {{ store.selectedCategory }}
             </span>
             <button
               type="button"
@@ -740,8 +758,8 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               "
               :title="
                 store.selectedAddressBookId === 'FAVORITES'
-                  ? 'Vis alle kontakter'
-                  : 'Vis kun favorit-kontakter'
+                  ? L('Vis alle kontakter', 'Show all contacts')
+                  : L('Vis kun favorit-kontakter', 'Show favorites only')
               "
               @click="
                 store.selectedAddressBookId =
@@ -756,7 +774,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                     : 'text-slate-400'
                 "
               />
-              <span>Favoritter</span>
+              <span>{{ L('Favoritter', 'Favorites') }}</span>
             </button>
           </div>
         </div>
@@ -767,32 +785,32 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           class="px-3.5 py-2 border-b border-blue-400/25 bg-blue-500/15 flex items-center justify-between gap-2 text-xs shrink-0"
         >
           <span class="font-semibold text-blue-200">
-            {{ store.selectedContactIds.length }} kontakt(er) markeret
+            {{ store.selectedContactIds.length }} {{ L('kontakt(er) markeret', 'contact(s) selected') }}
           </span>
           <button
             type="button"
             class="px-3 py-1 rounded-lg dav-theme-btn text-xs font-semibold shadow-sm"
             @click="mobilePane = 'detail'"
           >
-            Bulk-redigér →
+            {{ L('Bulk-redigér →', 'Bulk edit →') }}
           </button>
         </div>
 
         <div v-if="store.filteredContacts.length === 0" class="flex-1 flex flex-col items-center justify-center p-6 text-center text-xs text-slate-400 space-y-3">
           <Star v-if="store.selectedAddressBookId === 'FAVORITES'" class="w-8 h-8 text-amber-400/60" />
           <Users v-else class="w-8 h-8 text-slate-600" />
-          <p v-if="store.searchQuery">Ingen kontakter matcher "{{ store.searchQuery }}".</p>
+          <p v-if="store.searchQuery">{{ L(`Ingen kontakter matcher "${store.searchQuery}".`, `No contacts match "${store.searchQuery}".`) }}</p>
           <p v-else-if="store.selectedAddressBookId === 'FAVORITES'">
-            Du har ingen favoritter endnu. Klik på stjernen ud for en kontakt for at føje den til Favoritter.
+            {{ L('Du har ingen favoritter endnu. Klik på stjernen ud for en kontakt for at føje den til Favoritter.', 'You have no favorites yet. Click the star next to a contact to add it to Favorites.') }}
           </p>
-          <p v-else>Ingen kontakter fundet i denne adressebog.</p>
+          <p v-else>{{ L('Ingen kontakter fundet i denne adressebog.', 'No contacts found in this address book.') }}</p>
           <button
             v-if="store.selectedAddressBookId !== 'FAVORITES'"
             type="button"
             class="px-3 py-1.5 rounded-lg dav-theme-btn text-xs font-semibold flex items-center gap-1.5"
             @click="store.openCreateContactModal()"
           >
-            <Plus class="w-3.5 h-3.5" /> Opret ny kontakt
+            <Plus class="w-3.5 h-3.5" /> {{ L('Opret ny kontakt', 'Create new contact') }}
           </button>
         </div>
 
@@ -824,7 +842,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                     ? 'text-slate-500 opacity-100 hover:text-slate-200'
                     : 'text-slate-500 opacity-35 group-hover:opacity-100 focus:opacity-100 hover:text-slate-200'
               "
-              :title="store.isContactSelected(contact.id) ? 'Fravælg kontakt' : 'Markér kontakt (Shift+Klik for område)'"
+              :title="store.isContactSelected(contact.id) ? L('Fravælg kontakt', 'Deselect contact') : L('Markér kontakt (Shift+Klik for område)', 'Select contact (Shift+Click for range)')"
               @click.stop="store.toggleContactCheckbox(contact, $event.shiftKey)"
             >
               <CheckSquare v-if="store.isContactSelected(contact.id)" class="w-4 h-4" />
@@ -856,12 +874,12 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   <Cake
                     v-if="contact.birthday"
                     class="w-3 h-3 text-pink-400 shrink-0"
-                    :title="`Fødselsdag: ${contact.birthday}`"
+                    :title="`${L('Fødselsdag:', 'Birthday:')} ${contact.birthday}`"
                   />
                   <Heart
                     v-if="contact.anniversary"
                     class="w-3 h-3 text-rose-400 shrink-0"
-                    :title="`${contact.anniversaryLabel || 'Bryllupsdag'}: ${contact.anniversary}`"
+                    :title="`${contact.anniversaryLabel || L('Bryllupsdag', 'Anniversary')}: ${contact.anniversary}`"
                   />
                   <button
                     type="button"
@@ -871,8 +889,8 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                         ? 'text-amber-400 opacity-100'
                         : 'text-slate-500 opacity-0 group-hover:opacity-100 focus:opacity-100 hover:text-amber-300'
                     "
-                    :title="contact.starred ? 'Fjern fra favoritter' : 'Markér som favorit'"
-                    :aria-label="contact.starred ? 'Fjern fra favoritter' : 'Markér som favorit'"
+                    :title="contact.starred ? L('Fjern fra favoritter', 'Remove from favorites') : L('Markér som favorit', 'Mark as favorite')"
+                    :aria-label="contact.starred ? L('Fjern fra favoritter', 'Remove from favorites') : L('Markér som favorit', 'Mark as favorite')"
                     @click.stop="store.toggleFavorite(contact)"
                   >
                     <Star
@@ -887,7 +905,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   contact.organization ||
                   contact.emails[0]?.value ||
                   contact.phones[0]?.value ||
-                  'Ingen detaljer'
+                  L('Ingen detaljer', 'No details')
                 }}
               </div>
               <div v-if="contact.categories.length > 0" class="flex items-center gap-1 mt-1 overflow-hidden">
@@ -914,7 +932,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
         v-if="!isMobile"
         class="cursor-col-resize transition-colors shrink-0 relative"
         :class="currentTheme.wallpaper ? 'w-2 bg-transparent hover:bg-white/15 active:bg-white/25 rounded-full my-2' : 'w-1.5 bg-slate-800/80 hover:bg-blue-500 active:bg-blue-400'"
-        title="Træk for at tilpasse kontaktlistens bredde (dobbeltklik for standardbredde)"
+        :title="L('Træk for at tilpasse kontaktlistens bredde (dobbeltklik for standardbredde)', 'Drag to resize contact list (double-click to reset)')"
         @mousedown="startResizeList"
         @dblclick="resetListWidth"
       >
@@ -947,13 +965,13 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             @click="mobilePane = 'list'"
           >
             <ChevronLeft class="w-4 h-4" />
-            <span>Tilbage til kontakter</span>
+            <span>{{ L('Tilbage til kontakter', 'Back to contacts') }}</span>
           </button>
           <span
             v-if="store.selectedContactIds.length > 0"
             class="text-[11px] font-semibold text-blue-300"
           >
-            {{ store.selectedContactIds.length }} valgt
+            {{ store.selectedContactIds.length }} {{ L('valgt', 'selected') }}
           </span>
         </div>
 
@@ -966,13 +984,13 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               </div>
               <div>
                 <div class="flex items-center gap-2 flex-wrap">
-                  <h2 class="text-lg font-bold text-slate-100">Bulk-redigering</h2>
+                  <h2 class="text-lg font-bold text-slate-100">{{ L('Bulk-redigering', 'Bulk editing') }}</h2>
                   <span class="px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-400/35 text-blue-300 text-xs font-semibold">
-                    {{ store.selectedContacts.length }} valgt
+                    {{ store.selectedContacts.length }} {{ L('valgt', 'selected') }}
                   </span>
                 </div>
                 <p class="text-xs text-slate-400 mt-0.5">
-                  Redigér tags, firma, favoritter eller eksportér flere kontakter på én gang.
+                  {{ L('Redigér tags, firma, favoritter eller eksportér flere kontakter på én gang.', 'Edit tags, company, favorites, or export multiple contacts at once.') }}
                 </p>
               </div>
             </div>
@@ -984,7 +1002,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
                 @click="store.selectAllInCurrentList()"
               >
-                Markér alle ({{ store.filteredContacts.length }})
+                {{ L('Markér alle', 'Select all') }} ({{ store.filteredContacts.length }})
               </button>
               <button
                 v-if="store.selectedContacts.length === 1"
@@ -992,16 +1010,16 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
                 @click="store.clearSelection()"
               >
-                Vis kontaktkort
+                {{ L('Vis kontaktkort', 'Show contact card') }}
               </button>
               <button
                 type="button"
                 class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white text-xs font-medium flex items-center gap-1 transition"
-                title="Ryd markering (Esc)"
+                :title="L('Ryd markering (Esc)', 'Clear selection (Esc)')"
                 @click="store.clearSelection()"
               >
                 <X class="w-3.5 h-3.5" />
-                <span>Ryd markering</span>
+                <span>{{ L('Ryd markering', 'Clear selection') }}</span>
               </button>
             </div>
           </div>
@@ -1012,7 +1030,12 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           >
             <Lock class="w-4 h-4 text-amber-300 shrink-0" />
             <span>
-              <strong>{{ store.readOnlySelectedCount }}</strong> af de valgte kontakter ligger i en skrivebeskyttet adressebog. Tags, firma og sletning anvendes kun på de {{ store.writableSelectedContacts.length }} skrivbare kontakter.
+              <template v-if="L('da', 'en') === 'da'">
+                <strong>{{ store.readOnlySelectedCount }}</strong> af de valgte kontakter ligger i en skrivebeskyttet adressebog. Tags, firma og sletning anvendes kun på de {{ store.writableSelectedContacts.length }} skrivbare kontakter.
+              </template>
+              <template v-else>
+                <strong>{{ store.readOnlySelectedCount }}</strong> selected contact(s) belong to a read-only address book. Tags, company, and delete apply only to the {{ store.writableSelectedContacts.length }} writable contact(s).
+              </template>
             </span>
           </div>
 
@@ -1027,12 +1050,12 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               <Lock
                 v-if="store.isAddressBookReadOnly(c.addressBookId)"
                 class="w-2.5 h-2.5 text-amber-300 shrink-0"
-                title="Skrivebeskyttet"
+                :title="L('Skrivebeskyttet', 'Read-only')"
               />
               <button
                 type="button"
                 class="text-slate-400 hover:text-white"
-                title="Fjern fra markering"
+                :title="L('Fjern fra markering', 'Remove from selection')"
                 @click="store.toggleContactCheckbox(c)"
               >
                 <X class="w-3 h-3" />
@@ -1042,21 +1065,21 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               v-if="store.selectedContacts.length > 24"
               class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-900 border border-white/10 text-[11px] text-slate-400"
             >
-              +{{ store.selectedContacts.length - 24 }} flere
+              +{{ store.selectedContacts.length - 24 }} {{ L('flere', 'more') }}
             </span>
           </div>
 
           <!-- Sektion 1: Tilføj & fjern tags / grupper -->
           <div class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-3.5 text-xs">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Tag class="w-3.5 h-3.5 text-blue-400" /> Tilføj &amp; fjern tags / grupper
+              <Tag class="w-3.5 h-3.5 text-blue-400" /> {{ L('Tilføj & fjern tags / grupper', 'Add & remove tags / groups') }}
             </div>
 
             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <input
                 v-model="bulkTagInput"
                 type="text"
-                placeholder="Skriv ét eller flere tags (kommasepareret, f.eks. Familie, Julekort)..."
+                :placeholder="L('Skriv ét eller flere tags (kommasepareret, f.eks. Familie, Julekort)...', 'Enter one or more tags (comma-separated, e.g. Family, Holiday)...')"
                 class="flex-1 min-w-[200px] px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/80 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 @keydown.enter.prevent="handleBulkAddTags"
               />
@@ -1073,7 +1096,12 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 <RefreshCw v-if="store.isBulkUpdating" class="w-3.5 h-3.5 animate-spin" />
                 <Plus v-else class="w-3.5 h-3.5" />
                 <span>
-                  Tilføj {{ parsedTagsToAdd.length > 1 ? `${parsedTagsToAdd.length} tags` : 'tag' }} til {{ store.writableSelectedContacts.length }}
+                  {{
+                    L(
+                      `Tilføj ${parsedTagsToAdd.length > 1 ? `${parsedTagsToAdd.length} tags` : 'tag'} til ${store.writableSelectedContacts.length}`,
+                      `Add ${parsedTagsToAdd.length > 1 ? `${parsedTagsToAdd.length} tags` : 'tag'} to ${store.writableSelectedContacts.length}`
+                    )
+                  }}
                 </span>
               </button>
             </div>
@@ -1081,7 +1109,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             <!-- Hurtigvalg af eksisterende tags -->
             <div v-if="store.allCategories.length > 0" class="space-y-1.5">
               <div class="text-[11px] text-slate-400">
-                Vælg blandt eksisterende tags (klik for at tilvælge):
+                {{ L('Vælg blandt eksisterende tags (klik for at tilvælge):', 'Pick from existing tags (click to toggle):') }}
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <button
@@ -1106,7 +1134,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             <!-- Aktive tags på valgte kontakter (fjern med ét klik) -->
             <div v-if="selectedContactsTagSummary.length > 0" class="pt-3 border-t border-white/10 space-y-1.5">
               <div class="text-[11px] text-slate-400">
-                Tags på de valgte kontakter (klik × for at fjerne fra alle):
+                {{ L('Tags på de valgte kontakter (klik × for at fjerne fra alle):', 'Tags on selected contacts (click × to remove from all):') }}
               </div>
               <div class="flex flex-wrap gap-1.5">
                 <span
@@ -1123,7 +1151,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                     type="button"
                     class="p-0.5 rounded-full hover:bg-rose-500/30 text-blue-300 hover:text-rose-200 transition disabled:opacity-40"
                     :disabled="store.isBulkUpdating"
-                    :title="`Fjern '${tag.name}' fra alle valgte`"
+                    :title="L(`Fjern ${tag.name} fra alle valgte`, `Remove ${tag.name} from all selected`)"
                     @click="handleBulkRemoveTag(tag.name)"
                   >
                     <X class="w-3 h-3" />
@@ -1136,13 +1164,13 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           <!-- Sektion 2: Firma / Organisation -->
           <div class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-3 text-xs">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Building2 class="w-3.5 h-3.5 text-emerald-400" /> Sæt firma / organisation (valgfrit)
+              <Building2 class="w-3.5 h-3.5 text-emerald-400" /> {{ L('Sæt firma / organisation (valgfrit)', 'Set company / organization (optional)') }}
             </div>
             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <input
                 v-model="bulkOrgInput"
                 type="text"
-                placeholder="F.eks. Brogaard ApS"
+                :placeholder="L('F.eks. Brogaard ApS', 'e.g. Acme Ltd')"
                 class="flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-slate-950/90 border border-slate-700/80 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500"
                 @keydown.enter.prevent="handleBulkSetOrganization(false)"
               />
@@ -1156,7 +1184,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 "
                 @click="handleBulkSetOrganization(false)"
               >
-                Opdater firma
+                {{ L('Opdater firma', 'Update company') }}
               </button>
               <button
                 type="button"
@@ -1164,7 +1192,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 :disabled="store.isBulkUpdating || store.writableSelectedContacts.length === 0"
                 @click="handleBulkSetOrganization(true)"
               >
-                Ryd firma
+                {{ L('Ryd firma', 'Clear company') }}
               </button>
             </div>
           </div>
@@ -1175,10 +1203,10 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-3 text-xs"
           >
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <Users class="w-3.5 h-3.5 text-blue-400" /> Flet dubletter (Merge kontakter)
+              <Users class="w-3.5 h-3.5 text-blue-400" /> {{ L('Flet dubletter (Merge kontakter)', 'Merge duplicates') }}
             </div>
             <p class="text-[11px] text-slate-400 leading-relaxed">
-              Samler alle e-mailadresser, telefonnumre, tags, noter og profilbillede på én valgt hovedkontakt og sletter de overskydende dubletter.
+              {{ L('Samler alle e-mailadresser, telefonnumre, tags, noter og profilbillede på én valgt hovedkontakt og sletter de overskydende dubletter.', 'Combines all email addresses, phone numbers, tags, notes, and profile photo into one primary contact and deletes the remaining duplicates.') }}
             </p>
             <div class="flex flex-wrap sm:flex-nowrap items-center gap-2">
               <select
@@ -1190,7 +1218,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   :key="c.id"
                   :value="c.id"
                 >
-                  Hovedkontakt: {{ c.fullName }}{{ c.emails[0]?.value ? ` (${c.emails[0].value})` : c.phones[0]?.value ? ` (${c.phones[0].value})` : '' }}
+                  {{ L('Hovedkontakt:', 'Primary:') }} {{ c.fullName }}{{ c.emails[0]?.value ? ` (${c.emails[0].value})` : c.phones[0]?.value ? ` (${c.phones[0].value})` : '' }}
                 </option>
               </select>
               <button
@@ -1200,7 +1228,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="confirmMergeSelected"
               >
                 <Users class="w-3.5 h-3.5" />
-                <span>Flet {{ store.writableSelectedContacts.length }} kontakter til én</span>
+                <span>{{ L(`Flet ${store.writableSelectedContacts.length} kontakter til én`, `Merge ${store.writableSelectedContacts.length} contacts`) }}</span>
               </button>
             </div>
           </div>
@@ -1208,7 +1236,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           <!-- Sektion 3: Hurtighandlinger -->
           <div class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-3 text-xs">
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Hurtighandlinger
+              {{ L('Hurtighandlinger', 'Quick actions') }}
             </div>
             <div class="flex flex-wrap gap-2">
               <button
@@ -1218,7 +1246,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="store.bulkSetFavorite(true)"
               >
                 <Star class="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                <span>Tilføj til favoritter</span>
+                <span>{{ L('Tilføj til favoritter', 'Add to favorites') }}</span>
               </button>
               <button
                 type="button"
@@ -1227,7 +1255,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="store.bulkSetFavorite(false)"
               >
                 <Star class="w-3.5 h-3.5 text-slate-400" />
-                <span>Fjern fra favoritter</span>
+                <span>{{ L('Fjern fra favoritter', 'Remove from favorites') }}</span>
               </button>
               <button
                 v-if="suiteStore.isAnyModuleEnabled('mail') && selectedEmailRecipients.length > 0"
@@ -1236,7 +1264,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="handleBulkSendEmail('bcc')"
               >
                 <Mail class="w-3.5 h-3.5" />
-                <span>Send e-mail (BCC til {{ selectedEmailRecipients.length }})</span>
+                <span>{{ L(`Send e-mail (BCC til ${selectedEmailRecipients.length})`, `Send email (BCC to ${selectedEmailRecipients.length})`) }}</span>
               </button>
               <button
                 type="button"
@@ -1244,7 +1272,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="store.exportContactsVcf(store.selectedContacts)"
               >
                 <Download class="w-3.5 h-3.5 text-blue-400" />
-                <span>Eksportér valgte (.vcf)</span>
+                <span>{{ L('Eksportér valgte (.vcf)', 'Export selected (.vcf)') }}</span>
               </button>
               <button
                 type="button"
@@ -1253,7 +1281,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="confirmBulkDelete"
               >
                 <Trash2 class="w-3.5 h-3.5" />
-                <span>Slet valgte ({{ store.writableSelectedContacts.length }})</span>
+                <span>{{ L('Slet valgte', 'Delete selected') }} ({{ store.writableSelectedContacts.length }})</span>
               </button>
             </div>
           </div>
@@ -1266,9 +1294,9 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           <div class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-center text-slate-500 mb-3">
             <BookUser class="w-7 h-7" />
           </div>
-          <h3 class="text-sm font-bold text-slate-200">Vælg en kontakt for at se detaljer</h3>
+          <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en kontakt for at se detaljer', 'Select a contact to view details') }}</h3>
           <p class="text-xs text-slate-400 mt-1 max-w-sm">
-            Alle ændringer synkroniseres automatisk med din Mailcow CardDAV-adressebog og dine mobile enheder.
+            {{ L('Alle ændringer synkroniseres automatisk med din Mailcow CardDAV-adressebog og dine mobile enheder.', 'All changes sync automatically with your Mailcow CardDAV address book and mobile devices.') }}
           </p>
         </div>
 
@@ -1280,7 +1308,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 v-if="!store.isAddressBookReadOnly(store.selectedContact.addressBookId)"
                 class="group relative w-16 h-16 rounded-2xl shrink-0 flex items-center justify-center text-xl font-bold text-white overflow-hidden shadow-lg border border-white/20 cursor-pointer"
                 :style="!resolveContactAvatarSrc(store.selectedContact, 160) ? { backgroundColor: getAvatarColor(store.selectedContact.fullName) } : undefined"
-                title="Klik for at uploade eller skifte kontaktbillede"
+                :title="L('Klik for at uploade eller skifte kontaktbillede', 'Click to upload or change contact photo')"
               >
                 <img
                   v-if="resolveContactAvatarSrc(store.selectedContact, 160)"
@@ -1362,7 +1390,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                     : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
                 "
                 :title="
-                  store.selectedContact.starred ? 'Fjern fra favoritter' : 'Tilføj til favoritter'
+                  store.selectedContact.starred ? L('Fjern fra favoritter', 'Remove from favorites') : L('Tilføj til favoritter', 'Add to favorites')
                 "
                 @click="store.toggleFavorite(store.selectedContact)"
               >
@@ -1374,7 +1402,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                       : 'text-amber-300'
                   "
                 />
-                <span>{{ store.selectedContact.starred ? 'Favorit' : 'Favorit' }}</span>
+                <span>{{ L('Favorit', 'Favorite') }}</span>
               </button>
 
               <button
@@ -1384,7 +1412,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 @click="suiteStore.composeMailTo(store.selectedContact.emails[0].value, store.selectedContact.fullName)"
               >
                 <Mail class="w-3.5 h-3.5" />
-                <span>Send e-mail</span>
+                <span>{{ L('Send e-mail', 'Send email') }}</span>
               </button>
 
               <template v-if="!store.isAddressBookReadOnly(store.selectedContact.addressBookId)">
@@ -1394,12 +1422,12 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   @click="store.openEditContactModal(store.selectedContact)"
                 >
                   <Pencil class="w-3.5 h-3.5 text-blue-400" />
-                  <span>Redigér</span>
+                  <span>{{ L('Redigér', 'Edit') }}</span>
                 </button>
                 <button
                   type="button"
                   class="p-2 rounded-xl bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 transition"
-                  title="Slet kontakt"
+                  :title="L('Slet kontakt', 'Delete contact')"
                   @click="confirmDelete(store.selectedContact)"
                 >
                   <Trash2 class="w-3.5 h-3.5" />
@@ -1409,7 +1437,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                 v-else
                 class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 text-[11px] font-semibold"
               >
-                <Lock class="w-3 h-3" /> Skrivebeskyttet
+                <Lock class="w-3 h-3" /> {{ L('Skrivebeskyttet', 'Read-only') }}
               </span>
             </div>
           </div>
@@ -1419,10 +1447,10 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             <!-- E-mailadresser -->
             <div class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-2.5">
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Mail class="w-3.5 h-3.5 text-blue-400" /> E-mailadresser
+                <Mail class="w-3.5 h-3.5 text-blue-400" /> {{ L('E-mailadresser', 'Email addresses') }}
               </div>
               <div v-if="store.selectedContact.emails.length === 0" class="text-slate-500">
-                Ingen e-mail registreret
+                {{ L('Ingen e-mail registreret', 'No email registered') }}
               </div>
               <div
                 v-for="(em, i) in store.selectedContact.emails"
@@ -1433,7 +1461,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   v-if="suiteStore.isAnyModuleEnabled('mail')"
                   type="button"
                   class="text-blue-400 hover:text-blue-300 hover:underline font-medium truncate text-left"
-                  title="Klik for at sende e-mail"
+                  :title="L('Klik for at sende e-mail', 'Click to send email')"
                   @click="suiteStore.composeMailTo(em.value, store.selectedContact?.fullName)"
                 >
                   {{ em.value }}
@@ -1448,10 +1476,10 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             <!-- Telefonnumre -->
             <div class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-2.5">
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Phone class="w-3.5 h-3.5 text-emerald-400" /> Telefonnumre
+                <Phone class="w-3.5 h-3.5 text-emerald-400" /> {{ L('Telefonnumre', 'Phone numbers') }}
               </div>
               <div v-if="store.selectedContact.phones.length === 0" class="text-slate-500">
-                Intet telefonnummer registreret
+                {{ L('Intet telefonnummer registreret', 'No phone number registered') }}
               </div>
               <div
                 v-for="(ph, i) in store.selectedContact.phones"
@@ -1476,7 +1504,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-1.5"
             >
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Cake class="w-3.5 h-3.5 text-pink-400" /> Fødselsdag
+                <Cake class="w-3.5 h-3.5 text-pink-400" /> {{ L('Fødselsdag', 'Birthday') }}
               </div>
               <div class="text-slate-100 font-medium">
                 {{ formatBirthdayLabel(store.selectedContact.birthday) }}
@@ -1490,7 +1518,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             >
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                 <Heart class="w-3.5 h-3.5 text-rose-400" />
-                <span>{{ store.selectedContact.anniversaryLabel || 'Bryllupsdag' }}</span>
+                <span>{{ store.selectedContact.anniversaryLabel || L('Bryllupsdag', 'Anniversary') }}</span>
               </div>
               <div class="text-slate-100 font-medium">
                 {{ formatBirthdayLabel(store.selectedContact.anniversary) }}
@@ -1504,7 +1532,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             >
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center justify-between">
                 <span class="flex items-center gap-1.5">
-                  <MapPin class="w-3.5 h-3.5 text-rose-400" /> Adresse
+                  <MapPin class="w-3.5 h-3.5 text-rose-400" /> {{ L('Adresse', 'Address') }}
                 </span>
                 <a
                   :href="getMapsUrl(store.selectedContact)"
@@ -1512,7 +1540,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
                   rel="noopener noreferrer"
                   class="text-[10.5px] text-blue-400 hover:underline inline-flex items-center gap-1"
                 >
-                  Kort <ExternalLink class="w-3 h-3" />
+                  {{ L('Kort', 'Map') }} <ExternalLink class="w-3 h-3" />
                 </a>
               </div>
               <div class="text-slate-200 leading-relaxed">
@@ -1526,7 +1554,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
               class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-1.5 sm:col-span-2"
             >
               <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                <Globe class="w-3.5 h-3.5 text-sky-400" /> Hjemmeside
+                <Globe class="w-3.5 h-3.5 text-sky-400" /> {{ L('Hjemmeside', 'Website') }}
               </div>
               <a
                 :href="getSafeWebsite(store.selectedContact.website)"
@@ -1546,7 +1574,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
             class="p-4 rounded-2xl bg-black/25 border border-white/10 space-y-2 text-xs"
           >
             <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-              <FileText class="w-3.5 h-3.5 text-amber-400" /> Noter
+              <FileText class="w-3.5 h-3.5 text-amber-400" /> {{ L('Noter', 'Notes') }}
             </div>
             <p class="text-slate-200 whitespace-pre-wrap leading-relaxed">
               {{ store.selectedContact.notes }}

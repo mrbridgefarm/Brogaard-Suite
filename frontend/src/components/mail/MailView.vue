@@ -11,6 +11,7 @@ import SieveModal from './SieveModal.vue';
 import { useMailStore } from '../../stores/mailStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 
 const SIDEBAR_WIDTH_KEY = 'imap_sync_mail_sidebar_width_v1';
 const SIDEBAR_COLLAPSED_KEY = 'imap_sync_mail_sidebar_collapsed_v1';
@@ -20,6 +21,7 @@ const MSGLIST_HEIGHT_KEY = 'imap_sync_mail_msglist_height_v1';
 const store = useMailStore();
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { L } = useI18n();
 
 const mobileDrawerOpen = ref(false);
 const mobileShowReader = ref(false);
@@ -180,7 +182,7 @@ function resetMsgListHeight() {
         <div
           class="cursor-col-resize transition-colors shrink-0 relative"
           :class="currentTheme.wallpaper ? 'w-2 bg-transparent hover:bg-white/15 active:bg-white/25 rounded-full my-2' : 'w-1.5 bg-slate-800/80 hover:bg-blue-500 active:bg-blue-400'"
-          title="Træk for at tilpasse sidepanelets bredde (dobbeltklik for standardbredde)"
+          :title="L('Træk for at tilpasse sidepanelets bredde (dobbeltklik for standardbredde)', 'Drag to resize sidebar width (double-click for default width)')"
           @mousedown="startResizeSidebar"
           @dblclick="resetSidebarWidth"
         >
@@ -209,7 +211,7 @@ function resetMsgListHeight() {
         <div
           class="cursor-col-resize transition-colors shrink-0 relative"
           :class="currentTheme.wallpaper ? 'w-2 bg-transparent hover:bg-white/15 active:bg-white/25 rounded-full my-2' : 'w-1.5 bg-slate-800/80 hover:bg-blue-500 active:bg-blue-400'"
-          title="Træk for at tilpasse beskedlistens bredde (dobbeltklik for standardbredde)"
+          :title="L('Træk for at tilpasse beskedlistens bredde (dobbeltklik for standardbredde)', 'Drag to resize message list width (double-click for default width)')"
           @mousedown="startResizeMsgList"
           @dblclick="resetMsgListWidth"
         >
@@ -224,7 +226,7 @@ function resetMsgListHeight() {
         <div
           class="cursor-row-resize transition-colors shrink-0 relative"
           :class="currentTheme.wallpaper ? 'h-2 bg-transparent hover:bg-white/15 active:bg-white/25 rounded-full mx-2' : 'h-1.5 bg-slate-800/80 hover:bg-blue-500 active:bg-blue-400'"
-          title="Træk for at tilpasse beskedlistens højde (dobbeltklik for standardhøjde)"
+          :title="L('Træk for at tilpasse beskedlistens højde (dobbeltklik for standardhøjde)', 'Drag to resize message list height (double-click for default height)')"
           @mousedown="startResizeMsgListHeight"
           @dblclick="resetMsgListHeight"
         >

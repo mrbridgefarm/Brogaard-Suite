@@ -51,6 +51,10 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 ## Key Features
 
+### Bilingual Interface (Danish & English)
+- **Server-Side Default (`DEFAULT_LANGUAGE`):** Configure the default language in `.env` as `da` (Danish), `en` (English), or `auto` (automatic detection from the visitor's browser language).
+- **Instant In-App `DA / EN` Switcher:** Users can switch between Danish and English anytime directly from the login screen or the top bar — preference is remembered locally in `localStorage`.
+
 ### Mail (IMAP · SMTP · ManageSieve · Rspamd)
 - **Flexible Layout:** Switch between 3-column desktop view and horizontal split view; automatic compact mobile view with bottom navigation and slide-over drawers.
 - **Smart Paper Reader:** Safe `DOMPurify`-sanitized HTML rendering with instant **Light / Dark Paper** toggle for readable newsletters and HTML emails.
@@ -107,17 +111,17 @@ Every theme uses high-resolution backdrop photography paired with tuned frosted-
 
 | Theme | Style & Palette |
 | --- | --- |
-| **Nordisk Blå Time** *(Default)* | Deep Nordic dusk fjord with cool steel-blue glass |
-| **Klit & Sand** | Warm coastal sand dunes with amber/gold accents |
-| **Nordlys** | Arctic aurora borealis over night peaks with teal highlights |
-| **Morgenlys i Fjeldet** | Soft alpine sunrise glow with crisp slate glass |
-| **Regnvåd Kaj** | Moody harbor dusk with indigo-violet reflections |
-| **Solvarm Granit** | Warm golden cliffside light with terracotta accents |
-| **Stille Skovsø** | Calm emerald forest lake with natural green tones |
-| **Efterår ved Søen** | Autumn foliage reflections with warm copper highlights |
-| **Vintertåge over Eng** | Minimalist misty winter meadow with soft silver glass |
-| **Vinterfjeld** | Crisp snow-covered mountain ridge with icy blue contrast |
-| **Mørk Minimal** | Pure distraction-free dark surface without photographic wallpaper |
+| **Nordic Blue Hour** *(Default)* | Nordic fjord at blue hour with cool steel-blue glass |
+| **North Sea Dusk** | Warm coastal sand dunes with amber horizon accents |
+| **Nordic Forest** | Pine woods in morning mist with emerald-teal accents |
+| **Arctic Night** | Mountain lake & subtle aurora over dark slate glass |
+| **80s Neon** | Synthwave & retro grid with cyan/magenta neon glass |
+| **3D Cyberpunk City** | Neon lights & futuristic skyline with electric cyan accents |
+| **Vice City Dusk** | 3D palms & neon sunset with rose-coral contrast |
+| **Dark 3D Glass** | Abstract 3D glass & light with indigo accents |
+| **Retro 3D Supercar** | 80s supercar in neon night with crimson highlights |
+| **3D Deep Space** | Planets & cosmic nebula with warm orange accents |
+| **Classic Dark** | Clean distraction-free dark surface without wallpaper |
 
 ---
 
@@ -193,6 +197,7 @@ docker compose up -d
 | `DEFAULT_SIEVE_PORT` | `4190` | ManageSieve port for server-side mail filters |
 | `DEFAULT_CALDAV_URL` | `https://<DEFAULT_MAIL_HOST>/SOGo/dav/` | Optional CalDAV/CardDAV base URL override |
 | `APP_MODULES` | `mail,calendar,contacts` | Comma-separated enabled modules |
+| `DEFAULT_LANGUAGE` | `da` | Default UI language (`da` = Danish, `en` = English, `auto` = browser language); users can still switch live via the `DA / EN` toggle |
 | `SOGO_URL` | *(empty)* | Optional URL for the "Classic SOGo" link (e.g. `https://mail.example.com/SOGo`) |
 | `MAILCOW_API_KEY` | *(empty)* | Optional read-only Mailcow API key to fetch user email aliases |
 | `MAILCOW_API_URL` | *(uses `DEFAULT_MAIL_HOST`)* | Optional Mailcow API base URL override |

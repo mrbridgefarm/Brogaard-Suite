@@ -4,10 +4,12 @@ import { useSuiteStore } from '../../stores/suiteStore';
 import { useMailStore } from '../../stores/mailStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 
 const suiteStore = useSuiteStore();
 const mailStore = useMailStore();
 const { currentTheme } = useTheme();
+const { L } = useI18n();
 const {
   isMobile,
   isTablet,
@@ -39,10 +41,10 @@ const {
       <div class="flex items-center gap-2 min-w-0">
         <Smartphone class="w-4 h-4 text-blue-400 shrink-0" />
         <span v-if="canPromptPwaInstall" class="truncate text-[11.5px]">
-          <strong class="text-slate-100">{{ displayModeLabel }}:</strong> Installér som app på hjemskærmen
+          <strong class="text-slate-100">{{ displayModeLabel }}:</strong> {{ L('Installér som app på hjemskærmen', 'Install as app on Home Screen') }}
         </span>
         <span v-else-if="isIos" class="text-[11px] leading-snug text-slate-200">
-          <strong>{{ displayModeLabel }}:</strong> Tryk på <strong>Del</strong> → <em>Føj til hjemmeskærm</em> for PWA-app
+          <strong>{{ displayModeLabel }}:</strong> {{ L('Tryk på', 'Tap') }} <strong>{{ L('Del', 'Share') }}</strong> → <em>{{ L('Føj til hjemmeskærm', 'Add to Home Screen') }}</em> {{ L('for PWA-app', 'for PWA app') }}
         </span>
       </div>
 
@@ -54,12 +56,12 @@ const {
           @click="triggerPwaInstall()"
         >
           <Download class="w-3 h-3" />
-          <span>Installér</span>
+          <span>{{ L('Installér', 'Install') }}</span>
         </button>
         <button
           type="button"
           class="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition"
-          title="Skjul besked"
+          :title="L('Skjul besked', 'Dismiss notice')"
           @click="dismissPwaInstallBanner()"
         >
           <X class="w-3.5 h-3.5" />
@@ -69,7 +71,7 @@ const {
 
     <!-- Fast Mobil Bundnavigation -->
     <nav
-      aria-label="Mobil modulnavigation"
+      :aria-label="L('Mobil modulnavigation', 'Mobile module navigation')"
       class="border-t pb-safe backdrop-blur-xl transition-colors"
       :class="
         currentTheme.wallpaper
@@ -120,7 +122,7 @@ const {
           @click="suiteStore.setActiveModule('calendar')"
         >
           <Calendar class="w-4 h-4" />
-          <span>Kalender</span>
+          <span>{{ L('Kalender', 'Calendar') }}</span>
         </button>
 
         <button
@@ -136,7 +138,7 @@ const {
           @click="suiteStore.setActiveModule('contacts')"
         >
           <Users class="w-4 h-4" />
-          <span>Kontakter</span>
+          <span>{{ L('Kontakter', 'Contacts') }}</span>
         </button>
 
         <div
@@ -146,10 +148,10 @@ const {
               ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300'
               : 'bg-white/5 border-white/10 text-slate-400'
           "
-          :title="`Kører i: ${displayModeLabel}`"
+          :title="L(`Kører i: ${displayModeLabel}`, `Running in: ${displayModeLabel}`)"
         >
           <Smartphone class="w-3 h-3 shrink-0" />
-          <span>{{ isStandalonePwa ? 'PWA' : isTablet ? 'Tablet' : 'Mobil' }}</span>
+          <span>{{ isStandalonePwa ? 'PWA' : isTablet ? 'Tablet' : L('Mobil', 'Mobile') }}</span>
         </div>
       </div>
     </nav>

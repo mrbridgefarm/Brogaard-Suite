@@ -33,6 +33,7 @@ import { useSuiteStore } from '../../stores/suiteStore';
 import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
 import { useTheme } from '../../composables/useTheme';
+import { useI18n } from '../../i18n';
 import { getAttachmentDownloadUrl } from '../../services/mailApi';
 import type { MailAddress } from '../../types/mail';
 
@@ -49,6 +50,7 @@ const suiteStore = useSuiteStore();
 const calendarStore = useCalendarStore();
 const contactsStore = useContactsStore();
 const { currentTheme } = useTheme();
+const { dateLocale, L } = useI18n();
 
 const preferPlainText = ref(false);
 const allowRemoteImages = ref(true);
@@ -134,7 +136,7 @@ function formatIcsDateLabel(raw?: string): string {
     dt = new Date(raw);
   }
   if (Number.isNaN(dt.getTime())) return raw;
-  return dt.toLocaleString('da-DK', {
+  return dt.toLocaleString(dateLocale.value, {
     weekday: 'short',
     day: '2-digit',
     month: 'short',
@@ -150,8 +152,8 @@ async function addInviteToCalendar() {
     inviteCalendarId.value || calendarStore.defaultWritableCalendar?.id || '';
   if (!targetCal) {
     suiteStore.notify(
-      'Ingen skrivbar kalender',
-      'Åbn Kalender og vælg eller opret en skrivbar kalender først.',
+      L('Ingen skrivbar kalender', 'No writable calendar'),
+      L('Åbn Kalender og vælg eller opret en skrivbar kalender først.', 'Open Calendar and select or create a writable calendar first.'),
       'warning'
     );
     return;
@@ -164,8 +166,8 @@ async function addInviteToCalendar() {
     void calendarStore.syncWithServer(true);
   } catch (err: any) {
     suiteStore.notify(
-      'Kunne ikke tilføje invitation',
-      err?.message || 'Fejl ved import af .ics til CalDAV.',
+      L('Kunne ikke tilføje invitation', 'Could not add invitation'),
+      err?.message || L('Fejl ved import af .ics til CalDAV.', 'Error importing .ics to CalDAV.'),
       'error'
     );
   } finally {
@@ -243,7 +245,7 @@ function applySmartDarkModeContrastFix(cleanHtml: string, blockExternalImgs: boo
       const src = el.getAttribute('src') || '';
       if (/^https?:\/\//i.test(src)) {
         el.removeAttribute('src');
-        el.setAttribute('alt', '[Eksternt billede blokeret]');
+        el.setAttribute('alt', L('[Eksternt billede blokeret]', '[External image blocked]'));
       }
     }
 
@@ -310,7 +312,7 @@ function formatAddressList(list?: MailAddress[]): string {
 
 function formatFullDateTime(iso: string): string {
   const dt = new Date(iso);
-  return dt.toLocaleString('da-DK', {
+  return dt.toLocaleString(dateLocale.value, {
     weekday: 'short',
     day: '2-digit',
     month: 'short',
@@ -361,9 +363,9 @@ function downloadIcsInvite() {
       <div class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-center text-slate-500 mb-3">
         <Mail class="w-7 h-7" />
       </div>
-      <h3 class="text-sm font-bold text-slate-200">Vælg en e-mail for at læse den</h3>
+      <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en e-mail for at læse den', 'Select an email to read it') }}</h3>
       <p class="text-xs text-slate-400 mt-1 max-w-sm">
-        Brug piletasterne <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> til at bladre, eller tryk <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Ctrl+N</kbd> for at skrive en ny e-mail.
+        {{ L('Brug piletasterne', 'Use arrow keys') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> {{ L('til at bladre, eller tryk', 'to browse, or press') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Ctrl+N</kbd> {{ L('for at skrive en ny e-mail.', 'to compose a new email.') }}
       </p>
     </div>
 
@@ -381,18 +383,18 @@ function downloadIcsInvite() {
             @click="emit('mobile-back')"
           >
             <ChevronLeft class="w-4 h-4" />
-            <span>Tilbage</span>
+            <span>{{ L('Tilbage', 'Back') }}</span>
           </button>
 
           <button
             v-if="store.isDraftMessage(msg)"
             type="button"
             class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition"
-            title="Fortsæt med at skrive på denne kladde"
+            :title="L('Fortsæt med at skrive på denne kladde', 'Continue editing this draft')"
             @click="store.editDraftMessage(msg)"
           >
             <Pencil class="w-3.5 h-3.5" />
-            <span>Redigér kladde</span>
+            <span>{{ L('Redigér kladde', 'Edit draft') }}</span>
           </button>
 
           <button
@@ -403,31 +405,31 @@ function downloadIcsInvite() {
                 ? 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium'
                 : 'dav-theme-btn'
             "
-            title="Besvar"
+            :title="L('Besvar', 'Reply')"
             @click="store.openComposeModal('REPLY', msg)"
           >
             <Reply class="w-3.5 h-3.5" />
-            <span>Besvar</span>
+            <span>{{ L('Besvar', 'Reply') }}</span>
           </button>
 
           <button
             type="button"
             class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
-            title="Besvar alle"
+            :title="L('Besvar alle', 'Reply all')"
             @click="store.openComposeModal('REPLY_ALL', msg)"
           >
             <ReplyAll class="w-3.5 h-3.5 text-blue-400" />
-            <span class="hidden sm:inline">Besvar alle</span>
+            <span class="hidden sm:inline">{{ L('Besvar alle', 'Reply all') }}</span>
           </button>
 
           <button
             type="button"
             class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
-            title="Videresend"
+            :title="L('Videresend', 'Forward')"
             @click="store.openComposeModal('FORWARD', msg)"
           >
             <Forward class="w-3.5 h-3.5 text-emerald-400" />
-            <span class="hidden sm:inline">Videresend</span>
+            <span class="hidden sm:inline">{{ L('Videresend', 'Forward') }}</span>
           </button>
 
           <div class="h-4 w-px bg-slate-800 mx-0.5 hidden md:block"></div>
@@ -437,21 +439,21 @@ function downloadIcsInvite() {
             v-if="suiteStore.isAnyModuleEnabled('calendar')"
             type="button"
             class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
-            title="Opret en kalenderaftale ud fra denne e-mail"
+            :title="L('Opret en kalenderaftale ud fra denne e-mail', 'Create a calendar event from this email')"
             @click="suiteStore.createEventFromMail(msg)"
           >
             <CalendarPlus class="w-3.5 h-3.5 text-sky-400" />
-            <span class="hidden xl:inline">Opret aftale</span>
+            <span class="hidden xl:inline">{{ L('Opret aftale', 'Create event') }}</span>
           </button>
 
           <button
             type="button"
             class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
-            title="Opret Sieve-filterregel på Mailcow/SOGo ud fra denne afsender"
+            :title="L('Opret Sieve-filterregel på Mailcow/SOGo ud fra denne afsender', 'Create Sieve filter rule on Mailcow/SOGo from this sender')"
             @click="store.openSieveModal(msg)"
           >
             <Filter class="w-3.5 h-3.5 text-purple-400" />
-            <span class="hidden lg:inline">Opret filter</span>
+            <span class="hidden lg:inline">{{ L('Opret filter', 'Create filter') }}</span>
           </button>
         </div>
 
@@ -462,19 +464,19 @@ function downloadIcsInvite() {
             :class="isLightPaper
               ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
               : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'"
-            :title="isLightPaper ? 'Aktiv: Lys papir-baggrund (Klik for Smart Dark Mode)' : 'Aktiv: Smart Dark Mode med auto-kontrast (Klik for Lys papir-baggrund)'"
+            :title="isLightPaper ? L('Aktiv: Lys papir-baggrund (Klik for Smart Dark Mode)', 'Active: Light paper background (Click for Smart Dark Mode)') : L('Aktiv: Smart Dark Mode med auto-kontrast (Klik for Lys papir-baggrund)', 'Active: Smart Dark Mode with auto-contrast (Click for Light paper background)')"
             @click="toggleReaderTheme"
           >
             <Sun v-if="isLightPaper" class="w-3.5 h-3.5 text-amber-300" />
             <Moon v-else class="w-3.5 h-3.5 text-blue-400" />
-            <span class="hidden xl:inline">{{ isLightPaper ? 'Lys baggrund' : 'Smart Dark' }}</span>
+            <span class="hidden xl:inline">{{ isLightPaper ? L('Lys baggrund', 'Light paper') : 'Smart Dark' }}</span>
           </button>
 
           <button
             v-if="msg.htmlBody"
             type="button"
             class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-            :title="preferPlainText ? 'Vis formateret HTML' : 'Vis kun rå tekst'"
+            :title="preferPlainText ? L('Vis formateret HTML', 'Show formatted HTML') : L('Vis kun rå tekst', 'Show plain text only')"
             @click="preferPlainText = !preferPlainText"
           >
             <FileCode class="w-3.5 h-3.5" :class="preferPlainText ? 'text-amber-400' : 'text-slate-400'" />
@@ -483,7 +485,7 @@ function downloadIcsInvite() {
           <button
             type="button"
             class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-            title="Kopiér til udklipsholder (Ctrl+C)"
+            :title="L('Kopiér til udklipsholder (Ctrl+C)', 'Copy to clipboard (Ctrl+C)')"
             @click="store.copyOrCutSelection('COPY', [msg])"
           >
             <Copy class="w-3.5 h-3.5 text-emerald-400" />
@@ -491,7 +493,7 @@ function downloadIcsInvite() {
           <button
             type="button"
             class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-            title="Klip til udklipsholder (Ctrl+X)"
+            :title="L('Klip til udklipsholder (Ctrl+X)', 'Cut to clipboard (Ctrl+X)')"
             @click="store.copyOrCutSelection('CUT', [msg])"
           >
             <Scissors class="w-3.5 h-3.5 text-amber-400" />
@@ -499,7 +501,7 @@ function downloadIcsInvite() {
           <button
             type="button"
             class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-            :title="msg.seen ? 'Markér som ulæst' : 'Markér som læst'"
+            :title="msg.seen ? L('Markér som ulæst', 'Mark as unread') : L('Markér som læst', 'Mark as read')"
             @click="store.toggleSeenForMessages([msg])"
           >
             <MailOpen class="w-3.5 h-3.5 text-blue-400" />
@@ -507,7 +509,7 @@ function downloadIcsInvite() {
           <button
             type="button"
             class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-            title="Stjernemarkér"
+            :title="L('Stjernemarkér', 'Star message')"
             @click="store.toggleFlaggedForMessages([msg])"
           >
             <Star
@@ -522,21 +524,21 @@ function downloadIcsInvite() {
               ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-300'
               : 'bg-slate-800 hover:bg-orange-500/20 border-slate-700 hover:border-orange-500/40 text-slate-200 hover:text-orange-300'"
             :title="store.activeFolder?.specialUse === 'junk'
-              ? 'Markér som Ikke-spam (flyt til Indbakke og træn Rspamd HAM)'
-              : 'Markér som Spam (flyt til Spam-mappen så Rspamd lærer af det)'"
+              ? L('Markér som Ikke-spam (flyt til Indbakke og træn Rspamd HAM)', 'Mark as Not spam (move to Inbox and train Rspamd HAM)')
+              : L('Markér som Spam (flyt til Spam-mappen så Rspamd lærer af det)', 'Mark as Spam (move to Spam folder to train Rspamd)')"
             @click="store.markMessagesAsSpam([msg])"
           >
             <ShieldCheck v-if="store.activeFolder?.specialUse === 'junk'" class="w-3.5 h-3.5 text-emerald-400" />
             <ShieldAlert v-else class="w-3.5 h-3.5 text-orange-400" />
             <span class="hidden lg:inline">
-              {{ store.activeFolder?.specialUse === 'junk' ? 'Ikke spam' : 'Spam' }}
+              {{ store.activeFolder?.specialUse === 'junk' ? L('Ikke spam', 'Not spam') : 'Spam' }}
             </span>
           </button>
 
           <button
             type="button"
             class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 transition"
-            title="Flyt til papirkurv (Del) • Hold Shift for permanent sletning (Shift+Del)"
+            :title="L('Flyt til papirkurv (Del) • Hold Shift for permanent sletning (Shift+Del)', 'Move to Trash (Del) • Hold Shift to delete permanently (Shift+Del)')"
             @click="store.deleteSelectedMessages([msg], $event.shiftKey)"
           >
             <Trash2 class="w-3.5 h-3.5" />
@@ -557,7 +559,7 @@ function downloadIcsInvite() {
 
         <div class="space-y-1 text-xs">
           <div class="flex flex-wrap items-center gap-2">
-            <span class="text-slate-500 font-medium w-10 shrink-0">Fra:</span>
+            <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Fra:', 'From:') }}</span>
             <span class="text-slate-100 font-semibold break-all">
               {{ formatAddressList(msg.from) }}
             </span>
@@ -566,7 +568,7 @@ function downloadIcsInvite() {
                 v-if="senderNameMatchContact"
                 type="button"
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/45 text-blue-200 text-[10.5px] font-semibold transition"
-                :title="`Tilføj e-mailen og evt. foto til eksisterende kontakt '${senderNameMatchContact.fullName}'`"
+                :title="L(`Tilføj e-mailen og evt. foto til eksisterende kontakt '${senderNameMatchContact.fullName}'`, `Add email and optional photo to existing contact '${senderNameMatchContact.fullName}'`)"
                 @click="
                   suiteStore.mergeSenderIntoContact(
                     senderNameMatchContact,
@@ -577,15 +579,15 @@ function downloadIcsInvite() {
                 "
               >
                 <UserPlus class="w-3 h-3" />
-                <span>Flet med {{ senderNameMatchContact.fullName }}</span>
+                <span>{{ L('Flet med', 'Merge with') }} {{ senderNameMatchContact.fullName }}</span>
               </button>
               <button
                 type="button"
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10.5px] font-semibold transition"
                 :title="
                   senderNameMatchContact
-                    ? 'Opret som ny kontakt eller vælg en anden kontakt at flette med'
-                    : 'Gem som ny kontakt eller tilføj til eksisterende kontakt i CardDAV'
+                    ? L('Opret som ny kontakt eller vælg en anden kontakt at flette med', 'Create as a new contact or choose another contact to merge with')
+                    : L('Gem som ny kontakt eller tilføj til eksisterende kontakt i CardDAV', 'Save as new contact or merge into an existing CardDAV contact')
                 "
                 @click="
                   suiteStore.saveSenderAsContact(
@@ -596,18 +598,18 @@ function downloadIcsInvite() {
                 "
               >
                 <UserPlus class="w-3 h-3" />
-                <span>{{ senderNameMatchContact ? 'Ny / anden kontakt' : 'Gem / Flet i kontakter' }}</span>
+                <span>{{ senderNameMatchContact ? L('Ny / anden kontakt', 'New / other contact') : L('Gem / Flet i kontakter', 'Save / Merge contact') }}</span>
               </button>
             </template>
           </div>
           <div class="flex items-baseline gap-2">
-            <span class="text-slate-500 font-medium w-10 shrink-0">Til:</span>
+            <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Til:', 'To:') }}</span>
             <span class="text-slate-300 break-all">
               {{ formatAddressList(msg.to) }}
             </span>
           </div>
           <div v-if="msg.cc && msg.cc.length > 0" class="flex items-baseline gap-2">
-            <span class="text-slate-500 font-medium w-10 shrink-0">Kopi:</span>
+            <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Kopi:', 'Cc:') }}</span>
             <span class="text-slate-400 break-all">
               {{ formatAddressList(msg.cc) }}
             </span>
@@ -627,7 +629,7 @@ function downloadIcsInvite() {
         >
           <span class="flex items-center gap-2 text-amber-200 font-medium">
             <Pencil class="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span>Dette er en gemt kladde — du kan fortsætte med at redigere og sende den.</span>
+            <span>{{ L('Dette er en gemt kladde — du kan fortsætte med at redigere og sende den.', 'This is a saved draft — you can continue editing and sending it.') }}</span>
           </span>
           <div class="flex items-center gap-1.5">
             <button
@@ -635,14 +637,14 @@ function downloadIcsInvite() {
               class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition"
               @click="store.editDraftMessage(msg)"
             >
-              Fortsæt redigering
+              {{ L('Fortsæt redigering', 'Continue editing') }}
             </button>
             <button
               type="button"
               class="px-2.5 py-1 rounded-lg bg-black/25 hover:bg-rose-500/25 border border-white/15 hover:border-rose-400/40 text-slate-200 hover:text-rose-200 font-medium text-[11px] transition"
               @click="store.deleteSelectedMessages([msg], $event.shiftKey)"
             >
-              Kassér
+              {{ L('Kassér', 'Discard') }}
             </button>
           </div>
         </div>
@@ -654,14 +656,14 @@ function downloadIcsInvite() {
         >
           <span class="flex items-center gap-1.5 text-slate-400">
             <ShieldAlert class="w-3.5 h-3.5 text-blue-400 shrink-0" />
-            <span>{{ allowRemoteImages ? 'Eksterne billeder vises i denne e-mail' : 'Eksterne billeder er skjult mod tracking' }}</span>
+            <span>{{ allowRemoteImages ? L('Eksterne billeder vises i denne e-mail', 'External images are shown in this email') : L('Eksterne billeder er skjult mod tracking', 'External images are hidden for tracking protection') }}</span>
           </span>
           <button
             type="button"
             class="text-blue-400 hover:text-blue-300 font-semibold"
             @click="allowRemoteImages = !allowRemoteImages"
           >
-            {{ allowRemoteImages ? 'Skjul eksterne billeder' : 'Vis eksterne billeder' }}
+            {{ allowRemoteImages ? L('Skjul eksterne billeder', 'Hide external images') : L('Vis eksterne billeder', 'Show external images') }}
           </button>
         </div>
 
@@ -676,12 +678,12 @@ function downloadIcsInvite() {
             </div>
             <div class="min-w-0 space-y-0.5">
               <div class="text-xs font-bold text-slate-100 truncate">
-                📅 Kalenderinvitation: {{ msg.calendarInvite.summary }}
+                📅 {{ L('Kalenderinvitation:', 'Calendar invitation:') }} {{ msg.calendarInvite.summary }}
               </div>
               <div class="text-[11px] text-blue-200 truncate">
                 <span v-if="msg.calendarInvite.start">{{ formatIcsDateLabel(msg.calendarInvite.start) }} • </span>
                 <span v-if="msg.calendarInvite.location">{{ msg.calendarInvite.location }} • </span>
-                <span v-if="msg.calendarInvite.organizer">Arrangør: {{ msg.calendarInvite.organizer }}</span>
+                <span v-if="msg.calendarInvite.organizer">{{ L('Arrangør:', 'Organizer:') }} {{ msg.calendarInvite.organizer }}</span>
               </div>
               <div
                 v-if="suiteStore.isAnyModuleEnabled('calendar') && msg.calendarInvite.start"
@@ -692,14 +694,14 @@ function downloadIcsInvite() {
                   class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-300"
                 >
                   <AlertTriangle class="w-3 h-3 shrink-0" />
-                  Konflikt med {{ inviteConflicts.length }} aftale(r): "{{ inviteConflicts[0].title }}"
+                  {{ L(`Konflikt med ${inviteConflicts.length} aftale(r): "${inviteConflicts[0].title}"`, `Conflicts with ${inviteConflicts.length} event(s): "${inviteConflicts[0].title}"`) }}
                 </span>
                 <span
                   v-else
                   class="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-300"
                 >
                   <CheckCircle2 class="w-3 h-3 shrink-0" />
-                  Tidspunktet er ledigt i din kalender
+                  {{ L('Tidspunktet er ledigt i din kalender', 'Time slot is free in your calendar') }}
                 </span>
               </div>
             </div>
@@ -729,7 +731,7 @@ function downloadIcsInvite() {
                 @click="addInviteToCalendar"
               >
                 <CalendarPlus class="w-3.5 h-3.5" />
-                <span>{{ isAddingInvite ? 'Tilføjer...' : 'Tilføj til kalender' }}</span>
+                <span>{{ isAddingInvite ? L('Tilføjer...', 'Adding...') : L('Tilføj til kalender', 'Add to calendar') }}</span>
               </button>
 
               <button
@@ -739,14 +741,14 @@ function downloadIcsInvite() {
                 @click="suiteStore.setActiveModule('calendar')"
               >
                 <Calendar class="w-3.5 h-3.5" />
-                <span>Åbn i Kalender</span>
+                <span>{{ L('Åbn i Kalender', 'Open in Calendar') }}</span>
               </button>
             </template>
 
             <button
               type="button"
               class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition"
-              title="Download .ics fil"
+              :title="L('Download .ics fil', 'Download .ics file')"
               @click="downloadIcsInvite"
             >
               <Download class="w-3.5 h-3.5 text-blue-400" />
@@ -762,7 +764,7 @@ function downloadIcsInvite() {
         >
           <span class="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
             <Paperclip class="w-3.5 h-3.5 text-blue-400" />
-            Vedhæftninger ({{ downloadableAttachments.length }}):
+            {{ L('Vedhæftninger', 'Attachments') }} ({{ downloadableAttachments.length }}):
           </span>
           <a
             v-for="att in downloadableAttachments"
@@ -785,7 +787,7 @@ function downloadIcsInvite() {
           v-if="store.isLoadingMessage"
           class="text-xs text-slate-400 animate-pulse"
         >
-          Henter fuld besked fra IMAP-serveren...
+          {{ L('Henter fuld besked fra IMAP-serveren...', 'Fetching full message from IMAP server...') }}
         </div>
 
         <div
@@ -803,12 +805,12 @@ function downloadIcsInvite() {
           :class="isLightPaper
             ? 'bg-white text-slate-900 shadow-inner border border-slate-200'
             : 'bg-slate-900/50 text-slate-100 border border-slate-800/80'"
-        >{{ msg.textBody || '(Tom besked)' }}</pre>
+        >{{ msg.textBody || L('(Tom besked)', '(Empty message)') }}</pre>
 
         <div v-if="imageAttachments.length > 0" class="pt-3 border-t border-slate-800 space-y-2">
           <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
             <ImageIcon class="w-3.5 h-3.5 text-blue-400" />
-            <span>Forhåndsvisning af vedhæftede billeder</span>
+            <span>{{ L('Forhåndsvisning af vedhæftede billeder', 'Attached image previews') }}</span>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div

@@ -16,10 +16,12 @@ import {
 } from 'lucide-vue-next';
 import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
+import { useI18n } from '../../i18n';
 import type { Attendee, RsvpStatus } from '../../types/calendar';
 
 const store = useCalendarStore();
 const contactsStore = useContactsStore();
+const { L } = useI18n();
 
 const title = ref('');
 const calendarId = ref('');
@@ -167,7 +169,7 @@ async function handleSave() {
     id: store.editingEvent?.id || undefined,
     uid: store.editingEvent?.uid || undefined,
     calendarId: calendarId.value,
-    title: title.value || '(Ingen titel)',
+    title: title.value || L('(Ingen titel)', '(Untitled)'),
     start: startIso,
     end: endIso,
     allDay: allDay.value,
@@ -220,13 +222,13 @@ const safeVideoUrl = computed(() => {
         <div class="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
           <div class="flex items-center gap-2">
             <h3 class="text-base font-bold text-slate-100">
-              {{ isExisting ? (isReadOnly ? 'Begivenhedsdetaljer (Read-Only)' : 'Redigér begivenhed') : 'Opret ny begivenhed' }}
+              {{ isExisting ? (isReadOnly ? L('Begivenhedsdetaljer (Read-Only)', 'Event Details (Read-Only)') : L('Redigér begivenhed', 'Edit event')) : L('Opret ny begivenhed', 'Create new event') }}
             </h3>
             <span
               v-if="isReadOnly"
               class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30 text-xs font-semibold"
             >
-              <Lock class="w-3 h-3" /> Skrivebeskyttet
+              <Lock class="w-3 h-3" /> {{ L('Skrivebeskyttet', 'Read-only') }}
             </span>
           </div>
           <button
@@ -241,13 +243,13 @@ const safeVideoUrl = computed(() => {
         <form class="p-5 space-y-4 overflow-y-auto text-xs" @submit.prevent="handleSave">
           <!-- Titel -->
           <div>
-            <label class="block text-slate-400 font-medium mb-1">Titel</label>
+            <label class="block text-slate-400 font-medium mb-1">{{ L('Titel', 'Title') }}</label>
             <input
               v-model="title"
               type="text"
               :disabled="isReadOnly"
               required
-              placeholder="F.eks. Dagvagt, Deep Work eller Arkitekturmøde..."
+              :placeholder="L('F.eks. Dagvagt, Deep Work eller Arkitekturmøde...', 'e.g. Shift, Deep Work, or Architecture sync...')"
               class="w-full px-3 py-2 text-sm bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500 disabled:opacity-60"
             />
           </div>
@@ -255,7 +257,7 @@ const safeVideoUrl = computed(() => {
           <!-- Kalender & Heldag -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
             <div class="sm:col-span-2">
-              <label class="block text-slate-400 font-medium mb-1">Kalender</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Kalender', 'Calendar') }}</label>
               <select
                 v-model="calendarId"
                 :disabled="isReadOnly"
@@ -269,15 +271,15 @@ const safeVideoUrl = computed(() => {
                 >
                   {{
                     cal.isShared && cal.owner
-                      ? `${cal.name} (Delt af ${cal.owner})`
+                      ? L(`${cal.name} (Delt af ${cal.owner})`, `${cal.name} (Shared by ${cal.owner})`)
                       : cal.name
-                  }}{{ cal.readOnly ? ' (Kun læsning)' : cal.isShared ? ' (Skrivbar)' : '' }}
+                  }}{{ cal.readOnly ? L(' (Kun læsning)', ' (Read-only)') : cal.isShared ? L(' (Skrivbar)', ' (Writable)') : '' }}
                 </option>
                 <option
                   v-if="calendarId && !store.calendars.some((c) => c.id === calendarId)"
                   :value="calendarId"
                 >
-                  {{ store.getCalendarById(calendarId)?.name || 'Fødselsdage (Kontakter)' }} (Read-Only)
+                  {{ store.getCalendarById(calendarId)?.name || L('Fødselsdage (Kontakter)', 'Birthdays (Contacts)') }} (Read-Only)
                 </option>
               </select>
             </div>
@@ -288,7 +290,7 @@ const safeVideoUrl = computed(() => {
                 :disabled="isReadOnly"
                 class="rounded border-slate-600 bg-slate-900 text-blue-600"
               />
-              <span class="text-slate-200 font-medium">Heldagsbegivenhed</span>
+              <span class="text-slate-200 font-medium">{{ L('Heldagsbegivenhed', 'All-day event') }}</span>
             </label>
           </div>
 
@@ -313,7 +315,7 @@ const safeVideoUrl = computed(() => {
               </div>
             </div>
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Slut</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Slut', 'End') }}</label>
               <div class="flex gap-2">
                 <input
                   v-model="endDate"
@@ -337,7 +339,7 @@ const safeVideoUrl = computed(() => {
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="flex items-center gap-1 text-slate-400 font-medium">
-                  <MapPin class="w-3.5 h-3.5 text-rose-400" /> Lokation
+                  <MapPin class="w-3.5 h-3.5 text-rose-400" /> {{ L('Lokation', 'Location') }}
                 </label>
                 <a
                   v-if="mapsSearchUrl"
@@ -346,14 +348,14 @@ const safeVideoUrl = computed(() => {
                   rel="noopener noreferrer"
                   class="inline-flex items-center gap-1 text-[11px] text-blue-400 hover:underline"
                 >
-                  Åbn kort <ExternalLink class="w-3 h-3" />
+                  {{ L('Åbn kort', 'Open map') }} <ExternalLink class="w-3 h-3" />
                 </a>
               </div>
               <input
                 v-model="location"
                 type="text"
                 :disabled="isReadOnly"
-                placeholder="Adresse eller mødelokale..."
+                :placeholder="L('Adresse eller mødelokale...', 'Address or meeting room...')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
               />
             </div>
@@ -361,7 +363,7 @@ const safeVideoUrl = computed(() => {
             <div>
               <div class="flex items-center justify-between mb-1">
                 <label class="flex items-center gap-1 text-slate-400 font-medium">
-                  <Video class="w-3.5 h-3.5 text-sky-400" /> Videomøde-link
+                  <Video class="w-3.5 h-3.5 text-sky-400" /> {{ L('Videomøde-link', 'Video meeting link') }}
                 </label>
                 <a
                   v-if="safeVideoUrl"
@@ -370,14 +372,14 @@ const safeVideoUrl = computed(() => {
                   rel="noopener noreferrer"
                   class="inline-flex items-center gap-1 text-[11px] text-emerald-400 font-semibold hover:underline"
                 >
-                  Deltag i videomøde <ExternalLink class="w-3 h-3" />
+                  {{ L('Deltag i videomøde', 'Join video call') }} <ExternalLink class="w-3 h-3" />
                 </a>
               </div>
               <input
                 v-model="videoUrl"
                 type="url"
                 :disabled="isReadOnly"
-                placeholder="https://meet.google.com/... eller Teams/Zoom"
+                :placeholder="L('https://meet.google.com/... eller Teams/Zoom', 'https://meet.google.com/... or Teams/Zoom')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
               />
             </div>
@@ -386,20 +388,20 @@ const safeVideoUrl = computed(() => {
           <!-- VALARM Påmindelse -->
           <div>
             <label class="flex items-center gap-1.5 text-slate-400 font-medium mb-1">
-              <Bell class="w-3.5 h-3.5 text-amber-400" /> Browser-påmindelse (VALARM)
+              <Bell class="w-3.5 h-3.5 text-amber-400" /> {{ L('Browser-påmindelse (VALARM)', 'Browser reminder (VALARM)') }}
             </label>
             <select
               v-model="reminderMinutes"
               :disabled="isReadOnly"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
             >
-              <option :value="null">Ingen påmindelse</option>
-              <option :value="0">Ved begivenhedens start</option>
-              <option :value="5">5 minutter før</option>
-              <option :value="10">10 minutter før</option>
-              <option :value="15">15 minutter før</option>
-              <option :value="30">30 minutter før</option>
-              <option :value="60">1 time før</option>
+              <option :value="null">{{ L('Ingen påmindelse', 'No reminder') }}</option>
+              <option :value="0">{{ L('Ved begivenhedens start', 'At start of event') }}</option>
+              <option :value="5">{{ L('5 minutter før', '5 minutes before') }}</option>
+              <option :value="10">{{ L('10 minutter før', '10 minutes before') }}</option>
+              <option :value="15">{{ L('15 minutter før', '15 minutes before') }}</option>
+              <option :value="30">{{ L('30 minutter før', '30 minutes before') }}</option>
+              <option :value="60">{{ L('1 time før', '1 hour before') }}</option>
             </select>
           </div>
 
@@ -408,13 +410,13 @@ const safeVideoUrl = computed(() => {
             <div class="flex items-center justify-between">
               <span class="flex items-center gap-1.5 font-semibold text-slate-200">
                 <Users class="w-4 h-4 text-purple-400" />
-                Mødedeltagere &amp; RSVP
+                {{ L('Mødedeltagere & RSVP', 'Attendees & RSVP') }}
               </span>
               <span
                 v-if="attendees.length > 0"
                 class="text-[10px] px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30"
               >
-                Ctrl+C spærret (Mødesikkerhed)
+                {{ L('Ctrl+C spærret (Mødesikkerhed)', 'Ctrl+C blocked (Meeting safeguard)') }}
               </span>
             </div>
 
@@ -423,7 +425,7 @@ const safeVideoUrl = computed(() => {
                 <input
                   v-model="newAttendeeEmail"
                   type="text"
-                  placeholder="Tilføj deltager (søg i kontakter eller skriv e-mail)..."
+                  :placeholder="L('Tilføj deltager (søg i kontakter eller skriv e-mail)...', 'Add attendee (search contacts or enter email)...')"
                   class="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 focus:outline-none focus:border-blue-500"
                   @focus="showAttendeeSuggestions = true"
                   @input="showAttendeeSuggestions = true"
@@ -435,7 +437,7 @@ const safeVideoUrl = computed(() => {
                   class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 flex items-center gap-1"
                   @click="addAttendee"
                 >
-                  <UserPlus class="w-3.5 h-3.5" /> Tilføj
+                  <UserPlus class="w-3.5 h-3.5" /> {{ L('Tilføj', 'Add') }}
                 </button>
               </div>
 
@@ -483,12 +485,12 @@ const safeVideoUrl = computed(() => {
                   >
                     {{
                       att.partstat === 'ACCEPTED'
-                        ? 'Deltager'
+                        ? L('Deltager', 'Accepted')
                         : att.partstat === 'TENTATIVE'
-                          ? 'Måske'
+                          ? L('Måske', 'Maybe')
                           : att.partstat === 'DECLINED'
-                            ? 'Afvist'
-                            : 'Afventer'
+                            ? L('Afvist', 'Declined')
+                            : L('Afventer', 'Pending')
                     }}
                   </span>
                   <button
@@ -504,7 +506,7 @@ const safeVideoUrl = computed(() => {
             </div>
 
             <div v-if="isExisting && attendees.length > 0" class="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
-              <span class="text-slate-400 font-medium">Dit mødesvar (RSVP):</span>
+              <span class="text-slate-400 font-medium">{{ L('Dit mødesvar (RSVP):', 'Your RSVP:') }}</span>
               <div class="flex items-center gap-1.5">
                 <button
                   type="button"
@@ -514,7 +516,7 @@ const safeVideoUrl = computed(() => {
                     : 'bg-slate-900 hover:bg-slate-800 text-emerald-300 border-slate-700'"
                   @click="handleRsvp('ACCEPTED')"
                 >
-                  <CheckCircle2 class="w-3.5 h-3.5" /> Deltager
+                  <CheckCircle2 class="w-3.5 h-3.5" /> {{ L('Deltager', 'Accept') }}
                 </button>
                 <button
                   type="button"
@@ -524,7 +526,7 @@ const safeVideoUrl = computed(() => {
                     : 'bg-slate-900 hover:bg-slate-800 text-amber-300 border-slate-700'"
                   @click="handleRsvp('TENTATIVE')"
                 >
-                  <HelpCircle class="w-3.5 h-3.5" /> Måske
+                  <HelpCircle class="w-3.5 h-3.5" /> {{ L('Måske', 'Maybe') }}
                 </button>
                 <button
                   type="button"
@@ -534,7 +536,7 @@ const safeVideoUrl = computed(() => {
                     : 'bg-slate-900 hover:bg-slate-800 text-rose-300 border-slate-700'"
                   @click="handleRsvp('DECLINED')"
                 >
-                  <XCircle class="w-3.5 h-3.5" /> Afvis
+                  <XCircle class="w-3.5 h-3.5" /> {{ L('Afvis', 'Decline') }}
                 </button>
               </div>
             </div>
@@ -542,12 +544,12 @@ const safeVideoUrl = computed(() => {
 
           <!-- Beskrivelse -->
           <div>
-            <label class="block text-slate-400 font-medium mb-1">Beskrivelse / Noter</label>
+            <label class="block text-slate-400 font-medium mb-1">{{ L('Beskrivelse / Noter', 'Description / Notes') }}</label>
             <textarea
               v-model="description"
               rows="3"
               :disabled="isReadOnly"
-              placeholder="Fuld tekst-beskrivelse, dagsorden eller noter..."
+              :placeholder="L('Fuld tekst-beskrivelse, dagsorden eller noter...', 'Full description, agenda, or notes...')"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
             ></textarea>
           </div>
@@ -561,7 +563,7 @@ const safeVideoUrl = computed(() => {
                 class="px-3 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30 flex items-center gap-1.5 font-medium transition"
                 @click="handleDelete"
               >
-                <Trash2 class="w-3.5 h-3.5" /> Flyt til papirkurv
+                <Trash2 class="w-3.5 h-3.5" /> {{ L('Flyt til papirkurv', 'Move to Trash') }}
               </button>
             </div>
             <div class="flex items-center gap-2">
@@ -570,14 +572,14 @@ const safeVideoUrl = computed(() => {
                 class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium transition"
                 @click="store.isEventModalOpen = false"
               >
-                {{ isReadOnly ? 'Luk' : 'Annullér' }}
+                {{ isReadOnly ? L('Luk', 'Close') : L('Annullér', 'Cancel') }}
               </button>
               <button
                 v-if="!isReadOnly"
                 type="submit"
                 class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold shadow transition"
               >
-                Gem begivenhed
+                {{ L('Gem begivenhed', 'Save event') }}
               </button>
             </div>
           </div>

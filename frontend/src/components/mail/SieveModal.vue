@@ -16,9 +16,11 @@ import {
   Power
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
+import { useI18n } from '../../i18n';
 import type { SieveRule, SieveCondition, SieveAction } from '../../types/mail';
 
 const store = useMailStore();
+const { L } = useI18n();
 
 const activeTab = ref<'VISUAL' | 'RAW'>('VISUAL');
 const selectedScriptName = ref('sogo');
@@ -66,7 +68,7 @@ watch(
 
 function startNewRule() {
   editingRuleId.value = null;
-  ruleName.value = `Filterregel #${rules.value.length + 1}`;
+  ruleName.value = L(`Filterregel #${rules.value.length + 1}`, `Filter Rule #${rules.value.length + 1}`);
   ruleEnabled.value = true;
   ruleMatchType.value = 'anyof';
   ruleConditions.value = [{ field: 'from', comparator: 'contains', value: '' }];
@@ -120,13 +122,17 @@ function removeActionRow(idx: number) {
 function applyRuleToLocalList() {
   const validConds = ruleConditions.value.filter((c) => c.value.trim().length > 0);
   if (validConds.length === 0) {
-    store.notify('Mangler betingelse', 'Indtast mindst én søgeværdi i betingelserne.', 'warning');
+    store.notify(
+      L('Mangler betingelse', 'Missing condition'),
+      L('Indtast mindst én søgeværdi i betingelserne.', 'Enter at least one search value in conditions.'),
+      'warning'
+    );
     return;
   }
 
   const ruleObj: SieveRule = {
     id: editingRuleId.value || `rule-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-    name: ruleName.value.trim() || 'Filterregel',
+    name: ruleName.value.trim() || L('Filterregel', 'Filter rule'),
     enabled: ruleEnabled.value,
     matchType: ruleMatchType.value,
     conditions: validConds,
@@ -185,18 +191,18 @@ async function handleSaveToServer() {
 
 function describeCondition(c: SieveCondition): string {
   const fieldMap: Record<SieveCondition['field'], string> = {
-    from: 'Afsender (From)',
-    to: 'Modtager (To/Cc)',
-    subject: 'Emne (Subject)',
+    from: L('Afsender (From)', 'Sender (From)'),
+    to: L('Modtager (To/Cc)', 'Recipient (To/Cc)'),
+    subject: L('Emne (Subject)', 'Subject'),
     header: c.customHeader || 'Header',
-    size: 'Størrelse'
+    size: L('Størrelse', 'Size')
   };
   const compMap: Record<SieveCondition['comparator'], string> = {
-    contains: 'indeholder',
-    is: 'er præcis',
-    matches: 'matcher mønster',
-    over: 'er over',
-    under: 'er under'
+    contains: L('indeholder', 'contains'),
+    is: L('er præcis', 'is exactly'),
+    matches: L('matcher mønster', 'matches pattern'),
+    over: L('er over', 'is over'),
+    under: L('er under', 'is under')
   };
   return `${fieldMap[c.field]} ${compMap[c.comparator]} "${c.value}"`;
 }
@@ -204,21 +210,21 @@ function describeCondition(c: SieveCondition): string {
 function describeAction(a: SieveAction): string {
   switch (a.type) {
     case 'fileinto': {
-      const folderName = store.folders.find((f) => f.path === a.target)?.name || a.target;
-      return `Flyt til mappen "${folderName}"`;
+      const folderName = a.target ? store.getFolderDisplayName(a.target) : a.target;
+      return L(`Flyt til mappen "${folderName}"`, `Move to folder "${folderName}"`);
     }
     case 'redirect':
-      return `Videresend til ${a.target}`;
+      return L(`Videresend til ${a.target}`, `Forward to ${a.target}`);
     case 'addflag_seen':
-      return 'Markér som læst';
+      return L('Markér som læst', 'Mark as read');
     case 'addflag_flagged':
-      return 'Tilføj stjernemarkering';
+      return L('Tilføj stjernemarkering', 'Add star');
     case 'discard':
-      return 'Slet besked stille (Discard)';
+      return L('Slet besked stille (Discard)', 'Discard message silently');
     case 'reject':
-      return `Afvis med besked: "${a.target}"`;
+      return L(`Afvis med besked: "${a.target}"`, `Reject with message: "${a.target}"`);
     default:
-      return 'Behold i Indbakke';
+      return L('Behold i Indbakke', 'Keep in Inbox');
   }
 }
 </script>
@@ -240,14 +246,14 @@ function describeAction(a: SieveAction): string {
             <div>
               <div class="flex items-center gap-2">
                 <h3 class="text-sm sm:text-base font-bold text-slate-100">
-                  Sieve Mail-Filtre &amp; Regler (Mailcow / SOGo / Roundcube)
+                  {{ L('Sieve Mail-Filtre & Regler (Mailcow / SOGo / Roundcube)', 'Sieve Mail Filters & Rules (Mailcow / SOGo / Roundcube)') }}
                 </h3>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
                   ManageSieve :4190
                 </span>
               </div>
               <p class="text-[11px] text-slate-400">
-                Reglerne afvikles direkte på mailserveren 24/7 (synkroniseret med dit eksisterende SOGo/Mailcow script)
+                {{ L('Reglerne afvikles direkte på mailserveren 24/7 (synkroniseret med dit eksisterende SOGo/Mailcow script)', 'Rules run directly on the mail server 24/7 (synced with your existing SOGo/Mailcow script)') }}
               </p>
             </div>
           </div>
@@ -256,7 +262,7 @@ function describeAction(a: SieveAction): string {
             <button
               type="button"
               class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-              title="Genindlæs regler fra Mailcow/SOGo"
+              :title="L('Genindlæs regler fra Mailcow/SOGo', 'Reload rules from Mailcow/SOGo')"
               @click="store.loadSieveOverview()"
             >
               <RefreshCw class="w-4 h-4" :class="{ 'animate-spin text-blue-400': store.isLoadingSieve }" />
@@ -274,7 +280,7 @@ function describeAction(a: SieveAction): string {
         <!-- Top-bjælke: Vælg aktivt script på serveren (f.eks. "sogo") + Skift mellem Visuel Regelsbygger og Rå Sieve-kode -->
         <div class="px-5 py-2.5 bg-slate-950/80 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div class="flex items-center gap-2">
-            <span class="text-slate-400 font-medium">Aktivt script på serveren:</span>
+            <span class="text-slate-400 font-medium">{{ L('Aktivt script på serveren:', 'Active server script:') }}</span>
             <select
               v-model="selectedScriptName"
               class="px-2.5 py-1 bg-slate-900 border border-slate-700 rounded-lg text-slate-100 font-semibold focus:outline-none focus:border-blue-500"
@@ -285,10 +291,10 @@ function describeAction(a: SieveAction): string {
                 :key="s.name"
                 :value="s.name"
               >
-                {{ s.name }} {{ s.active ? '(Aktiv i Mailcow/SOGo)' : '' }}
+                {{ s.name }} {{ s.active ? L('(Aktiv i Mailcow/SOGo)', '(Active in Mailcow/SOGo)') : '' }}
               </option>
               <option v-if="availableScripts.length === 0" value="sogo">
-                sogo (Standard)
+                sogo ({{ L('Standard', 'Default') }})
               </option>
             </select>
           </div>
@@ -302,7 +308,7 @@ function describeAction(a: SieveAction): string {
               @click="activeTab = 'VISUAL'"
             >
               <Sliders class="w-3.5 h-3.5" />
-              <span>Visuelle Regler ({{ rules.length }})</span>
+              <span>{{ L(`Visuelle Regler (${rules.length})`, `Visual Rules (${rules.length})`) }}</span>
             </button>
             <button
               type="button"
@@ -311,7 +317,7 @@ function describeAction(a: SieveAction): string {
               @click="activeTab = 'RAW'"
             >
               <Code class="w-3.5 h-3.5" />
-              <span>Rå Sieve-Script (.sieve)</span>
+              <span>{{ L('Rå Sieve-Script (.sieve)', 'Raw Sieve Script (.sieve)') }}</span>
             </button>
           </div>
         </div>
@@ -322,7 +328,7 @@ function describeAction(a: SieveAction): string {
           <template v-if="activeTab === 'VISUAL'">
             <div class="flex items-center justify-between">
               <div class="text-slate-300 font-medium">
-                Reglerne evalueres oppefra og ned, når en ny e-mail lander på serveren.
+                {{ L('Reglerne evalueres oppefra og ned, når en ny e-mail lander på serveren.', 'Rules are evaluated from top to bottom when a new email arrives on the server.') }}
               </div>
               <button
                 v-if="!isEditingRule"
@@ -331,7 +337,7 @@ function describeAction(a: SieveAction): string {
                 @click="startNewRule"
               >
                 <Plus class="w-3.5 h-3.5" />
-                <span>Tilføj ny filterregel</span>
+                <span>{{ L('Tilføj ny filterregel', 'Add new filter rule') }}</span>
               </button>
             </div>
 
@@ -342,35 +348,35 @@ function describeAction(a: SieveAction): string {
             >
               <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
                 <h4 class="text-sm font-bold text-slate-100">
-                  {{ editingRuleId ? 'Redigér filterregel' : 'Opret ny filterregel' }}
+                  {{ editingRuleId ? L('Redigér filterregel', 'Edit filter rule') : L('Opret ny filterregel', 'Create new filter rule') }}
                 </h4>
                 <button
                   type="button"
                   class="text-slate-400 hover:text-slate-200"
                   @click="isEditingRule = false"
                 >
-                  Annullér
+                  {{ L('Annullér', 'Cancel') }}
                 </button>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div class="sm:col-span-7">
-                  <label class="block text-slate-400 mb-1">Regelnavn</label>
+                  <label class="block text-slate-400 mb-1">{{ L('Regelnavn', 'Rule name') }}</label>
                   <input
                     v-model="ruleName"
                     type="text"
-                    placeholder="f.eks. Fakturaer til Økonomi-mappe"
+                    :placeholder="L('f.eks. Fakturaer til Økonomi-mappe', 'e.g. Invoices to Finance folder')"
                     class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                   />
                 </div>
                 <div class="sm:col-span-5">
-                  <label class="block text-slate-400 mb-1">Når følgende betingelser er opfyldt:</label>
+                  <label class="block text-slate-400 mb-1">{{ L('Når følgende betingelser er opfyldt:', 'When these conditions are met:') }}</label>
                   <select
                     v-model="ruleMatchType"
                     class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                   >
-                    <option value="anyof">Mindst én betingelse matcher (ELLER / anyof)</option>
-                    <option value="allof">Alle betingelser skal matche (OG / allof)</option>
+                    <option value="anyof">{{ L('Mindst én betingelse matcher (ELLER / anyof)', 'Match any condition (OR / anyof)') }}</option>
+                    <option value="allof">{{ L('Alle betingelser skal matche (OG / allof)', 'Match all conditions (AND / allof)') }}</option>
                   </select>
                 </div>
               </div>
@@ -378,13 +384,13 @@ function describeAction(a: SieveAction): string {
               <!-- Betingelser (HVIS...) -->
               <div class="space-y-2">
                 <div class="flex items-center justify-between">
-                  <label class="font-semibold text-blue-300">1. Betingelser (HVIS):</label>
+                  <label class="font-semibold text-blue-300">{{ L('1. Betingelser (HVIS):', '1. Conditions (IF):') }}</label>
                   <button
                     type="button"
                     class="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1"
                     @click="addConditionRow"
                   >
-                    <Plus class="w-3 h-3" /> Tilføj betingelse
+                    <Plus class="w-3 h-3" /> {{ L('Tilføj betingelse', 'Add condition') }}
                   </button>
                 </div>
 
@@ -398,11 +404,11 @@ function describeAction(a: SieveAction): string {
                       v-model="cond.field"
                       class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-100"
                     >
-                      <option value="from">Afsender (From)</option>
-                      <option value="to">Modtager / Alias (To)</option>
-                      <option value="subject">Emne (Subject)</option>
-                      <option value="header">Brugerdefineret Header</option>
-                      <option value="size">Beskedstørrelse</option>
+                      <option value="from">{{ L('Afsender (From)', 'Sender (From)') }}</option>
+                      <option value="to">{{ L('Modtager / Alias (To)', 'Recipient / Alias (To)') }}</option>
+                      <option value="subject">{{ L('Emne (Subject)', 'Subject') }}</option>
+                      <option value="header">{{ L('Brugerdefineret Header', 'Custom Header') }}</option>
+                      <option value="size">{{ L('Beskedstørrelse', 'Message size') }}</option>
                     </select>
                   </div>
 
@@ -412,13 +418,13 @@ function describeAction(a: SieveAction): string {
                       class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-100"
                     >
                       <template v-if="cond.field === 'size'">
-                        <option value="over">er over (f.eks. 5M)</option>
-                        <option value="under">er under (f.eks. 100K)</option>
+                        <option value="over">{{ L('er over (f.eks. 5M)', 'is over (e.g. 5M)') }}</option>
+                        <option value="under">{{ L('er under (f.eks. 100K)', 'is under (e.g. 100K)') }}</option>
                       </template>
                       <template v-else>
-                        <option value="contains">indeholder</option>
-                        <option value="is">er præcis</option>
-                        <option value="matches">matcher wildcard (*)</option>
+                        <option value="contains">{{ L('indeholder', 'contains') }}</option>
+                        <option value="is">{{ L('er præcis', 'is exactly') }}</option>
+                        <option value="matches">{{ L('matcher wildcard (*)', 'matches wildcard (*)') }}</option>
                       </template>
                     </select>
                   </div>
@@ -427,7 +433,7 @@ function describeAction(a: SieveAction): string {
                     <input
                       v-model="cond.value"
                       type="text"
-                      :placeholder="cond.field === 'size' ? '100K eller 5M' : 'Søgetekst eller e-mail...'"
+                      :placeholder="cond.field === 'size' ? L('100K eller 5M', '100K or 5M') : L('Søgetekst eller e-mail...', 'Search text or email...')"
                       class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-100"
                     />
                   </div>
@@ -448,13 +454,13 @@ function describeAction(a: SieveAction): string {
               <!-- Handlinger (SÅ UDFØR...) -->
               <div class="space-y-2">
                 <div class="flex items-center justify-between">
-                  <label class="font-semibold text-emerald-300">2. Handlinger (SÅ UDFØR):</label>
+                  <label class="font-semibold text-emerald-300">{{ L('2. Handlinger (SÅ UDFØR):', '2. Actions (THEN DO):') }}</label>
                   <button
                     type="button"
                     class="text-[11px] text-emerald-400 hover:text-emerald-300 flex items-center gap-1"
                     @click="addActionRow"
                   >
-                    <Plus class="w-3 h-3" /> Tilføj handling
+                    <Plus class="w-3 h-3" /> {{ L('Tilføj handling', 'Add action') }}
                   </button>
                 </div>
 
@@ -468,12 +474,12 @@ function describeAction(a: SieveAction): string {
                       v-model="act.type"
                       class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-100"
                     >
-                      <option value="fileinto">Flyt besked til mappe</option>
-                      <option value="addflag_seen">Markér som læst (\Seen)</option>
-                      <option value="addflag_flagged">Sæt stjernemarkering (\Flagged)</option>
-                      <option value="redirect">Videresend til e-mailadresse</option>
-                      <option value="discard">Slet besked stille (Discard)</option>
-                      <option value="keep">Behold i Indbakke</option>
+                      <option value="fileinto">{{ L('Flyt besked til mappe', 'Move message to folder') }}</option>
+                      <option value="addflag_seen">{{ L('Markér som læst (\\Seen)', 'Mark as read (\\Seen)') }}</option>
+                      <option value="addflag_flagged">{{ L('Sæt stjernemarkering (\\Flagged)', 'Add star (\\Flagged)') }}</option>
+                      <option value="redirect">{{ L('Videresend til e-mailadresse', 'Forward to email address') }}</option>
+                      <option value="discard">{{ L('Slet besked stille (Discard)', 'Discard message silently') }}</option>
+                      <option value="keep">{{ L('Behold i Indbakke', 'Keep in Inbox') }}</option>
                     </select>
                   </div>
 
@@ -488,7 +494,7 @@ function describeAction(a: SieveAction): string {
                         :key="f.path"
                         :value="f.path"
                       >
-                        {{ f.name }} ({{ f.path }})
+                        {{ store.getFolderDisplayName(f.path) }} ({{ f.path }})
                       </option>
                     </select>
 
@@ -496,11 +502,11 @@ function describeAction(a: SieveAction): string {
                       v-else-if="act.type === 'redirect' || act.type === 'reject'"
                       v-model="act.target"
                       type="text"
-                      placeholder="modtager@eksempel.dk"
+                      placeholder="recipient@example.com"
                       class="w-full px-2.5 py-1.5 bg-slate-950 border border-slate-700 rounded-lg text-slate-100"
                     />
                     <span v-else class="text-slate-500 text-[11px] px-2">
-                      Ingen ekstra værdi nødvendig
+                      {{ L('Ingen ekstra værdi nødvendig', 'No extra value needed') }}
                     </span>
                   </div>
 
@@ -524,7 +530,7 @@ function describeAction(a: SieveAction): string {
                     type="checkbox"
                     class="rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-0"
                   />
-                  <span>Stop behandling af flere regler når denne regel matcher (`stop;`)</span>
+                  <span>{{ L('Stop behandling af flere regler når denne regel matcher (`stop;`)', 'Stop processing further rules when this matches (`stop;`)') }}</span>
                 </label>
 
                 <button
@@ -533,7 +539,7 @@ function describeAction(a: SieveAction): string {
                   @click="applyRuleToLocalList"
                 >
                   <Check class="w-3.5 h-3.5" />
-                  <span>Føj regel til listen</span>
+                  <span>{{ L('Føj regel til listen', 'Add rule to list') }}</span>
                 </button>
               </div>
             </div>
@@ -541,9 +547,9 @@ function describeAction(a: SieveAction): string {
             <!-- Liste over eksisterende regler -->
             <div v-if="rules.length === 0 && !isEditingRule" class="p-8 rounded-2xl bg-slate-950/60 border border-slate-800 text-center space-y-2">
               <Filter class="w-8 h-8 text-slate-600 mx-auto" />
-              <div class="font-semibold text-slate-300">Ingen visuelle filterregler fundet endnu</div>
+              <div class="font-semibold text-slate-300">{{ L('Ingen visuelle filterregler fundet endnu', 'No visual filter rules found yet') }}</div>
               <p class="text-[11px] text-slate-500 max-w-md mx-auto">
-                Klik på "Tilføj ny filterregel" ovenfor for at sortere indkommende e-mails automatisk i mapper på Mailcow/SOGo.
+                {{ L('Klik på "Tilføj ny filterregel" ovenfor for at sortere indkommende e-mails automatisk i mapper på Mailcow/SOGo.', 'Click "Add new filter rule" above to automatically sort incoming mail into folders on Mailcow/SOGo.') }}
               </p>
             </div>
 
@@ -560,14 +566,14 @@ function describeAction(a: SieveAction): string {
                       type="button"
                       class="p-1 rounded-md border transition"
                       :class="rule.enabled ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-300' : 'bg-slate-800 border-slate-700 text-slate-500'"
-                      :title="rule.enabled ? 'Regel er aktiv (klik for at slå fra)' : 'Regel er slået fra (klik for at aktivere)'"
+                      :title="rule.enabled ? L('Regel er aktiv (klik for at slå fra)', 'Rule is active (click to disable)') : L('Regel er slået fra (klik for at aktivere)', 'Rule is disabled (click to enable)')"
                       @click="rule.enabled = !rule.enabled"
                     >
                       <Power class="w-3 h-3" />
                     </button>
                     <span class="font-bold text-slate-100 text-xs">{{ rule.name }}</span>
                     <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">
-                      {{ rule.matchType === 'allof' ? 'Match ALLE' : 'Match MINDST ÉN' }}
+                      {{ rule.matchType === 'allof' ? L('Match ALLE', 'Match ALL') : L('Match MINDST ÉN', 'Match ANY') }}
                     </span>
                   </div>
 
@@ -577,7 +583,7 @@ function describeAction(a: SieveAction): string {
                       :key="cIdx"
                       class="flex items-center gap-1.5"
                     >
-                      <span class="text-blue-400 font-semibold">HVIS:</span>
+                      <span class="text-blue-400 font-semibold">{{ L('HVIS:', 'IF:') }}</span>
                       <span>{{ describeCondition(c) }}</span>
                     </div>
                     <div
@@ -586,7 +592,7 @@ function describeAction(a: SieveAction): string {
                       class="flex items-center gap-1.5 text-emerald-300"
                     >
                       <FolderInput class="w-3 h-3 shrink-0" />
-                      <span class="font-semibold">SÅ:</span>
+                      <span class="font-semibold">{{ L('SÅ:', 'THEN:') }}</span>
                       <span>{{ describeAction(a) }}</span>
                     </div>
                   </div>
@@ -597,7 +603,7 @@ function describeAction(a: SieveAction): string {
                     type="button"
                     :disabled="idx === 0"
                     class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 disabled:opacity-30"
-                    title="Flyt regel op"
+                    :title="L('Flyt regel op', 'Move rule up')"
                     @click="moveRule(idx, -1)"
                   >
                     <ArrowUp class="w-3.5 h-3.5" />
@@ -606,7 +612,7 @@ function describeAction(a: SieveAction): string {
                     type="button"
                     :disabled="idx === rules.length - 1"
                     class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 disabled:opacity-30"
-                    title="Flyt regel ned"
+                    :title="L('Flyt regel ned', 'Move rule down')"
                     @click="moveRule(idx, 1)"
                   >
                     <ArrowDown class="w-3.5 h-3.5" />
@@ -616,12 +622,12 @@ function describeAction(a: SieveAction): string {
                     class="px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-700 border border-slate-700 text-slate-200"
                     @click="startEditRule(rule)"
                   >
-                    Redigér
+                    {{ L('Redigér', 'Edit') }}
                   </button>
                   <button
                     type="button"
                     class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400"
-                    title="Slet regel"
+                    :title="L('Slet regel', 'Delete rule')"
                     @click="deleteRuleFromList(rule.id)"
                   >
                     <Trash2 class="w-3.5 h-3.5" />
@@ -636,7 +642,7 @@ function describeAction(a: SieveAction): string {
             <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-start gap-2.5 text-blue-200">
               <AlertCircle class="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
               <div class="text-[11px] leading-relaxed">
-                Her ser du det rå <strong>Sieve-script</strong> direkte fra din Mailcow / SOGo server (<code class="text-white">{{ selectedScriptName }}</code>). Du kan redigere koden direkte og klikke <strong>Gem &amp; Aktivér på Serveren</strong>. Serveren validerer syntaksen automatisk før aktivering.
+                {{ L('Her ser du det rå', 'Here is the raw') }} <strong>{{ L('Sieve-script', 'Sieve script') }}</strong> {{ L('direkte fra din Mailcow / SOGo server', 'straight from your Mailcow / SOGo server') }} (<code class="text-white">{{ selectedScriptName }}</code>). {{ L('Du kan redigere koden direkte og klikke', 'You can edit the code directly and click') }} <strong>{{ L('Gem & Aktivér på Serveren', 'Save & Activate on Server') }}</strong>. {{ L('Serveren validerer syntaksen automatisk før aktivering.', 'The server validates syntax automatically before activation.') }}
               </div>
             </div>
 
@@ -653,7 +659,7 @@ function describeAction(a: SieveAction): string {
         <!-- Footer -->
         <div class="px-5 py-3.5 border-t border-slate-800 flex items-center justify-between gap-3 bg-slate-900/90">
           <span class="text-[11px] text-slate-400">
-            Ændringer træder i kraft øjeblikkeligt på mailserveren ved gem.
+            {{ L('Ændringer træder i kraft øjeblikkeligt på mailserveren ved gem.', 'Changes take effect immediately on the mail server upon save.') }}
           </span>
 
           <div class="flex items-center gap-2">
@@ -662,7 +668,7 @@ function describeAction(a: SieveAction): string {
               class="px-3.5 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800 text-xs transition"
               @click="store.isSieveModalOpen = false"
             >
-              Luk
+              {{ L('Luk', 'Close') }}
             </button>
             <button
               type="button"
@@ -671,7 +677,7 @@ function describeAction(a: SieveAction): string {
               @click="handleSaveToServer"
             >
               <Check class="w-4 h-4" />
-              <span>{{ store.isLoadingSieve ? 'Gemmer på server...' : 'Gem & Aktivér på Serveren' }}</span>
+              <span>{{ store.isLoadingSieve ? L('Gemmer på server...', 'Saving on server...') : L('Gem & Aktivér på Serveren', 'Save & Activate on Server') }}</span>
             </button>
           </div>
         </div>

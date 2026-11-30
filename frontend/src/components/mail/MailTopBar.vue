@@ -26,6 +26,7 @@ import { useMailStore, type AutoRefreshMinutes } from '../../stores/mailStore';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 import ThemePicker from '../shared/ThemePicker.vue';
 import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
 import SuiteTopActions from '../shared/SuiteTopActions.vue';
@@ -43,17 +44,18 @@ const store = useMailStore();
 const suiteStore = useSuiteStore();
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { dateLocale, L } = useI18n();
 const isSearchFocused = ref(false);
 const isHelpOpen = ref(false);
 const isSyncMenuOpen = ref(false);
 
-const refreshOptions: Array<{ label: string; value: AutoRefreshMinutes }> = [
-  { label: 'Hvert 1. minut', value: 1 },
-  { label: 'Hvert 2. minut (Standard)', value: 2 },
-  { label: 'Hvert 5. minut', value: 5 },
-  { label: 'Hvert 10. minut', value: 10 },
-  { label: 'Kun manuelt', value: 0 }
-];
+const refreshOptions = computed<Array<{ label: string; value: AutoRefreshMinutes }>>(() => [
+  { label: L('Hvert 1. minut', 'Every 1 minute'), value: 1 },
+  { label: L('Hvert 2. minut (Standard)', 'Every 2 minutes (Default)'), value: 2 },
+  { label: L('Hvert 5. minut', 'Every 5 minutes'), value: 5 },
+  { label: L('Hvert 10. minut', 'Every 10 minutes'), value: 10 },
+  { label: L('Kun manuelt', 'Manual only'), value: 0 }
+]);
 
 const showSearchDropdown = computed(
   () => isSearchFocused.value && store.searchQuery.trim().length > 0
@@ -72,13 +74,13 @@ function handleSearchBlur() {
 
 function formatSender(msg: MailHeader): string {
   const first = msg.from[0];
-  if (!first) return 'Ukendt afsender';
+  if (!first) return L('Ukendt afsender', 'Unknown sender');
   return first.name || first.address;
 }
 
 function formatShortDate(iso: string): string {
   const dt = new Date(iso);
-  return dt.toLocaleString('da-DK', {
+  return dt.toLocaleString(dateLocale.value, {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
@@ -112,7 +114,7 @@ function toggleLayout() {
       <button
         type="button"
         class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
-        :title="props.sidebarCollapsed ? 'Vis sidepanel' : 'Skjul sidepanel (mere plads til e-mails)'"
+        :title="props.sidebarCollapsed ? L('Vis sidepanel', 'Show sidebar') : L('Skjul sidepanel (mere plads til e-mails)', 'Hide sidebar (more space for emails)')"
         @click="emit('toggle-sidebar')"
       >
         <PanelLeftOpen v-if="props.sidebarCollapsed" class="w-4 h-4 text-blue-400" />
@@ -134,7 +136,7 @@ function toggleLayout() {
           :class="store.filterMode === 'ALL' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="store.filterMode = 'ALL'"
         >
-          Alle
+          {{ L('Alle', 'All') }}
         </button>
         <button
           type="button"
@@ -142,23 +144,23 @@ function toggleLayout() {
           :class="store.filterMode === 'UNREAD' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
           @click="store.filterMode = 'UNREAD'"
         >
-          Ulæste
+          {{ L('Ulæste', 'Unread') }}
         </button>
         <button
           type="button"
           class="px-2 py-1 rounded-md font-medium transition flex items-center gap-1"
           :class="store.filterMode === 'FLAGGED' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
-          title="Stjernemarkerede"
+          :title="L('Stjernemarkerede', 'Starred')"
           @click="store.filterMode = 'FLAGGED'"
         >
           <Star class="w-3 h-3" />
-          <span class="hidden 2xl:inline">Stjerner</span>
+          <span class="hidden 2xl:inline">{{ L('Stjerner', 'Starred') }}</span>
         </button>
         <button
           type="button"
           class="px-2 py-1 rounded-md font-medium transition flex items-center gap-1"
           :class="store.filterMode === 'ATTACHMENTS' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
-          title="Kun e-mails med vedhæftede filer"
+          :title="L('Kun e-mails med vedhæftede filer', 'Only emails with attachments')"
           @click="store.filterMode = 'ATTACHMENTS'"
         >
           <Paperclip class="w-3 h-3" />
@@ -173,7 +175,7 @@ function toggleLayout() {
         <input
           v-model="store.searchQuery"
           type="text"
-          placeholder="Søg i alle mapper inkl. Papirkurv (emne, afsender, tekst)..."
+          :placeholder="L('Søg i alle mapper inkl. Papirkurv (emne, afsender, tekst)...', 'Search all folders incl. Trash (subject, sender, body)...')"
           class="w-full pl-9 pr-8 py-1.5 text-sm rounded-xl text-slate-100 focus:outline-none transition"
           :class="
             currentTheme.wallpaper
@@ -201,8 +203,8 @@ function toggleLayout() {
           v-if="store.searchResults.length === 0"
           class="p-4 text-xs text-slate-400 text-center space-y-2"
         >
-          <div v-if="store.isSyncing">Søger i alle mapper på IMAP-serveren...</div>
-          <div v-else>Ingen e-mails matcher "{{ store.searchQuery }}"</div>
+          <div v-if="store.isSyncing">{{ L('Søger i alle mapper på IMAP-serveren...', 'Searching all folders on the IMAP server...') }}</div>
+          <div v-else>{{ L(`Ingen e-mails matcher "${store.searchQuery}"`, `No emails match "${store.searchQuery}"`) }}</div>
         </div>
         <button
           v-for="msg in store.searchResults"
@@ -239,7 +241,7 @@ function toggleLayout() {
         v-if="!isMobile"
         type="button"
         class="inline-flex p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition"
-        :title="store.layoutMode === 'THREE_COL' ? 'Visning: 3-kolonne Widescreen (Klik for Split-visning)' : 'Visning: Klassisk Split (Klik for 3-kolonne)'"
+        :title="store.layoutMode === 'THREE_COL' ? L('Visning: 3-kolonne Widescreen (Klik for Split-visning)', 'Layout: 3-column Widescreen (Click for Split view)') : L('Visning: Klassisk Split (Klik for 3-kolonne)', 'Layout: Classic Split (Click for 3-column)')"
         @click="toggleLayout"
       >
         <Rows v-if="store.layoutMode === 'THREE_COL'" class="w-3.5 h-3.5 text-blue-400" />
@@ -250,22 +252,22 @@ function toggleLayout() {
         v-if="!isMobile"
         type="button"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
-        title="Sieve Mail-Filtre & Regler (Mailcow / SOGo port 4190)"
+        :title="L('Sieve Mail-Filtre & Regler (Mailcow / SOGo port 4190)', 'Sieve Mail Filters & Rules (Mailcow / SOGo port 4190)')"
         @click="store.openSieveModal()"
       >
         <Filter class="w-3.5 h-3.5 text-purple-400" />
-        <span class="hidden 2xl:inline">Filtre</span>
+        <span class="hidden 2xl:inline">{{ L('Filtre', 'Filters') }}</span>
       </button>
 
       <button
         v-if="!isMobile"
         type="button"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
-        title="Administrér dine afsender-aliaser og signaturer"
+        :title="L('Administrér dine afsender-aliaser og signaturer', 'Manage your sender aliases and signatures')"
         @click="store.isAliasModalOpen = true"
       >
         <AtSign class="w-3.5 h-3.5 text-blue-400" />
-        <span class="hidden 2xl:inline">Aliaser</span>
+        <span class="hidden 2xl:inline">{{ L('Aliaser', 'Aliases') }}</span>
         <span class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-semibold">
           {{ store.aliases.length }}
         </span>
@@ -276,11 +278,11 @@ function toggleLayout() {
         type="button"
         :disabled="store.undoStack.length === 0"
         class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
-        title="Fortryd seneste handling (Ctrl+Z)"
+        :title="L('Fortryd seneste handling (Ctrl+Z)', 'Undo last action (Ctrl+Z)')"
         @click="store.triggerUndo()"
       >
         <Undo2 class="w-3.5 h-3.5" />
-        <span class="hidden 2xl:inline">Fortryd</span>
+        <span class="hidden 2xl:inline">{{ L('Fortryd', 'Undo') }}</span>
         <span
           v-if="store.undoStack.length > 0"
           class="px-1.5 py-0.2 rounded-full bg-blue-500/30 text-blue-300 text-[10px]"
@@ -295,7 +297,7 @@ function toggleLayout() {
         <button
           type="button"
           class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-          title="Hurtige genveje & hjælp"
+          :title="L('Hurtige genveje & hjælp', 'Keyboard shortcuts & help')"
           @click="isHelpOpen = !isHelpOpen"
         >
           <HelpCircle class="w-4 h-4 text-blue-400" />
@@ -313,7 +315,7 @@ function toggleLayout() {
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <span class="flex items-center gap-1.5 font-bold text-slate-100">
               <Keyboard class="w-4 h-4 text-blue-400" />
-              Hurtige Genveje &amp; Hjælp
+              {{ L('Hurtige Genveje & Hjælp', 'Keyboard Shortcuts & Help') }}
             </span>
             <button
               type="button"
@@ -325,23 +327,23 @@ function toggleLayout() {
           </div>
 
           <div class="grid grid-cols-2 gap-y-2 text-[11px] text-slate-300">
-            <span>Skift Mail / Kalender / Kontakter:</span>
+            <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-            <span>Ny e-mail:</span>
+            <span>{{ L('Ny e-mail:', 'New email:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + N</kbd>
-            <span>Send e-mail (i editor):</span>
+            <span>{{ L('Send e-mail (i editor):', 'Send email (in editor):') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Enter</kbd>
-            <span>Næste / Forrige mail:</span>
+            <span>{{ L('Næste / Forrige mail:', 'Next / Previous email:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">↓ / ↑</kbd>
-            <span>Kopiér / Klip mail:</span>
+            <span>{{ L('Kopiér / Klip mail:', 'Copy / Cut email:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl+C / Ctrl+X</kbd>
-            <span>Indsæt i aktiv mappe:</span>
+            <span>{{ L('Indsæt i aktiv mappe:', 'Paste into active folder:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + V</kbd>
-            <span>Fortryd handling:</span>
+            <span>{{ L('Fortryd handling:', 'Undo action:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Z</kbd>
-            <span>Markér alle i mappe:</span>
+            <span>{{ L('Markér alle i mappe:', 'Select all in folder:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + A</kbd>
-            <span>Slet til papirkurv:</span>
+            <span>{{ L('Slet til papirkurv:', 'Move to Trash:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Delete</kbd>
           </div>
         </div>
@@ -354,10 +356,10 @@ function toggleLayout() {
           class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
           :title="
             suiteStore.connectionStatus === 'online'
-              ? 'Forbundet til Mailcow — Klik for synkronisering og offline-cache'
+              ? L('Forbundet til Mailcow — Klik for synkronisering og offline-cache', 'Connected to Mailcow — Click for sync and offline cache')
               : suiteStore.connectionStatus === 'mailcow_offline'
-                ? 'Mailcow svarer ikke — Viser offline-cachede e-mails'
-                : 'Offline — Viser cachede e-mails fra IndexedDB'
+                ? L('Mailcow svarer ikke — Viser offline-cachede e-mails', 'Mailcow unreachable — Showing offline-cached emails')
+                : L('Offline — Viser cachede e-mails fra IndexedDB', 'Offline — Showing cached emails from IndexedDB')
           "
           @click="isSyncMenuOpen = !isSyncMenuOpen"
         >
@@ -378,7 +380,7 @@ function toggleLayout() {
             v-else
             class="px-1.5 py-0.2 rounded-full bg-slate-700 text-slate-400 text-[10px]"
           >
-            Manuel
+            {{ L('Manuel', 'Manual') }}
           </span>
         </button>
 
@@ -395,10 +397,10 @@ function toggleLayout() {
           <div class="flex items-center justify-between border-b border-slate-800 pb-2">
             <span class="flex items-center gap-1.5 font-bold text-slate-100">
               <Clock class="w-3.5 h-3.5 text-blue-400" />
-              Synkronisering &amp; Interval
+              {{ L('Synkronisering & Interval', 'Sync & Interval') }}
             </span>
             <span v-if="store.lastSyncedAt" class="text-[10px] text-slate-400">
-              Sidst: {{ store.lastSyncedAt }}
+              {{ L('Sidst', 'Last') }}: {{ store.lastSyncedAt }}
             </span>
           </div>
 
@@ -409,12 +411,12 @@ function toggleLayout() {
             @click="store.syncWithServer(false); isSyncMenuOpen = false"
           >
             <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': store.isSyncing }" />
-            <span>{{ store.isSyncing ? 'Synkroniserer...' : 'Opdatér / Tjek for nye mails nu' }}</span>
+            <span>{{ store.isSyncing ? L('Synkroniserer...', 'Syncing...') : L('Opdatér / Tjek for nye mails nu', 'Refresh / Check for new mail') }}</span>
           </button>
 
           <div class="pt-1 space-y-1">
             <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-              Automatisk opdatering
+              {{ L('Automatisk opdatering', 'Auto refresh') }}
             </div>
             <button
               v-for="opt in refreshOptions"
@@ -433,8 +435,8 @@ function toggleLayout() {
 
           <div class="pt-2 border-t border-slate-800 space-y-1.5">
             <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-1">
-              <span>Offline-cache på enheden</span>
-              <strong class="text-slate-200">{{ store.offlineCachedCount }} gemt</strong>
+              <span>{{ L('Offline-cache på enheden', 'Device offline cache') }}</span>
+              <strong class="text-slate-200">{{ L(`${store.offlineCachedCount} gemt`, `${store.offlineCachedCount} saved`) }}</strong>
             </div>
             <button
               type="button"
@@ -446,8 +448,8 @@ function toggleLayout() {
               <span>
                 {{
                   store.isCachingOffline
-                    ? `Gemmer ${store.offlineCacheProgress.done}/${store.offlineCacheProgress.total}...`
-                    : 'Gem seneste 50 i mappen til offline'
+                    ? L(`Gemmer ${store.offlineCacheProgress.done}/${store.offlineCacheProgress.total}...`, `Saving ${store.offlineCacheProgress.done}/${store.offlineCacheProgress.total}...`)
+                    : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
                 }}
               </span>
             </button>
@@ -462,7 +464,7 @@ function toggleLayout() {
         @click="store.openComposeModal('NEW')"
       >
         <Plus class="w-4 h-4" />
-        <span class="hidden sm:inline">Ny e-mail</span>
+        <span class="hidden sm:inline">{{ L('Ny e-mail', 'New email') }}</span>
       </button>
 
       <SuiteTopActions />

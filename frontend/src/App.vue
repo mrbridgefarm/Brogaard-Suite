@@ -12,6 +12,7 @@ import { useCalendarStore } from './stores/calendarStore';
 import { useContactsStore } from './stores/contactsStore';
 import { useTheme } from './composables/useTheme';
 import { useViewport } from './composables/useViewport';
+import { useI18n } from './i18n';
 import {
   X,
   CheckCircle2,
@@ -29,6 +30,7 @@ const calendarStore = useCalendarStore();
 const contactsStore = useContactsStore();
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { locale, L } = useI18n();
 
 const calendarViewRef = ref<InstanceType<typeof CalendarView> | null>(null);
 
@@ -53,12 +55,13 @@ watch(
     () => suiteStore.isAuthenticated,
     () => suiteStore.isPublicShareMode,
     () => suiteStore.activeModule,
-    () => calendarStore.session?.shareLabel
+    () => calendarStore.session?.shareLabel,
+    () => locale.value
   ],
   ([unread, authed, isShare, mod, shareLabel]) => {
     if (typeof document === 'undefined') return;
     if (isShare) {
-      document.title = shareLabel || 'Delt Kalender — Brogaard Suite';
+      document.title = shareLabel || L('Delt Kalender — Brogaard Suite', 'Shared Calendar — Brogaard Suite');
       return;
     }
     if (!authed) {
@@ -66,7 +69,11 @@ watch(
       return;
     }
     const modLabel =
-      mod === 'mail' ? 'Mail' : mod === 'calendar' ? 'Kalender' : 'Kontakter';
+      mod === 'mail'
+        ? 'Mail'
+        : mod === 'calendar'
+          ? L('Kalender', 'Calendar')
+          : L('Kontakter', 'Contacts');
     const prefix = unread > 0 ? `(${unread}) ` : '';
     document.title = `${prefix}Brogaard Suite — ${modLabel}`;
   },
@@ -257,7 +264,7 @@ onUnmounted(() => {
         <div class="w-12 h-12 rounded-2xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 mx-auto">
           <Lock class="w-6 h-6" />
         </div>
-        <h2 class="text-base font-bold text-slate-100">Delingslink ikke tilgængeligt</h2>
+        <h2 class="text-base font-bold text-slate-100">{{ L('Delingslink ikke tilgængeligt', 'Share link unavailable') }}</h2>
         <p class="text-xs text-slate-400 leading-relaxed">
           {{ calendarStore.publicShareError }}
         </p>
@@ -283,8 +290,14 @@ onUnmounted(() => {
           <span class="truncate">
             {{
               suiteStore.connectionStatus === 'offline'
-                ? 'Offline — ingen netværksforbindelse. Viser lokalt gemte data fra denne enhed.'
-                : 'Mailcow svarer ikke — viser lokalt gemte offline-data fra denne enhed.'
+                ? L(
+                    'Offline — ingen netværksforbindelse. Viser lokalt gemte data fra denne enhed.',
+                    'Offline — no network connection. Showing locally cached data from this device.'
+                  )
+                : L(
+                    'Mailcow svarer ikke — viser lokalt gemte offline-data fra denne enhed.',
+                    'Mailcow is unreachable — showing locally cached offline data from this device.'
+                  )
             }}
           </span>
         </span>
@@ -295,7 +308,7 @@ onUnmounted(() => {
           @click="suiteStore.checkMailcowReachability(true)"
         >
           <RefreshCw class="w-3 h-3" :class="{ 'animate-spin': suiteStore.isCheckingConnection }" />
-          <span>Tjek forbindelse</span>
+          <span>{{ L('Tjek forbindelse', 'Check connection') }}</span>
         </button>
       </div>
 

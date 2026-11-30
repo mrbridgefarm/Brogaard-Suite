@@ -2,9 +2,11 @@
 import { ref } from 'vue';
 import { AtSign, Plus, Trash2, Check, X, Star, Pencil, RefreshCw } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
+import { useI18n } from '../../i18n';
 import type { SenderAlias } from '../../types/mail';
 
 const store = useMailStore();
+const { L } = useI18n();
 
 const editingId = ref<string | undefined>(undefined);
 const email = ref('');
@@ -75,10 +77,10 @@ async function setAsDefault(alias: SenderAlias) {
             </div>
             <div>
               <h3 class="text-sm font-bold text-slate-100">
-                Administrér Afsender-Aliaser
+                {{ L('Administrér Afsender-Aliaser', 'Manage Sender Aliases') }}
               </h3>
               <p class="text-[11px] text-slate-400">
-                Tilføj og gem dine mail-aliaser, visningsnavne og signaturer
+                {{ L('Tilføj og gem dine mail-aliaser, visningsnavne og signaturer', 'Add and save your email aliases, display names, and signatures') }}
               </p>
             </div>
           </div>
@@ -99,45 +101,45 @@ async function setAsDefault(alias: SenderAlias) {
             @submit.prevent="handleSave"
           >
             <div class="font-bold text-slate-200 flex items-center justify-between">
-              <span>{{ editingId ? 'Redigér afsender-alias' : 'Tilføj nyt afsender-alias' }}</span>
+              <span>{{ editingId ? L('Redigér afsender-alias', 'Edit sender alias') : L('Tilføj nyt afsender-alias', 'Add new sender alias') }}</span>
               <button
                 v-if="editingId"
                 type="button"
                 class="text-[11px] text-slate-400 hover:text-slate-200"
                 @click="resetForm"
               >
-                Annullér redigering
+                {{ L('Annullér redigering', 'Cancel editing') }}
               </button>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label class="block text-slate-400 mb-1">Alias e-mailadresse *</label>
+                <label class="block text-slate-400 mb-1">{{ L('Alias e-mailadresse *', 'Alias email address *') }}</label>
                 <input
                   v-model="email"
                   type="email"
                   required
-                  placeholder="alias@ditdomæne.dk"
+                  :placeholder="L('alias@ditdomæne.dk', 'alias@example.com')"
                   class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                 />
               </div>
               <div>
-                <label class="block text-slate-400 mb-1">Visningsnavn (valgfrit)</label>
+                <label class="block text-slate-400 mb-1">{{ L('Visningsnavn (valgfrit)', 'Display name (optional)') }}</label>
                 <input
                   v-model="displayName"
                   type="text"
-                  placeholder="f.eks. Standard identitet - Support"
+                  :placeholder="L('f.eks. Standard identitet - Support', 'e.g. Support Team')"
                   class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
                 />
               </div>
             </div>
 
             <div>
-              <label class="block text-slate-400 mb-1">Fast signatur for dette alias (valgfri)</label>
+              <label class="block text-slate-400 mb-1">{{ L('Fast signatur for dette alias (valgfri)', 'Default signature for this alias (optional)') }}</label>
               <textarea
                 v-model="signature"
                 rows="3"
-                placeholder="Med venlig hilsen..."
+                :placeholder="L('Med venlig hilsen...', 'Best regards...')"
                 class="w-full p-2.5 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               ></textarea>
             </div>
@@ -149,7 +151,7 @@ async function setAsDefault(alias: SenderAlias) {
                   type="checkbox"
                   class="rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-0"
                 />
-                <span>Brug som standard-afsender ved nye e-mails</span>
+                <span>{{ L('Brug som standard-afsender ved nye e-mails', 'Use as default sender for new emails') }}</span>
               </label>
 
               <button
@@ -159,7 +161,7 @@ async function setAsDefault(alias: SenderAlias) {
               >
                 <Check v-if="editingId" class="w-3.5 h-3.5" />
                 <Plus v-else class="w-3.5 h-3.5" />
-                <span>{{ editingId ? 'Gem ændringer' : 'Gem alias' }}</span>
+                <span>{{ editingId ? L('Gem ændringer', 'Save changes') : L('Gem alias', 'Save alias') }}</span>
               </button>
             </div>
           </form>
@@ -168,22 +170,26 @@ async function setAsDefault(alias: SenderAlias) {
           <div class="space-y-2">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400">
-                Gemte Afsender-Aliaser ({{ store.aliases.length }})
+                {{ L(`Gemte Afsender-Aliaser (${store.aliases.length})`, `Saved Sender Aliases (${store.aliases.length})`) }}
               </h4>
               <button
                 type="button"
                 :disabled="store.isSyncingAliases"
                 class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-[11px] font-semibold transition disabled:opacity-50"
-                title="Hent automatisk alle aliaser og afsender-rettigheder fra Mailcow / SOGo"
+                :title="L('Hent automatisk alle aliaser og afsender-rettigheder fra Mailcow / SOGo', 'Automatically fetch all aliases and send-as permissions from Mailcow / SOGo')"
                 @click="store.syncAliasesFromMailcow()"
               >
                 <RefreshCw class="w-3 h-3" :class="{ 'animate-spin': store.isSyncingAliases }" />
-                <span>{{ store.isSyncingAliases ? 'Synkroniserer...' : 'Synkronisér fra Mailcow' }}</span>
+                <span>{{ store.isSyncingAliases ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér fra Mailcow', 'Sync from Mailcow') }}</span>
               </button>
             </div>
 
             <p class="text-[11px] text-slate-400 leading-relaxed">
-              Mailcow-aliaser markeret som synlige i SOGo hentes automatisk. Tilføj evt. en Read-Only <code class="text-slate-300">MAILCOW_API_KEY</code> i <code class="text-slate-300">.env</code> for også at medtage skjulte aliaser og domæne-aliaser.
+              {{ L('Mailcow-aliaser markeret som synlige i SOGo hentes automatisk. Tilføj evt. en Read-Only', 'Mailcow aliases marked visible in SOGo are fetched automatically. Optionally add a Read-Only') }}
+              <code class="text-slate-300">MAILCOW_API_KEY</code>
+              {{ L('i', 'in') }}
+              <code class="text-slate-300">.env</code>
+              {{ L('for også at medtage skjulte aliaser og domæne-aliaser.', 'to also include hidden aliases and domain aliases.') }}
             </p>
 
             <div
@@ -200,18 +206,18 @@ async function setAsDefault(alias: SenderAlias) {
                     v-if="alias.isDefault"
                     class="px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold"
                   >
-                    Standard
+                    {{ L('Standard', 'Default') }}
                   </span>
                   <span
                     v-if="alias.source === 'mailcow'"
                     class="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-semibold"
-                    title="Hentet automatisk fra Mailcow"
+                    :title="L('Hentet automatisk fra Mailcow', 'Fetched automatically from Mailcow')"
                   >
                     Mailcow
                   </span>
                 </div>
                 <div v-if="alias.signature" class="text-[11px] text-slate-400 truncate mt-0.5">
-                  Signatur: {{ alias.signature }}
+                  {{ L('Signatur', 'Signature') }}: {{ alias.signature }}
                 </div>
               </div>
 
@@ -220,7 +226,7 @@ async function setAsDefault(alias: SenderAlias) {
                   v-if="!alias.isDefault"
                   type="button"
                   class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-amber-300 transition"
-                  title="Sæt som standard-afsender"
+                  :title="L('Sæt som standard-afsender', 'Set as default sender')"
                   @click="setAsDefault(alias)"
                 >
                   <Star class="w-3.5 h-3.5" />
@@ -228,7 +234,7 @@ async function setAsDefault(alias: SenderAlias) {
                 <button
                   type="button"
                   class="p-1.5 rounded-lg hover:bg-slate-700 text-slate-400 hover:text-slate-100 transition"
-                  title="Redigér alias"
+                  :title="L('Redigér alias', 'Edit alias')"
                   @click="startEdit(alias)"
                 >
                   <Pencil class="w-3.5 h-3.5" />
@@ -237,7 +243,7 @@ async function setAsDefault(alias: SenderAlias) {
                   v-if="store.aliases.length > 1"
                   type="button"
                   class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
-                  title="Slet alias"
+                  :title="L('Slet alias', 'Delete alias')"
                   @click="store.removeAlias(alias.id)"
                 >
                   <Trash2 class="w-3.5 h-3.5" />

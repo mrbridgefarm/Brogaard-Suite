@@ -2,6 +2,7 @@
 import { ref } from 'vue';
 import { Palette, Check } from 'lucide-vue-next';
 import { useTheme, type ThemeId } from '../../composables/useTheme';
+import { useI18n } from '../../i18n';
 
 const props = withDefaults(
   defineProps<{
@@ -12,7 +13,8 @@ const props = withDefaults(
   }
 );
 
-const { themes, activeThemeId, setTheme } = useTheme();
+const { themes, activeThemeId, setTheme, getThemeName, getThemeSubtitle } = useTheme();
+const { L } = useI18n();
 const isOpen = ref(false);
 
 function chooseTheme(id: ThemeId) {
@@ -31,11 +33,11 @@ function chooseTheme(id: ThemeId) {
           ? 'px-2.5 py-1.5 rounded-xl bg-black/35 hover:bg-black/55 border border-white/15 text-white/85 hover:text-white backdrop-blur-md text-xs font-medium'
           : 'p-2 rounded-lg border border-white/10 bg-slate-800/70 hover:bg-slate-700/80 text-slate-300'
       "
-      title="Vælg suite-tema"
+      :title="L('Vælg suite-tema', 'Choose suite theme')"
       @click="isOpen = !isOpen"
     >
       <Palette class="w-4 h-4" />
-      <span v-if="props.variant === 'floating'" class="hidden sm:inline">Tema</span>
+      <span v-if="props.variant === 'floating'" class="hidden sm:inline">{{ L('Tema', 'Theme') }}</span>
     </button>
 
     <div
@@ -50,9 +52,9 @@ function chooseTheme(id: ThemeId) {
     >
       <div class="px-2 pb-2 border-b border-white/10 flex items-center justify-between">
         <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">
-          Vælg tema
+          {{ L('Vælg tema', 'Choose theme') }}
         </span>
-        <span class="text-[10px] text-slate-400">{{ themes.length }} temaer · Hele Brogaard Suite</span>
+        <span class="text-[10px] text-slate-400">{{ L(`${themes.length} temaer · Hele Brogaard Suite`, `${themes.length} themes · Entire Brogaard Suite`) }}</span>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 mt-2">
@@ -83,8 +85,8 @@ function chooseTheme(id: ThemeId) {
               ></span>
             </div>
             <div class="min-w-0">
-              <div class="text-xs font-semibold truncate">{{ t.name }}</div>
-              <div class="text-[10px] text-slate-400 truncate">{{ t.subtitle }}</div>
+              <div class="text-xs font-semibold truncate">{{ getThemeName(t) }}</div>
+              <div class="text-[10px] text-slate-400 truncate">{{ getThemeSubtitle(t) }}</div>
             </div>
           </div>
 

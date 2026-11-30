@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import { L, dateLocale } from '../i18n';
 import { db } from '../db/database';
 import { useSuiteStore } from './suiteStore';
 import type { AddressBook, Contact } from '../types/contacts';
@@ -75,7 +76,7 @@ export const useContactsStore = defineStore('contacts', () => {
     }
     return Array.from(counts.entries())
       .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => a.name.localeCompare(b.name, 'da-DK'));
+      .sort((a, b) => a.name.localeCompare(b.name, dateLocale.value));
   });
 
   const contactsWithBirthdaysCount = computed<number>(
@@ -135,7 +136,7 @@ export const useContactsStore = defineStore('contacts', () => {
           .toLowerCase();
         return haystack.includes(q);
       })
-      .sort((a, b) => a.fullName.localeCompare(b.fullName, 'da-DK'));
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, dateLocale.value));
   });
 
   const selectedContact = computed<Contact | null>(() => {
@@ -148,7 +149,7 @@ export const useContactsStore = defineStore('contacts', () => {
     const idSet = new Set(selectedContactIds.value);
     return contacts.value
       .filter((c) => idSet.has(c.id))
-      .sort((a, b) => a.fullName.localeCompare(b.fullName, 'da-DK'));
+      .sort((a, b) => a.fullName.localeCompare(b.fullName, dateLocale.value));
   });
 
   const writableSelectedContacts = computed<Contact[]>(() =>
@@ -230,18 +231,20 @@ export const useContactsStore = defineStore('contacts', () => {
 
       if (!silent) {
         suiteStore.notify(
-          'Kontakter synkroniseret',
-          `Hentede ${plainContacts.length} kontakt(er) fra CardDAV.`,
+          L('Kontakter synkroniseret', 'Contacts synced'),
+          L(
+            `Hentede ${plainContacts.length} kontakt(er) fra CardDAV.`,
+            `Fetched ${plainContacts.length} contact(s) from CardDAV.`
+          ),
           'success'
         );
       }
     } catch (err: any) {
       suiteStore.reportMailcowStatus(false);
       if (!silent) {
-      if (!silent) {
         suiteStore.notify(
-          'CardDAV synkroniseringsfejl',
-          err?.message || 'Kunne ikke kontakte Mailcow CardDAV.',
+          L('CardDAV synkroniseringsfejl', 'CardDAV sync error'),
+          err?.message || L('Kunne ikke kontakte Mailcow CardDAV.', 'Could not reach Mailcow CardDAV.'),
           'error'
         );
       }
@@ -258,8 +261,11 @@ export const useContactsStore = defineStore('contacts', () => {
     const book = defaultWritableAddressBook.value;
     if (!book || book.readOnly) {
       suiteStore.notify(
-        'Ingen skrivbar adressebog',
-        'Alle tilgængelige adressebøger er skrivebeskyttede.',
+        L('Ingen skrivbar adressebog', 'No writable address book'),
+        L(
+          'Alle tilgængelige adressebøger er skrivebeskyttede.',
+          'All available address books are read-only.'
+        ),
         'warning'
       );
       return;
@@ -295,7 +301,7 @@ export const useContactsStore = defineStore('contacts', () => {
       phones: [{ type: 'mobile', value: '', pref: true }],
       birthday: '',
       anniversary: '',
-      anniversaryLabel: 'Bryllupsdag',
+      anniversaryLabel: L('Bryllupsdag', 'Anniversary'),
       address: { street: '', city: '', postalCode: '', country: '' },
       website: '',
       notes: '',
@@ -313,7 +319,7 @@ export const useContactsStore = defineStore('contacts', () => {
       emails: contact.emails.length > 0 ? contact.emails : [{ type: 'home', value: '' }],
       phones: contact.phones.length > 0 ? contact.phones : [{ type: 'mobile', value: '' }],
       anniversary: contact.anniversary || '',
-      anniversaryLabel: contact.anniversaryLabel || 'Bryllupsdag',
+      anniversaryLabel: contact.anniversaryLabel || L('Bryllupsdag', 'Anniversary'),
       address: contact.address || { street: '', city: '', postalCode: '', country: '' },
       categories: contact.categories || [],
       starred: Boolean(contact.starred)
@@ -327,8 +333,11 @@ export const useContactsStore = defineStore('contacts', () => {
   ) {
     if (isAddressBookReadOnly(contact.addressBookId)) {
       suiteStore.notify(
-        'Skrivebeskyttet adressebog',
-        `"${contact.fullName}" ligger i en skrivebeskyttet adressebog og kan ikke ændres.`,
+        L('Skrivebeskyttet adressebog', 'Read-only address book'),
+        L(
+          `"${contact.fullName}" ligger i en skrivebeskyttet adressebog og kan ikke ændres.`,
+          `"${contact.fullName}" is in a read-only address book and cannot be modified.`
+        ),
         'warning'
       );
       return;
@@ -340,7 +349,7 @@ export const useContactsStore = defineStore('contacts', () => {
       emails: (contact.emails || []).map((e) => ({ ...e })),
       phones: contact.phones.length > 0 ? contact.phones.map((p) => ({ ...p })) : [{ type: 'mobile', value: '' }],
       anniversary: contact.anniversary || '',
-      anniversaryLabel: contact.anniversaryLabel || 'Bryllupsdag',
+      anniversaryLabel: contact.anniversaryLabel || L('Bryllupsdag', 'Anniversary'),
       address: contact.address || { street: '', city: '', postalCode: '', country: '' },
       categories: [...(contact.categories || [])],
       starred: Boolean(contact.starred)
@@ -370,7 +379,11 @@ export const useContactsStore = defineStore('contacts', () => {
 
   async function saveContact(input: Contact): Promise<Contact | null> {
     if (isAddressBookReadOnly(input.addressBookId)) {
-      suiteStore.notify('Skrivebeskyttet', 'Adressebogen er skrivebeskyttet.', 'error');
+      suiteStore.notify(
+        L('Skrivebeskyttet', 'Read-only'),
+        L('Adressebogen er skrivebeskyttet.', 'The address book is read-only.'),
+        'error'
+      );
       return null;
     }
 
@@ -402,12 +415,16 @@ export const useContactsStore = defineStore('contacts', () => {
       isContactModalOpen.value = false;
       contactsMutationCounter.value += 1;
 
-      suiteStore.notify('Kontakt gemt', `"${saved.fullName}" er synkroniseret til Mailcow.`, 'success');
+      suiteStore.notify(
+        L('Kontakt gemt', 'Contact saved'),
+        L(`"${saved.fullName}" er synkroniseret til Mailcow.`, `"${saved.fullName}" has been synced to Mailcow.`),
+        'success'
+      );
       return saved;
     } catch (err: any) {
       suiteStore.notify(
-        'Kunne ikke gemme kontakt',
-        err?.message || 'Fejl ved gem på CardDAV-serveren.',
+        L('Kunne ikke gemme kontakt', 'Could not save contact'),
+        err?.message || L('Fejl ved gem på CardDAV-serveren.', 'Error saving to the CardDAV server.'),
         'error'
       );
       return null;
@@ -453,8 +470,8 @@ export const useContactsStore = defineStore('contacts', () => {
         await db.contacts.put(reverted).catch(() => {});
       }
       suiteStore.notify(
-        'Kunne ikke opdatere favorit',
-        err?.message || 'Prøv igen om et øjeblik.',
+        L('Kunne ikke opdatere favorit', 'Could not update favorite'),
+        err?.message || L('Prøv igen om et øjeblik.', 'Please try again in a moment.'),
         'error'
       );
     }
@@ -495,7 +512,11 @@ export const useContactsStore = defineStore('contacts', () => {
 
   async function deleteContact(contact: Contact): Promise<boolean> {
     if (isAddressBookReadOnly(contact.addressBookId)) {
-      suiteStore.notify('Skrivebeskyttet', 'Adressebogen er skrivebeskyttet.', 'error');
+      suiteStore.notify(
+        L('Skrivebeskyttet', 'Read-only'),
+        L('Adressebogen er skrivebeskyttet.', 'The address book is read-only.'),
+        'error'
+      );
       return false;
     }
 
@@ -510,17 +531,32 @@ export const useContactsStore = defineStore('contacts', () => {
         selectedContactId.value = filteredContacts.value[0]?.id || null;
       }
       contactsMutationCounter.value += 1;
-      suiteStore.notify('Kontakt slettet', `"${contact.fullName}" blev slettet fra adressebogen.`, 'info');
+      suiteStore.notify(
+        L('Kontakt slettet', 'Contact deleted'),
+        L(
+          `"${contact.fullName}" blev slettet fra adressebogen.`,
+          `"${contact.fullName}" was deleted from the address book.`
+        ),
+        'info'
+      );
       return true;
     } catch (err: any) {
-      suiteStore.notify('Kunne ikke slette kontakt', err?.message || 'CardDAV fejl.', 'error');
+      suiteStore.notify(
+        L('Kunne ikke slette kontakt', 'Could not delete contact'),
+        err?.message || L('CardDAV fejl.', 'CardDAV error.'),
+        'error'
+      );
       return false;
     }
   }
 
   async function importVcfFile(addressBookId: string, vcfContent: string): Promise<number> {
     if (isAddressBookReadOnly(addressBookId)) {
-      suiteStore.notify('Skrivebeskyttet adressebog', 'Vælg en skrivbar adressebog.', 'error');
+      suiteStore.notify(
+        L('Skrivebeskyttet adressebog', 'Read-only address book'),
+        L('Vælg en skrivbar adressebog.', 'Choose a writable address book.'),
+        'error'
+      );
       return 0;
     }
 
@@ -539,8 +575,11 @@ export const useContactsStore = defineStore('contacts', () => {
       contactsMutationCounter.value += 1;
     }
     suiteStore.notify(
-      'Kontakter importeret (.vcf)',
-      `Importerede ${res.importedCount} kontakt(er) til Mailcow.`,
+      L('Kontakter importeret (.vcf)', 'Contacts imported (.vcf)'),
+      L(
+        `Importerede ${res.importedCount} kontakt(er) til Mailcow.`,
+        `Imported ${res.importedCount} contact(s) into Mailcow.`
+      ),
       'success'
     );
     return res.importedCount;
@@ -549,7 +588,11 @@ export const useContactsStore = defineStore('contacts', () => {
   async function exportContactsVcf(list?: Contact[]): Promise<void> {
     const targets = toPlainObject(list && list.length > 0 ? list : filteredContacts.value);
     if (targets.length === 0) {
-      suiteStore.notify('Ingen kontakter', 'Der er ingen kontakter at eksportere.', 'warning');
+      suiteStore.notify(
+        L('Ingen kontakter', 'No contacts'),
+        L('Der er ingen kontakter at eksportere.', 'There are no contacts to export.'),
+        'warning'
+      );
       return;
     }
     const vcfContent = await apiExportVcf(targets);
@@ -558,15 +601,18 @@ export const useContactsStore = defineStore('contacts', () => {
     const a = document.createElement('a');
     const datePart = new Date().toISOString().slice(0, 10);
     a.href = url;
-    a.download = `brogaard-kontakter-${datePart}.vcf`;
+    a.download = `${L('brogaard-kontakter', 'brogaard-contacts')}-${datePart}.vcf`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
 
     suiteStore.notify(
-      'Kontakter eksporteret (.vcf)',
-      `Downloadede ${targets.length} kontakt(er) som vCard.`,
+      L('Kontakter eksporteret (.vcf)', 'Contacts exported (.vcf)'),
+      L(
+        `Downloadede ${targets.length} kontakt(er) som vCard.`,
+        `Downloaded ${targets.length} contact(s) as vCard.`
+      ),
       'success'
     );
   }
@@ -657,7 +703,7 @@ export const useContactsStore = defineStore('contacts', () => {
       return contacts.value
         .filter((c) => !isAddressBookReadOnly(c.addressBookId))
         .slice()
-        .sort((a, b) => a.fullName.localeCompare(b.fullName, 'da-DK'))
+        .sort((a, b) => a.fullName.localeCompare(b.fullName, dateLocale.value))
         .slice(0, limit);
     }
 
@@ -665,7 +711,7 @@ export const useContactsStore = defineStore('contacts', () => {
       .sort(
         (a, b) =>
           b.score - a.score ||
-          a.contact.fullName.localeCompare(b.contact.fullName, 'da-DK')
+          a.contact.fullName.localeCompare(b.contact.fullName, dateLocale.value)
       )
       .slice(0, limit)
       .map((x) => x.contact);
@@ -677,8 +723,11 @@ export const useContactsStore = defineStore('contacts', () => {
   ): Promise<Contact | null> {
     if (isAddressBookReadOnly(primaryContact.addressBookId)) {
       suiteStore.notify(
-        'Skrivebeskyttet kontakt',
-        'Den valgte hovedkontakt ligger i en skrivebeskyttet adressebog.',
+        L('Skrivebeskyttet kontakt', 'Read-only contact'),
+        L(
+          'Den valgte hovedkontakt ligger i en skrivebeskyttet adressebog.',
+          'The selected primary contact is in a read-only address book.'
+        ),
         'warning'
       );
       return null;
@@ -689,8 +738,8 @@ export const useContactsStore = defineStore('contacts', () => {
     );
     if (secondaries.length === 0) {
       suiteStore.notify(
-        'Ingen dubletter at flette',
-        'Vælg mindst to skrivbare kontakter for at flette dem.',
+        L('Ingen dubletter at flette', 'No duplicates to merge'),
+        L('Vælg mindst to skrivbare kontakter for at flette dem.', 'Select at least two writable contacts to merge.'),
         'warning'
       );
       return null;
@@ -749,7 +798,7 @@ export const useContactsStore = defineStore('contacts', () => {
       if (!merged.birthday?.trim() && sec.birthday?.trim()) merged.birthday = sec.birthday.trim();
       if (!merged.anniversary?.trim() && sec.anniversary?.trim()) {
         merged.anniversary = sec.anniversary.trim();
-        merged.anniversaryLabel = sec.anniversaryLabel || merged.anniversaryLabel || 'Bryllupsdag';
+        merged.anniversaryLabel = sec.anniversaryLabel || merged.anniversaryLabel || L('Bryllupsdag', 'Anniversary');
       }
       if (!merged.website?.trim() && sec.website?.trim()) merged.website = sec.website.trim();
       if (!merged.photoDataUrl && sec.photoDataUrl) merged.photoDataUrl = sec.photoDataUrl;
@@ -810,15 +859,18 @@ export const useContactsStore = defineStore('contacts', () => {
       contactsMutationCounter.value += 1;
 
       suiteStore.notify(
-        'Kontakter flettet',
-        `Flettede ${removedIds.length + 1} kontakter sammen til "${savedPrimary.fullName}".`,
+        L('Kontakter flettet', 'Contacts merged'),
+        L(
+          `Flettede ${removedIds.length + 1} kontakter sammen til "${savedPrimary.fullName}".`,
+          `Merged ${removedIds.length + 1} contacts into "${savedPrimary.fullName}".`
+        ),
         'success'
       );
       return savedPrimary;
     } catch (err: any) {
       suiteStore.notify(
-        'Kunne ikke flette kontakter',
-        err?.message || 'Fejl ved fletning på CardDAV-serveren.',
+        L('Kunne ikke flette kontakter', 'Could not merge contacts'),
+        err?.message || L('Fejl ved fletning på CardDAV-serveren.', 'Error merging contacts on the CardDAV server.'),
         'error'
       );
       return null;
@@ -1021,8 +1073,11 @@ export const useContactsStore = defineStore('contacts', () => {
 
     if (targets.length === 0) {
       suiteStore.notify(
-        'Ingen skrivbare kontakter',
-        'De valgte kontakter ligger i skrivebeskyttede adressebøger og kan ikke redigeres.',
+        L('Ingen skrivbare kontakter', 'No writable contacts'),
+        L(
+          'De valgte kontakter ligger i skrivebeskyttede adressebøger og kan ikke redigeres.',
+          'The selected contacts are in read-only address books and cannot be edited.'
+        ),
         'warning'
       );
       return 0;
@@ -1055,8 +1110,8 @@ export const useContactsStore = defineStore('contacts', () => {
 
     if (changedContacts.length === 0) {
       suiteStore.notify(
-        'Ingen ændringer',
-        'De valgte kontakter havde allerede de ønskede tags.',
+        L('Ingen ændringer', 'No changes'),
+        L('De valgte kontakter havde allerede de ønskede tags.', 'The selected contacts already had the requested tags.'),
         'info'
       );
       return 0;
@@ -1078,20 +1133,25 @@ export const useContactsStore = defineStore('contacts', () => {
       }
 
       const notes: string[] = [];
-      if (skippedReadOnly > 0) notes.push(`${skippedReadOnly} skrivebeskyttet(e) sprunget over`);
-      if (res.failedCount > 0) notes.push(`${res.failedCount} fejlede`);
+      if (skippedReadOnly > 0) {
+        notes.push(L(`${skippedReadOnly} skrivebeskyttet(e) sprunget over`, `${skippedReadOnly} read-only skipped`));
+      }
+      if (res.failedCount > 0) notes.push(L(`${res.failedCount} fejlede`, `${res.failedCount} failed`));
       const suffix = notes.length > 0 ? ` (${notes.join(', ')})` : '';
 
       suiteStore.notify(
-        'Tags opdateret',
-        `Opdaterede tags på ${res.updatedCount} kontakt(er) i Mailcow${suffix}.`,
+        L('Tags opdateret', 'Tags updated'),
+        L(
+          `Opdaterede tags på ${res.updatedCount} kontakt(er) i Mailcow${suffix}.`,
+          `Updated tags on ${res.updatedCount} contact(s) in Mailcow${suffix}.`
+        ),
         res.failedCount > 0 && res.updatedCount === 0 ? 'error' : 'success'
       );
       return res.updatedCount;
     } catch (err: any) {
       suiteStore.notify(
-        'Bulk-opdatering fejlede',
-        err?.message || 'Kunne ikke opdatere tags på de valgte kontakter.',
+        L('Bulk-opdatering fejlede', 'Bulk update failed'),
+        err?.message || L('Kunne ikke opdatere tags på de valgte kontakter.', 'Could not update tags on the selected contacts.'),
         'error'
       );
       return 0;
@@ -1115,8 +1175,8 @@ export const useContactsStore = defineStore('contacts', () => {
 
     if (targets.length === 0) {
       suiteStore.notify(
-        'Ingen skrivbare kontakter',
-        'De valgte kontakter ligger i skrivebeskyttede adressebøger.',
+        L('Ingen skrivbare kontakter', 'No writable contacts'),
+        L('De valgte kontakter ligger i skrivebeskyttede adressebøger.', 'The selected contacts are in read-only address books.'),
         'warning'
       );
       return 0;
@@ -1151,7 +1211,11 @@ export const useContactsStore = defineStore('contacts', () => {
     }
 
     if (changedContacts.length === 0) {
-      suiteStore.notify('Ingen ændringer', 'Alle valgte kontakter havde allerede denne værdi.', 'info');
+      suiteStore.notify(
+        L('Ingen ændringer', 'No changes'),
+        L('Alle valgte kontakter havde allerede denne værdi.', 'All selected contacts already had this value.'),
+        'info'
+      );
       return 0;
     }
 
@@ -1171,20 +1235,25 @@ export const useContactsStore = defineStore('contacts', () => {
       }
 
       const notes: string[] = [];
-      if (skippedReadOnly > 0) notes.push(`${skippedReadOnly} skrivebeskyttet(e) sprunget over`);
-      if (res.failedCount > 0) notes.push(`${res.failedCount} fejlede`);
+      if (skippedReadOnly > 0) {
+        notes.push(L(`${skippedReadOnly} skrivebeskyttet(e) sprunget over`, `${skippedReadOnly} read-only skipped`));
+      }
+      if (res.failedCount > 0) notes.push(L(`${res.failedCount} fejlede`, `${res.failedCount} failed`));
       const suffix = notes.length > 0 ? ` (${notes.join(', ')})` : '';
 
       suiteStore.notify(
-        'Kontakter opdateret',
-        `Opdaterede ${res.updatedCount} kontakt(er) i Mailcow${suffix}.`,
+        L('Kontakter opdateret', 'Contacts updated'),
+        L(
+          `Opdaterede ${res.updatedCount} kontakt(er) i Mailcow${suffix}.`,
+          `Updated ${res.updatedCount} contact(s) in Mailcow${suffix}.`
+        ),
         res.failedCount > 0 && res.updatedCount === 0 ? 'error' : 'success'
       );
       return res.updatedCount;
     } catch (err: any) {
       suiteStore.notify(
-        'Bulk-opdatering fejlede',
-        err?.message || 'Kunne ikke opdatere felterne på de valgte kontakter.',
+        L('Bulk-opdatering fejlede', 'Bulk update failed'),
+        err?.message || L('Kunne ikke opdatere felterne på de valgte kontakter.', 'Could not update fields on the selected contacts.'),
         'error'
       );
       return 0;
@@ -1201,10 +1270,10 @@ export const useContactsStore = defineStore('contacts', () => {
     const toChange = sourceList.filter((c) => Boolean(c.starred) !== starred);
     if (toChange.length === 0) {
       suiteStore.notify(
-        'Ingen ændringer',
+        L('Ingen ændringer', 'No changes'),
         starred
-          ? 'Alle valgte kontakter er allerede markeret som favoritter.'
-          : 'Ingen af de valgte kontakter er markeret som favoritter.',
+          ? L('Alle valgte kontakter er allerede markeret som favoritter.', 'All selected contacts are already marked as favorites.')
+          : L('Ingen af de valgte kontakter er markeret som favoritter.', 'None of the selected contacts are marked as favorites.'),
         'info'
       );
       return 0;
@@ -1240,15 +1309,17 @@ export const useContactsStore = defineStore('contacts', () => {
       }
 
       suiteStore.notify(
-        starred ? 'Tilføjet til favoritter' : 'Fjernet fra favoritter',
-        `${toChange.length} kontakt(er) blev opdateret.`,
+        starred
+          ? L('Tilføjet til favoritter', 'Added to favorites')
+          : L('Fjernet fra favoritter', 'Removed from favorites'),
+        L(`${toChange.length} kontakt(er) blev opdateret.`, `${toChange.length} contact(s) updated.`),
         'success'
       );
       return res.updatedCount;
     } catch (err: any) {
       suiteStore.notify(
-        'Favorit-opdatering fejlede',
-        err?.message || 'Kunne ikke opdatere favorit-status.',
+        L('Favorit-opdatering fejlede', 'Favorite update failed'),
+        err?.message || L('Kunne ikke opdatere favorit-status.', 'Could not update favorite status.'),
         'error'
       );
       return 0;
@@ -1262,8 +1333,8 @@ export const useContactsStore = defineStore('contacts', () => {
     const targets = sourceList.filter((c) => !isAddressBookReadOnly(c.addressBookId));
     if (targets.length === 0) {
       suiteStore.notify(
-        'Ingen skrivbare kontakter',
-        'Ingen af de valgte kontakter kan slettes.',
+        L('Ingen skrivbare kontakter', 'No writable contacts'),
+        L('Ingen af de valgte kontakter kan slettes.', 'None of the selected contacts can be deleted.'),
         'warning'
       );
       return 0;
@@ -1297,17 +1368,20 @@ export const useContactsStore = defineStore('contacts', () => {
         contactsMutationCounter.value += 1;
       }
 
-      const note = res.failedCount > 0 ? ` (${res.failedCount} fejlede)` : '';
+      const note = res.failedCount > 0 ? ` (${res.failedCount} ${L('fejlede', 'failed')})` : '';
       suiteStore.notify(
-        'Kontakter slettet',
-        `${res.deletedCount} kontakt(er) blev slettet fra adressebogen${note}.`,
+        L('Kontakter slettet', 'Contacts deleted'),
+        L(
+          `${res.deletedCount} kontakt(er) blev slettet fra adressebogen${note}.`,
+          `${res.deletedCount} contact(s) deleted from address book${note}.`
+        ),
         res.failedCount > 0 && res.deletedCount === 0 ? 'error' : 'info'
       );
       return res.deletedCount;
     } catch (err: any) {
       suiteStore.notify(
-        'Kunne ikke slette kontakter',
-        err?.message || 'CardDAV fejl ved bulk-sletning.',
+        L('Kunne ikke slette kontakter', 'Could not delete contacts'),
+        err?.message || L('CardDAV fejl ved bulk-sletning.', 'CardDAV error during bulk delete.'),
         'error'
       );
       return 0;

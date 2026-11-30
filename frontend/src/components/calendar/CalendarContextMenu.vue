@@ -12,8 +12,10 @@ import {
   Undo2
 } from 'lucide-vue-next';
 import { useCalendarStore } from '../../stores/calendarStore';
+import { useI18n } from '../../i18n';
 
 const store = useCalendarStore();
+const { L } = useI18n();
 
 const targetEvent = computed(() => store.contextMenu.event || null);
 
@@ -100,13 +102,13 @@ async function handleUndo() {
             {{ targetEvent.title }}
           </div>
           <div v-else class="font-semibold text-slate-100">
-            Dato: {{ store.contextMenu.dateStr?.slice(0, 10) || store.selectedDateStr }}
+            {{ L('Dato:', 'Date:') }} {{ store.contextMenu.dateStr?.slice(0, 10) || store.selectedDateStr }}
           </div>
           <div v-if="isReadOnlyEvent" class="flex items-center gap-1 text-[10px] text-amber-400 mt-0.5">
-            <Lock class="w-3 h-3" /> Delt Read-Only kalender
+            <Lock class="w-3 h-3" /> {{ L('Delt Read-Only kalender', 'Shared Read-Only calendar') }}
           </div>
           <div v-if="hasMeetingGuests" class="flex items-center gap-1 text-[10px] text-purple-300 mt-0.5">
-            <ShieldAlert class="w-3 h-3" /> Mødesikkerhed: Har deltagere (Ctrl+C låst)
+            <ShieldAlert class="w-3 h-3" /> {{ L('Mødesikkerhed: Har deltagere (Ctrl+C låst)', 'Meeting safeguard: Has attendees (Ctrl+C locked)') }}
           </div>
         </div>
 
@@ -119,9 +121,9 @@ async function handleUndo() {
           >
             <span class="flex items-center gap-2">
               <Edit3 class="w-3.5 h-3.5 text-blue-400" />
-              {{ isReadOnlyEvent ? 'Se detaljer / RSVP' : 'Redigér begivenhed' }}
+              {{ isReadOnlyEvent ? L('Se detaljer / RSVP', 'View details / RSVP') : L('Redigér begivenhed', 'Edit event') }}
             </span>
-            <span class="text-[10px] text-slate-400">Dobbeltklik</span>
+            <span class="text-[10px] text-slate-400">{{ L('Dobbeltklik', 'Double-click') }}</span>
           </button>
 
           <button
@@ -132,7 +134,7 @@ async function handleUndo() {
           >
             <span class="flex items-center gap-2">
               <Copy class="w-3.5 h-3.5 text-emerald-400" />
-              Kopiér begivenhed
+              {{ L('Kopiér begivenhed', 'Copy event') }}
             </span>
             <kbd class="text-[10px] text-slate-400">Ctrl+C</kbd>
           </button>
@@ -145,7 +147,7 @@ async function handleUndo() {
           >
             <span class="flex items-center gap-2">
               <Scissors class="w-3.5 h-3.5 text-amber-400" />
-              Klip begivenhed
+              {{ L('Klip begivenhed', 'Cut event') }}
             </span>
             <kbd class="text-[10px] text-slate-400">Ctrl+X</kbd>
           </button>
@@ -160,9 +162,9 @@ async function handleUndo() {
           >
             <span class="flex items-center gap-2">
               <Plus class="w-3.5 h-3.5 text-blue-400" />
-              Ny begivenhed her
+              {{ L('Ny begivenhed her', 'New event here') }}
             </span>
-            <span class="text-[10px] text-slate-400">Dobbeltklik</span>
+            <span class="text-[10px] text-slate-400">{{ L('Dobbeltklik', 'Double-click') }}</span>
           </button>
 
           <button
@@ -172,7 +174,7 @@ async function handleUndo() {
           >
             <span class="flex items-center gap-2">
               <Copy class="w-3.5 h-3.5 text-emerald-400" />
-              Kopiér begivenhed
+              {{ L('Kopiér begivenhed', 'Copy event') }}
             </span>
             <kbd class="text-[10px] text-slate-400">Ctrl+C</kbd>
           </button>
@@ -187,7 +189,7 @@ async function handleUndo() {
         >
           <span class="flex items-center gap-2">
             <ClipboardPaste class="w-3.5 h-3.5 text-sky-400" />
-            Indsæt på {{ store.contextMenu.dateStr?.slice(0, 10) || store.selectedDateStr }}
+            {{ L('Indsæt på', 'Paste on') }} {{ store.contextMenu.dateStr?.slice(0, 10) || store.selectedDateStr }}
           </span>
           <kbd class="text-[10px] text-slate-400">Ctrl+V</kbd>
         </button>
@@ -203,7 +205,7 @@ async function handleUndo() {
         >
           <span class="flex items-center gap-2">
             <Undo2 class="w-3.5 h-3.5 text-slate-300" />
-            Fortryd seneste
+            {{ L('Fortryd seneste', 'Undo last action') }}
           </span>
           <kbd class="text-[10px] text-slate-400">Ctrl+Z</kbd>
         </button>
@@ -218,7 +220,7 @@ async function handleUndo() {
         >
           <span class="flex items-center gap-2">
             <Trash2 class="w-3.5 h-3.5" />
-            Flyt til papirkurv
+            {{ L('Flyt til papirkurv', 'Move to Trash') }}
           </span>
           <kbd class="text-[10px] text-rose-300/80">Del</kbd>
         </button>

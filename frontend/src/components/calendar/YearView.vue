@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import { Calendar as CalendarIcon, Clock, ExternalLink } from 'lucide-vue-next';
 import { useCalendarStore, toDateOnlyString } from '../../stores/calendarStore';
 import { useTheme } from '../../composables/useTheme';
+import { useI18n } from '../../i18n';
 import type { CalendarEvent } from '../../types/calendar';
 
 const props = defineProps<{
@@ -20,22 +21,43 @@ const activeDayPopup = ref<string | null>(null);
 let lastDayClickTime = 0;
 let lastDayClicked = '';
 
-const MONTH_NAMES = [
-  'Januar',
-  'Februar',
-  'Marts',
-  'April',
-  'Maj',
-  'Juni',
-  'Juli',
-  'August',
-  'September',
-  'Oktober',
-  'November',
-  'December'
-];
+const { isEn, dateLocale, L } = useI18n();
 
-const WEEKDAYS = ['M', 'T', 'O', 'T', 'F', 'L', 'S'];
+const monthNames = computed(() =>
+  isEn.value
+    ? [
+        'January',
+        'February',
+        'March',
+        'April',
+        'May',
+        'June',
+        'July',
+        'August',
+        'September',
+        'October',
+        'November',
+        'December'
+      ]
+    : [
+        'Januar',
+        'Februar',
+        'Marts',
+        'April',
+        'Maj',
+        'Juni',
+        'Juli',
+        'August',
+        'September',
+        'Oktober',
+        'November',
+        'December'
+      ]
+);
+
+const weekdays = computed(() =>
+  isEn.value ? ['M', 'T', 'W', 'T', 'F', 'S', 'S'] : ['M', 'T', 'O', 'T', 'F', 'L', 'S']
+);
 const { currentTheme } = useTheme();
 
 function getIsoWeekNumber(year: number, month: number, day: number): number {
@@ -151,7 +173,7 @@ const months = computed<MonthBlock[]>(() => {
 
     result.push({
       monthIndex: m,
-      name: MONTH_NAMES[m],
+      name: monthNames.value[m],
       firstDateStr: `${props.year}-${pad2(m + 1)}-01`,
       weeks
     });
@@ -168,10 +190,10 @@ const selectedDayEvents = computed(() => {
 const activeDisplayDate = computed(() => activeDayPopup.value || store.selectedDateStr.slice(0, 10));
 
 function formatTimeLabel(ev: CalendarEvent): string {
-  if (ev.allDay) return 'Heldag';
+  if (ev.allDay) return L('Heldag', 'All-day');
   const d = new Date(ev.start);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleTimeString('da-DK', { hour: '2-digit', minute: '2-digit' });
+  return d.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
 }
 
 function handleDayClick(dateStr: string) {
@@ -226,7 +248,7 @@ function handleDayContextMenu(e: MouseEvent, dateStr: string) {
           <button
             type="button"
             class="flex items-center justify-between px-1 pb-2 mb-1.5 border-b border-slate-800 text-left group"
-            title="Klik for at åbne månedsvisning"
+            :title="L('Klik for at åbne månedsvisning', 'Click to open month view')"
             @click="emit('open-month', month.firstDateStr)"
           >
             <span class="text-xs font-bold text-slate-100 group-hover:text-blue-400 transition">
@@ -237,8 +259,8 @@ function handleDayContextMenu(e: MouseEvent, dateStr: string) {
 
           <!-- Ugedage -->
           <div class="grid grid-cols-[24px_repeat(7,1fr)] gap-0.5 text-[10px] font-semibold text-slate-500 text-center mb-1">
-            <span class="text-blue-400/70">U</span>
-            <span v-for="(wd, idx) in WEEKDAYS" :key="idx">{{ wd }}</span>
+            <span class="text-blue-400/70">{{ L('U', 'W') }}</span>
+            <span v-for="(wd, idx) in weekdays" :key="idx">{{ wd }}</span>
           </div>
 
           <!-- Ugerækker -->
@@ -269,7 +291,7 @@ function handleDayContextMenu(e: MouseEvent, dateStr: string) {
                 ]"
                 :title="
                   cell.inMonth && (eventsByDay.get(cell.dateStr)?.length || 0) > 0
-                    ? `${cell.dateStr}: ${eventsByDay.get(cell.dateStr)!.length} begivenhed(er) — dobbeltklik for dagsvisning`
+                    ? L(`${cell.dateStr}: ${eventsByDay.get(cell.dateStr)!.length} begivenhed(er) — dobbeltklik for dagsvisning`, `${cell.dateStr}: ${eventsByDay.get(cell.dateStr)!.length} event(s) — double-click for day view`)
                     : cell.dateStr
                 "
                 @click="handleDayClick(cell.dateStr)"
@@ -323,7 +345,7 @@ function handleDayContextMenu(e: MouseEvent, dateStr: string) {
         </span>
 
         <span v-if="selectedDayEvents.length === 0" class="text-xs text-slate-500">
-          Ingen begivenheder på denne dag (dobbeltklik på en dato for at åbne dagsvisning)
+          {{ L('Ingen begivenheder på denne dag (dobbeltklik på en dato for at åbne dagsvisning)', 'No events on this day (double-click a date to open day view)') }}
         </span>
 
         <div v-else class="flex items-center gap-1.5 overflow-x-auto py-0.5">
@@ -347,7 +369,7 @@ function handleDayContextMenu(e: MouseEvent, dateStr: string) {
         class="shrink-0 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 transition"
         @click="emit('open-day', activeDisplayDate)"
       >
-        Åbn dag
+        {{ L('Åbn dag', 'Open day') }}
       </button>
     </div>
   </div>

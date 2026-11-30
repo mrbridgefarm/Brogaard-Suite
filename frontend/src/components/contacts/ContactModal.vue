@@ -15,6 +15,7 @@ import {
 } from 'lucide-vue-next';
 import { useContactsStore } from '../../stores/contactsStore';
 import { useSuiteStore } from '../../stores/suiteStore';
+import { L } from '../../i18n';
 import { apiFetchContactPhoto } from '../../services/carddavApi';
 import { processContactPhotoFile, processContactPhotoDataUrl } from '../../utils/contactPhoto';
 import { getGravatarAvatarUrlForEmail, markGravatarFailed } from '../../utils/gravatar';
@@ -34,7 +35,7 @@ const emails = ref<ContactEmail[]>([]);
 const phones = ref<ContactPhone[]>([]);
 const birthday = ref('');
 const anniversary = ref('');
-const anniversaryLabel = ref('Bryllupsdag');
+const anniversaryLabel = ref(L('Bryllupsdag', 'Anniversary'));
 const street = ref('');
 const postalCode = ref('');
 const city = ref('');
@@ -121,7 +122,7 @@ watch(
         : [{ type: 'mobile', value: '', pref: true }];
     birthday.value = c.birthday || '';
     anniversary.value = c.anniversary || '';
-    anniversaryLabel.value = c.anniversaryLabel || 'Bryllupsdag';
+    anniversaryLabel.value = c.anniversaryLabel || L('Bryllupsdag', 'Anniversary');
     street.value = c.address?.street || '';
     postalCode.value = c.address?.postalCode || '';
     city.value = c.address?.city || '';
@@ -144,8 +145,8 @@ async function applyPhotoFile(file: File) {
     photoDataUrl.value = await processContactPhotoFile(file);
   } catch (err: any) {
     suiteStore.notify(
-      'Billedfejl',
-      err?.message || 'Kunne ikke indlæse det valgte billede.',
+      L('Billedfejl', 'Image error'),
+      err?.message || L('Kunne ikke indlæse det valgte billede.', 'Could not load the selected image.'),
       'error'
     );
   } finally {
@@ -197,21 +198,27 @@ async function saveGravatarPhotoToCardDav() {
     if (fetched) {
       photoDataUrl.value = fetched;
       suiteStore.notify(
-        'Profilbillede hentet',
-        'Billedet er indlæst i kontakten og gemmes i CardDAV, når du trykker Gem kontakt.',
+        L('Profilbillede hentet', 'Profile photo fetched'),
+        L(
+          'Billedet er indlæst i kontakten og gemmes i CardDAV, når du trykker Gem kontakt.',
+          'The photo is loaded into the contact and will be saved in CardDAV when you press Save contact.'
+        ),
         'success'
       );
     } else {
       suiteStore.notify(
-        'Intet offentligt billede fundet',
-        'Kunne ikke hente et billede fra Gravatar for denne e-mailadresse.',
+        L('Intet offentligt billede fundet', 'No public photo found'),
+        L(
+          'Kunne ikke hente et billede fra Gravatar for denne e-mailadresse.',
+          'Could not find a Gravatar image for this email address.'
+        ),
         'info'
       );
     }
   } catch (err: any) {
     suiteStore.notify(
-      'Billedhentning fejlede',
-      err?.message || 'Kunne ikke hente profilbillede.',
+      L('Billedhentning fejlede', 'Photo fetch failed'),
+      err?.message || L('Kunne ikke hente profilbillede.', 'Could not fetch profile photo.'),
       'error'
     );
   } finally {
@@ -224,14 +231,17 @@ async function useEmailImageAsPhoto(rawDataUrl: string) {
   try {
     photoDataUrl.value = await processContactPhotoDataUrl(rawDataUrl, 256);
     suiteStore.notify(
-      'Billede fra e-mail valgt',
-      'Billedet er beskåret og klar til at blive gemt i kontakten.',
+      L('Billede fra e-mail valgt', 'Email image selected'),
+      L(
+        'Billedet er beskåret og klar til at blive gemt i kontakten.',
+        'The image has been cropped and is ready to be saved with the contact.'
+      ),
       'success'
     );
   } catch (err: any) {
     suiteStore.notify(
-      'Billedfejl',
-      err?.message || 'Kunne ikke bruge billedet fra e-mailen.',
+      L('Billedfejl', 'Image error'),
+      err?.message || L('Kunne ikke bruge billedet fra e-mailen.', 'Could not use the image from the email.'),
       'error'
     );
   } finally {
@@ -291,7 +301,7 @@ async function handleSubmit() {
     birthday: birthday.value.trim() || undefined,
     anniversary: anniversary.value.trim() || undefined,
     anniversaryLabel: anniversary.value.trim()
-      ? anniversaryLabel.value.trim() || 'Bryllupsdag'
+      ? anniversaryLabel.value.trim() || L('Bryllupsdag', 'Anniversary')
       : undefined,
     address:
       street.value.trim() || city.value.trim() || postalCode.value.trim()
@@ -332,7 +342,7 @@ async function handleSubmit() {
               <Users class="w-4 h-4" />
             </div>
             <h3 class="text-sm sm:text-base font-bold text-slate-100 truncate">
-              {{ isExisting ? 'Redigér kontakt' : 'Opret ny kontakt' }}
+              {{ isExisting ? L('Redigér kontakt', 'Edit contact') : L('Opret ny kontakt', 'Create new contact') }}
             </h3>
           </div>
           <div class="flex items-center gap-2 shrink-0">
@@ -341,7 +351,7 @@ async function handleSubmit() {
               class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium transition"
               @click="store.isContactModalOpen = false"
             >
-              Annullér
+              {{ L('Annullér', 'Cancel') }}
             </button>
             <button
               type="submit"
@@ -349,12 +359,12 @@ async function handleSubmit() {
               class="px-3.5 py-1.5 rounded-xl dav-theme-btn text-xs font-semibold flex items-center gap-1.5 shadow transition disabled:opacity-50"
             >
               <Save class="w-3.5 h-3.5" />
-              <span>{{ store.isSaving ? 'Gemmer...' : 'Gem kontakt' }}</span>
+              <span>{{ store.isSaving ? L('Gemmer...', 'Saving...') : L('Gem kontakt', 'Save contact') }}</span>
             </button>
             <button
               type="button"
               class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition"
-              title="Luk"
+              :title="L('Luk', 'Close')"
               @click="store.isContactModalOpen = false"
             >
               <X class="w-4 h-4" />
@@ -371,10 +381,15 @@ async function handleSubmit() {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div class="text-xs font-bold text-blue-200">
-                  Tilføj e-mailen til en eksisterende kontakt?
+                  {{ L('Tilføj e-mailen til en eksisterende kontakt?', 'Add this email to an existing contact?') }}
                 </div>
                 <p class="text-[11px] text-slate-300 mt-0.5">
-                  Har du allerede oprettet personen (f.eks. kun med telefonnummer), kan du flette <strong class="text-white">{{ store.senderContext.senderEmail }}</strong> ind på det eksisterende kort.
+                  <template v-if="L('da', 'en') === 'da'">
+                    Har du allerede oprettet personen (f.eks. kun med telefonnummer), kan du flette <strong class="text-white">{{ store.senderContext.senderEmail }}</strong> ind på det eksisterende kort.
+                  </template>
+                  <template v-else>
+                    If you already have this person saved (e.g. phone number only), you can merge <strong class="text-white">{{ store.senderContext.senderEmail }}</strong> into the existing contact.
+                  </template>
                 </p>
               </div>
             </div>
@@ -384,7 +399,7 @@ async function handleSubmit() {
               <input
                 v-model="mergeSearchQuery"
                 type="text"
-                placeholder="Søg eksisterende kontakt (navn, telefon, firma)..."
+                :placeholder="L('Søg eksisterende kontakt (navn, telefon, firma)...', 'Search existing contact (name, phone, company)...')"
                 class="w-full pl-8 pr-3 py-1.5 bg-slate-950/90 border border-slate-700/80 rounded-xl text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-400"
               />
             </div>
@@ -404,17 +419,17 @@ async function handleSubmit() {
                       cand.phones[0]?.value ||
                       cand.emails[0]?.value ||
                       cand.organization ||
-                      'Ingen telefon eller e-mail endnu'
+                      L('Ingen telefon eller e-mail endnu', 'No phone or email yet')
                     }}
                   </div>
                 </div>
                 <span class="px-2.5 py-1 rounded-lg bg-blue-500/20 border border-blue-400/40 text-blue-200 text-[11px] font-semibold shrink-0">
-                  Flet e-mail ind
+                  {{ L('Flet e-mail ind', 'Merge email') }}
                 </span>
               </button>
             </div>
             <div v-else class="text-[11px] text-slate-400 italic">
-              Ingen matchende eksisterende kontakter fundet — gem formularen nedenfor for at oprette som ny.
+              {{ L('Ingen matchende eksisterende kontakter fundet — gem formularen nedenfor for at oprette som ny.', 'No matching existing contacts found — save the form below to create a new contact.') }}
             </div>
           </div>
 
@@ -424,10 +439,19 @@ async function handleSubmit() {
           >
             <Check class="w-4 h-4 text-emerald-300 shrink-0" />
             <span>
-              Opdaterer eksisterende kontakt —
+              {{ L('Opdaterer eksisterende kontakt —', 'Updating existing contact —') }}
               <strong v-if="store.senderContext.senderEmail">{{ store.senderContext.senderEmail }}</strong>
-              {{ store.senderContext.senderEmail ? 'er tilføjet.' : 'klar til foto-opdatering.' }}
-              Tryk <strong>Gem kontakt</strong> for at synkronisere til Mailcow.
+              {{
+                store.senderContext.senderEmail
+                  ? L('er tilføjet.', 'has been added.')
+                  : L('klar til foto-opdatering.', 'ready for photo update.')
+              }}
+              <template v-if="L('da', 'en') === 'da'">
+                Tryk <strong>Gem kontakt</strong> for at synkronisere til Mailcow.
+              </template>
+              <template v-else>
+                Press <strong>Save contact</strong> to sync to Mailcow.
+              </template>
             </span>
           </div>
 
@@ -442,12 +466,12 @@ async function handleSubmit() {
             <div class="flex items-center gap-3.5">
               <label
                 class="group relative w-16 h-16 rounded-2xl bg-blue-600/25 border border-white/15 flex items-center justify-center text-lg font-bold text-white overflow-hidden shadow cursor-pointer shrink-0"
-                title="Klik eller træk et billede hertil"
+                :title="L('Klik eller træk et billede hertil', 'Click or drag an image here')"
               >
                 <img
                   v-if="effectivePreviewSrc"
                   :src="effectivePreviewSrc"
-                  alt="Kontaktbillede"
+                  :alt="L('Kontaktbillede', 'Contact photo')"
                   referrerpolicy="no-referrer"
                   class="w-full h-full object-cover"
                   @error="markGravatarFailed(effectivePreviewSrc)"
@@ -467,13 +491,13 @@ async function handleSubmit() {
               </label>
 
               <div class="space-y-1.5">
-                <div class="font-semibold text-slate-200">Kontaktbillede</div>
+                <div class="font-semibold text-slate-200">{{ L('Kontaktbillede', 'Contact photo') }}</div>
                 <div class="flex flex-wrap items-center gap-2">
                   <label
                     class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium cursor-pointer transition"
                   >
                     <ImagePlus class="w-3.5 h-3.5 text-blue-400" />
-                    <span>{{ isProcessingPhoto ? 'Behandler...' : photoDataUrl ? 'Skift billede' : 'Vælg billede' }}</span>
+                    <span>{{ isProcessingPhoto ? L('Behandler...', 'Processing...') : photoDataUrl ? L('Skift billede', 'Change photo') : L('Vælg billede', 'Choose photo') }}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -488,14 +512,14 @@ async function handleSubmit() {
                     @click="removePhoto"
                   >
                     <Trash2 class="w-3.5 h-3.5" />
-                    <span>Fjern</span>
+                    <span>{{ L('Fjern', 'Remove') }}</span>
                   </button>
                 </div>
                 <p class="text-[10.5px] text-slate-500">
                   {{
                     photoDataUrl
-                      ? 'Eget billede valgt — synkroniseres til CardDAV.'
-                      : 'Henter automatisk offentligt profilbillede (hvis tilgængeligt), indtil du vælger eget.'
+                      ? L('Eget billede valgt — synkroniseres til CardDAV.', 'Custom photo selected — synced to CardDAV.')
+                      : L('Henter automatisk offentligt profilbillede (hvis tilgængeligt), indtil du vælger eget.', 'Automatically fetches public profile photo (if available) until you choose your own.')
                   }}
                 </p>
 
@@ -507,7 +531,7 @@ async function handleSubmit() {
                   @click="saveGravatarPhotoToCardDav"
                 >
                   <Download class="w-3.5 h-3.5" />
-                  <span>{{ isFetchingGravatar ? 'Henter billede...' : 'Gem profilbillede i CardDAV' }}</span>
+                  <span>{{ isFetchingGravatar ? L('Henter billede...', 'Fetching photo...') : L('Gem profilbillede i CardDAV', 'Save profile photo to CardDAV') }}</span>
                 </button>
               </div>
             </div>
@@ -526,7 +550,7 @@ async function handleSubmit() {
                 class="w-3.5 h-3.5"
                 :class="starred ? 'fill-amber-400 text-amber-400' : 'text-amber-300'"
               />
-              <span>{{ starred ? 'Favorit' : 'Markér som favorit' }}</span>
+              <span>{{ starred ? L('Favorit', 'Favorite') : L('Markér som favorit', 'Mark as favorite') }}</span>
             </button>
 
             <div
@@ -534,7 +558,7 @@ async function handleSubmit() {
               class="w-full pt-2.5 border-t border-slate-800/80 space-y-1.5"
             >
               <div class="text-[11px] text-slate-400">
-                Billeder fra e-mailen (klik for at bruge som kontaktbillede):
+                {{ L('Billeder fra e-mailen (klik for at bruge som kontaktbillede):', 'Images from the email (click to use as contact photo):') }}
               </div>
               <div class="flex flex-wrap items-center gap-2">
                 <button
@@ -543,10 +567,10 @@ async function handleSubmit() {
                   type="button"
                   :disabled="isProcessingPhoto"
                   class="w-11 h-11 rounded-xl overflow-hidden border border-slate-700 hover:border-blue-400 transition bg-slate-900 shrink-0"
-                  title="Brug dette billede som kontaktbillede"
+                  :title="L('Brug dette billede som kontaktbillede', 'Use this image as contact photo')"
                   @click="useEmailImageAsPhoto(imgUrl)"
                 >
-                  <img :src="imgUrl" alt="Billede fra e-mail" class="w-full h-full object-cover" />
+                  <img :src="imgUrl" :alt="L('Billede fra e-mail', 'Email image')" class="w-full h-full object-cover" />
                 </button>
               </div>
             </div>
@@ -554,7 +578,7 @@ async function handleSubmit() {
 
           <!-- Adressebog (hvis flere skrivbare) -->
           <div v-if="store.writableAddressBooks.length > 1 && !isExisting">
-            <label class="block text-slate-400 font-medium mb-1">Adressebog</label>
+            <label class="block text-slate-400 font-medium mb-1">{{ L('Adressebog', 'Address book') }}</label>
             <select
               v-model="addressBookId"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
@@ -572,29 +596,29 @@ async function handleSubmit() {
           <!-- Navn -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Fornavn</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Fornavn', 'First name') }}</label>
               <input
                 v-model="firstName"
                 type="text"
-                placeholder="F.eks. Anna"
+                :placeholder="L('F.eks. Anna', 'e.g. Anna')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Efternavn</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Efternavn', 'Last name') }}</label>
               <input
                 v-model="lastName"
                 type="text"
-                placeholder="F.eks. Brogaard"
+                :placeholder="L('F.eks. Brogaard', 'e.g. Smith')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Visningsnavn</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Visningsnavn', 'Display name') }}</label>
               <input
                 v-model="fullName"
                 type="text"
-                placeholder="Udfyldes evt. automatisk"
+                :placeholder="L('Udfyldes evt. automatisk', 'Filled automatically if blank')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -603,29 +627,29 @@ async function handleSubmit() {
           <!-- Firma, Titel, Kaldenavn -->
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Firma / Organisation</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Firma / Organisation', 'Company / Organization') }}</label>
               <input
                 v-model="organization"
                 type="text"
-                placeholder="Virksomhed..."
+                :placeholder="L('Virksomhed...', 'Company...')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Titel / Stilling</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Titel / Stilling', 'Job title') }}</label>
               <input
                 v-model="title"
                 type="text"
-                placeholder="Stilling..."
+                :placeholder="L('Stilling...', 'Title...')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Kaldenavn</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Kaldenavn', 'Nickname') }}</label>
               <input
                 v-model="nickname"
                 type="text"
-                placeholder="Evt. kaldenavn..."
+                :placeholder="L('Evt. kaldenavn...', 'Optional nickname...')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
             </div>
@@ -634,13 +658,13 @@ async function handleSubmit() {
           <!-- E-mails -->
           <div class="space-y-2 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
             <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-200">E-mailadresser</span>
+              <span class="font-semibold text-slate-200">{{ L('E-mailadresser', 'Email addresses') }}</span>
               <button
                 type="button"
                 class="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1"
                 @click="addEmailRow"
               >
-                <Plus class="w-3 h-3" /> Tilføj e-mail
+                <Plus class="w-3 h-3" /> {{ L('Tilføj e-mail', 'Add email') }}
               </button>
             </div>
             <div
@@ -652,14 +676,14 @@ async function handleSubmit() {
                 v-model="em.type"
                 class="w-28 px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-200"
               >
-                <option value="home">Privat</option>
-                <option value="work">Arbejde</option>
-                <option value="other">Anden</option>
+                <option value="home">{{ L('Privat', 'Personal') }}</option>
+                <option value="work">{{ L('Arbejde', 'Work') }}</option>
+                <option value="other">{{ L('Anden', 'Other') }}</option>
               </select>
               <input
                 v-model="em.value"
                 type="email"
-                placeholder="navn@eksempel.dk"
+                :placeholder="L('navn@example.com', 'name@example.com')"
                 class="flex-1 px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
               <button
@@ -675,13 +699,13 @@ async function handleSubmit() {
           <!-- Telefonnumre -->
           <div class="space-y-2 p-3 rounded-xl bg-slate-950/80 border border-slate-800">
             <div class="flex items-center justify-between">
-              <span class="font-semibold text-slate-200">Telefonnumre</span>
+              <span class="font-semibold text-slate-200">{{ L('Telefonnumre', 'Phone numbers') }}</span>
               <button
                 type="button"
                 class="text-[11px] text-blue-400 hover:text-blue-300 flex items-center gap-1"
                 @click="addPhoneRow"
               >
-                <Plus class="w-3 h-3" /> Tilføj telefon
+                <Plus class="w-3 h-3" /> {{ L('Tilføj telefon', 'Add phone') }}
               </button>
             </div>
             <div
@@ -693,10 +717,10 @@ async function handleSubmit() {
                 v-model="ph.type"
                 class="w-28 px-2.5 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-200"
               >
-                <option value="mobile">Mobil</option>
-                <option value="home">Privat</option>
-                <option value="work">Arbejde</option>
-                <option value="other">Anden</option>
+                <option value="mobile">{{ L('Mobil', 'Mobile') }}</option>
+                <option value="home">{{ L('Privat', 'Home') }}</option>
+                <option value="work">{{ L('Arbejde', 'Work') }}</option>
+                <option value="other">{{ L('Anden', 'Other') }}</option>
               </select>
               <input
                 v-model="ph.value"
@@ -717,7 +741,7 @@ async function handleSubmit() {
           <!-- Fødselsdag & Mærkedag (Bryllupsdag m.v.) -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Fødselsdag (vises i kalender)</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Fødselsdag (vises i kalender)', 'Birthday (shown in calendar)') }}</label>
               <input
                 v-model="birthday"
                 type="date"
@@ -726,13 +750,13 @@ async function handleSubmit() {
             </div>
             <div>
               <div class="flex items-center justify-between gap-2 mb-1">
-                <label class="text-slate-400 font-medium">Mærkedag (vises i kalender)</label>
+                <label class="text-slate-400 font-medium">{{ L('Mærkedag (vises i kalender)', 'Anniversary (shown in calendar)') }}</label>
                 <input
                   v-model="anniversaryLabel"
                   type="text"
                   maxlength="40"
-                  placeholder="Bryllupsdag"
-                  title="Navn på mærkedag (f.eks. Bryllupsdag, Årsdag, Jubilæum)"
+                  :placeholder="L('Bryllupsdag', 'Anniversary')"
+                  :title="L('Navn på mærkedag (f.eks. Bryllupsdag, Årsdag, Jubilæum)', 'Anniversary label (e.g. Wedding anniversary, Milestone)')"
                   class="w-32 px-2 py-0.5 text-[11px] bg-slate-950 border border-slate-700 rounded-lg text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 text-right"
                 />
               </div>
@@ -747,16 +771,16 @@ async function handleSubmit() {
           <!-- Grupper / Tags & Hjemmeside -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Grupper / Tags (komma)</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Grupper / Tags (komma)', 'Groups / Tags (comma)') }}</label>
               <input
                 v-model="categoriesText"
                 type="text"
-                placeholder="Familie, Venner, Arbejde"
+                :placeholder="L('Familie, Venner, Arbejde', 'Family, Friends, Work')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
               />
             </div>
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Hjemmeside</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Hjemmeside', 'Website') }}</label>
               <input
                 v-model="website"
                 type="url"
@@ -769,16 +793,16 @@ async function handleSubmit() {
           <!-- Adresse -->
           <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-5">
-              <label class="block text-slate-400 font-medium mb-1">Gade &amp; husnummer</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Gade & husnummer', 'Street address') }}</label>
               <input
                 v-model="street"
                 type="text"
-                placeholder="Vejnavn 12"
+                :placeholder="L('Vejnavn 12', '123 Main Street')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
               />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-slate-400 font-medium mb-1">Postnr.</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Postnr.', 'ZIP') }}</label>
               <input
                 v-model="postalCode"
                 type="text"
@@ -787,7 +811,7 @@ async function handleSubmit() {
               />
             </div>
             <div class="sm:col-span-3">
-              <label class="block text-slate-400 font-medium mb-1">By</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('By', 'City') }}</label>
               <input
                 v-model="city"
                 type="text"
@@ -796,11 +820,11 @@ async function handleSubmit() {
               />
             </div>
             <div class="sm:col-span-2">
-              <label class="block text-slate-400 font-medium mb-1">Land</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Land', 'Country') }}</label>
               <input
                 v-model="country"
                 type="text"
-                placeholder="Danmark"
+                :placeholder="L('Danmark', 'Denmark')"
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
               />
             </div>
@@ -808,11 +832,11 @@ async function handleSubmit() {
 
           <!-- Noter -->
           <div>
-            <label class="block text-slate-400 font-medium mb-1">Noter</label>
+            <label class="block text-slate-400 font-medium mb-1">{{ L('Noter', 'Notes') }}</label>
             <textarea
               v-model="notes"
               rows="2"
-              placeholder="Valgfrie noter..."
+              :placeholder="L('Valgfrie noter...', 'Optional notes...')"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100"
             ></textarea>
           </div>

@@ -16,6 +16,7 @@ import { Check, Copy, Scissors } from 'lucide-vue-next';
 import { useCalendarStore, toDateOnlyString } from '../../stores/calendarStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 import type { CalendarEvent, CalendarViewType } from '../../types/calendar';
 import YearView from './YearView.vue';
 
@@ -53,6 +54,7 @@ function createSvgIcon(paths: string[]): SVGSVGElement {
 
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { locale, fullCalendarLocale, L } = useI18n();
 const ICON_VIDEO_TPL = createSvgIcon(['m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5', 'M2 6h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z']);
 const ICON_USERS_TPL = createSvgIcon(['M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2', 'M9 7a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z', 'M22 21v-2a4 4 0 0 0-3-3.87', 'M16 3.13a4 4 0 0 1 0 7.75']);
 const ICON_LOCK_TPL = createSvgIcon(['M7 11V7a5 5 0 0 1 10 0v4', 'M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2Z']);
@@ -74,7 +76,7 @@ function renderEventContent(arg: EventContentArg) {
   root.style.backgroundColor = calColor;
   root.style.borderLeft = '3px solid rgba(255, 255, 255, 0.5)';
   root.style.boxShadow = 'inset 0 0 0 1px rgba(255, 255, 255, 0.18)';
-  root.title = `${arg.event.title} — Kalender: ${calendarName}${isInClipboard ? ' (I UDKLIPSHOLDER)' : ''}${hasGuests ? ' (Har mødedeltagere - Ctrl+C spærret)' : ''}`;
+  root.title = `${arg.event.title} — ${L('Kalender', 'Calendar')}: ${calendarName}${isInClipboard ? L(' (I UDKLIPSHOLDER)', ' (IN CLIPBOARD)') : ''}${hasGuests ? L(' (Har mødedeltagere - Ctrl+C spærret)', ' (Has attendees - Ctrl+C blocked)') : ''}`;
 
   const left = document.createElement('div');
   left.className = 'flex items-center gap-1 min-w-0 truncate text-white';
@@ -83,7 +85,7 @@ function renderEventContent(arg: EventContentArg) {
   if (isInClipboard) {
     const badge = document.createElement('span');
     badge.className = 'px-1 py-0.2 rounded bg-black/50 text-emerald-300 text-[9px] font-bold uppercase shrink-0';
-    badge.textContent = clipboardMode === 'CUT' ? 'KLIP' : 'KOPI';
+    badge.textContent = clipboardMode === 'CUT' ? L('KLIP', 'CUT') : L('KOPI', 'COPY');
     left.appendChild(badge);
   }
 
@@ -292,8 +294,8 @@ async function handleEventDrop(arg: EventDropArg) {
   if (!ev || store.isCalendarReadOnly(ev.calendarId)) {
     arg.revert();
     store.notify(
-      'Skrivebeskyttet kalender (Read-Only)',
-      'Du kan ikke flytte begivenheder i en skrivebeskyttet kalender.',
+      L('Skrivebeskyttet kalender (Read-Only)', 'Read-Only Calendar'),
+      L('Du kan ikke flytte begivenheder i en skrivebeskyttet kalender.', 'You cannot move events in a read-only calendar.'),
       'error'
     );
     return;
@@ -323,8 +325,8 @@ async function handleEventResize(arg: EventResizeDoneArg) {
   if (!ev || store.isCalendarReadOnly(ev.calendarId)) {
     arg.revert();
     store.notify(
-      'Skrivebeskyttet kalender (Read-Only)',
-      'Du kan ikke ændre varighed i en skrivebeskyttet kalender.',
+      L('Skrivebeskyttet kalender (Read-Only)', 'Read-Only Calendar'),
+      L('Du kan ikke ændre varighed i en skrivebeskyttet kalender.', 'You cannot resize events in a read-only calendar.'),
       'error'
     );
     return;
@@ -351,26 +353,26 @@ async function handleEventResize(arg: EventResizeDoneArg) {
 const calendarOptions = computed<CalendarOptions>(() => ({
   plugins: [dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin],
   initialView,
-  locale: 'da',
+  locale: fullCalendarLocale.value,
   firstDay: 1,
   weekNumbers: true,
-  weekText: 'Uge ',
+  weekText: L('Uge ', 'W'),
   headerToolbar: false,
   height: '100%',
   expandRows: false,
   fixedWeekCount: false,
   dayMaxEvents: 7,
-  noEventsText: 'Ingen begivenheder i denne periode',
+  noEventsText: L('Ingen begivenheder i denne periode', 'No events in this period'),
   eventDisplay: 'block',
   eventContent: renderEventContent,
-  moreLinkText: (num: number) => `+ ${num} flere`,
+  moreLinkText: (num: number) => L(`+ ${num} flere`, `+ ${num} more`),
   navLinks: false,
   editable: !store.isPublicShareMode,
   selectable: false,
   nowIndicator: true,
   slotMinTime: '06:00:00',
   slotMaxTime: '23:00:00',
-  allDayText: 'Heldag',
+  allDayText: L('Heldag', 'All-day'),
   eventTimeFormat: {
     hour: '2-digit',
     minute: '2-digit',
@@ -521,6 +523,18 @@ onMounted(() => {
   void nextTick(updateSelectedDayHighlight);
 });
 
+watch(locale, () => {
+  void nextTick(() => {
+    const api = calendarRef.value?.getApi();
+    if (store.currentView === 'multiMonthYear') {
+      emit('title-change', String(yearViewYear.value));
+    } else if (api) {
+      emit('title-change', api.view.title);
+    }
+    void nextTick(updateSelectedDayHighlight);
+  });
+});
+
 defineExpose({
   goPrev,
   goNext,
@@ -543,7 +557,7 @@ defineExpose({
     <div v-if="!store.isPublicShareMode && !isMobile" class="flex mb-2 items-center justify-between text-xs px-1 text-slate-400">
       <div class="flex items-center gap-3 flex-wrap">
         <span>
-          Aktiv mål-dato (<kbd class="px-1 py-0.5 bg-slate-800 text-slate-200 rounded text-[10px]">Ctrl+V</kbd>):
+          {{ L('Aktiv mål-dato', 'Active target date') }} (<kbd class="px-1 py-0.5 bg-slate-800 text-slate-200 rounded text-[10px]">Ctrl+V</kbd>):
           <strong class="text-blue-400 font-semibold ml-1">{{ store.selectedDateStr.slice(0, 10) }}</strong>
         </span>
         <span
@@ -551,7 +565,7 @@ defineExpose({
           class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/20 border border-blue-500/40 text-blue-300 font-medium text-[11px]"
         >
           <Check class="w-3 h-3" />
-          {{ store.selectedEventIds.length }} begivenhed(er) valgt — tryk Ctrl+C for at kopiere
+          {{ L(`${store.selectedEventIds.length} begivenhed(er) valgt — tryk Ctrl+C for at kopiere`, `${store.selectedEventIds.length} event(s) selected — press Ctrl+C to copy`) }}
         </span>
         <span
           v-if="store.clipboard.events.length > 0"
@@ -559,7 +573,7 @@ defineExpose({
         >
           <Copy v-if="store.clipboard.mode === 'COPY'" class="w-3 h-3" />
           <Scissors v-else class="w-3 h-3" />
-          {{ store.clipboard.events.length }} i udklipsholder ({{ store.clipboard.events[0]?.title }})
+          {{ L(`${store.clipboard.events.length} i udklipsholder`, `${store.clipboard.events.length} in clipboard`) }} ({{ store.clipboard.events[0]?.title }})
         </span>
       </div>
 

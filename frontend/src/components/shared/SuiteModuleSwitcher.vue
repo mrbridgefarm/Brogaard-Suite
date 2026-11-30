@@ -5,12 +5,14 @@ import { useMailStore } from '../../stores/mailStore';
 import { useContactsStore } from '../../stores/contactsStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
 
 const suiteStore = useSuiteStore();
 const mailStore = useMailStore();
 const contactsStore = useContactsStore();
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
+const { L } = useI18n();
 </script>
 
 <template>
@@ -22,7 +24,7 @@ const { isMobile } = useViewport();
         suiteStore.connectionStatus === 'online'
           ? 'Online'
           : suiteStore.connectionStatus === 'mailcow_offline'
-            ? 'Mailcow svarer ikke'
+            ? L('Mailcow svarer ikke', 'Mailcow unreachable')
             : 'Offline'
       })`"
     >
@@ -42,7 +44,7 @@ const { isMobile } = useViewport();
     <!-- Segmenteret Modulskifter: Mail / Kalender / Kontakter (skjules på mobil/tablet hvor bundmenuen bruges) -->
     <nav
       v-if="!isMobile"
-      aria-label="Brogaard Suite Moduler"
+      :aria-label="L('Brogaard Suite Moduler', 'Brogaard Suite Modules')"
       class="flex items-center p-0.5 rounded-xl border text-xs transition shrink-0"
       :class="currentTheme.wallpaper ? 'bg-black/30 border-white/15' : 'bg-slate-950 border-slate-800'"
     >
@@ -79,11 +81,11 @@ const { isMobile } = useViewport();
             : 'text-slate-300/85 hover:text-white hover:bg-white/10'
         "
         :aria-current="suiteStore.activeModule === 'calendar' ? 'page' : undefined"
-        title="Kalender (Alt+2)"
+        :title="L('Kalender (Alt+2)', 'Calendar (Alt+2)')"
         @click="suiteStore.setActiveModule('calendar')"
       >
         <Calendar class="w-3.5 h-3.5 shrink-0" />
-        <span class="hidden sm:inline">Kalender</span>
+        <span class="hidden sm:inline">{{ L('Kalender', 'Calendar') }}</span>
       </button>
 
       <button
@@ -96,11 +98,11 @@ const { isMobile } = useViewport();
             : 'text-slate-300/85 hover:text-white hover:bg-white/10'
         "
         :aria-current="suiteStore.activeModule === 'contacts' ? 'page' : undefined"
-        :title="`Kontakter (Alt+3) — ${contactsStore.contacts.length} kontakter`"
+        :title="L(`Kontakter (Alt+3) — ${contactsStore.contacts.length} kontakter`, `Contacts (Alt+3) — ${contactsStore.contacts.length} contacts`)"
         @click="suiteStore.setActiveModule('contacts')"
       >
         <Users class="w-3.5 h-3.5 shrink-0" />
-        <span class="hidden sm:inline">Kontakter</span>
+        <span class="hidden sm:inline">{{ L('Kontakter', 'Contacts') }}</span>
       </button>
     </nav>
   </div>

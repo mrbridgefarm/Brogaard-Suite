@@ -1,4 +1,5 @@
 import { ref, computed } from 'vue';
+import { L } from '../i18n';
 
 export type ThemeId =
   | 'nordic-blue-hour'
@@ -16,7 +17,9 @@ export type ThemeId =
 export interface AppTheme {
   id: ThemeId;
   name: string;
+  nameEn: string;
   subtitle: string;
+  subtitleEn: string;
   wallpaper: string | null;
   swatch: string;
   accent: string;
@@ -35,7 +38,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'nordic-blue-hour',
     name: 'Nordisk Blå Time',
+    nameEn: 'Nordic Blue Hour',
     subtitle: 'Fjord i blå time',
+    subtitleEn: 'Fjord at blue hour',
     wallpaper: '/themes/nordic-blue-hour.jpg',
     swatch: '#4776ad',
     accent: '#4776ad',
@@ -52,7 +57,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'vesterhavet',
     name: 'Vesterhavet i Skumring',
+    nameEn: 'North Sea Dusk',
     subtitle: 'Klitter & varm horisont',
+    subtitleEn: 'Dunes & warm horizon',
     wallpaper: '/themes/vesterhavet.jpg',
     swatch: '#d19a66',
     accent: '#d19a66',
@@ -69,7 +76,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'nordic-forest',
     name: 'Nordisk Skov',
+    nameEn: 'Nordic Forest',
     subtitle: 'Granskov i morgentåge',
+    subtitleEn: 'Pine woods in morning mist',
     wallpaper: '/themes/nordic-forest.jpg',
     swatch: '#2f705e',
     accent: '#2f705e',
@@ -86,7 +95,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'arctic-night',
     name: 'Arktisk Nat',
+    nameEn: 'Arctic Night',
     subtitle: 'Fjeldsø & diskret nordlys',
+    subtitleEn: 'Mountain lake & subtle aurora',
     wallpaper: '/themes/arctic-night.jpg',
     swatch: '#2d7482',
     accent: '#2d7482',
@@ -103,7 +114,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'neon-80s',
     name: "80'er Neon",
+    nameEn: '80s Neon',
     subtitle: 'Synthwave & retro-gitter',
+    subtitleEn: 'Synthwave & retro grid',
     wallpaper: '/themes/neon-80s.svg',
     swatch: '#ec1c9c',
     accent: '#e11d91',
@@ -120,7 +133,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'cyberpunk-city',
     name: '3D Cyberpunk-by',
+    nameEn: '3D Cyberpunk City',
     subtitle: 'Neonlys & fremtidsby',
+    subtitleEn: 'Neon lights & futuristic skyline',
     wallpaper: '/themes/cyberpunk-city.jpg',
     swatch: '#06b6d4',
     accent: '#0891b2',
@@ -137,7 +152,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'vice-sunset',
     name: 'Vice City Skumring',
+    nameEn: 'Vice City Dusk',
     subtitle: '3D palmer & neon-solnedgang',
+    subtitleEn: '3D palms & neon sunset',
     wallpaper: '/themes/vice-sunset.jpg',
     swatch: '#fb7185',
     accent: '#e11d48',
@@ -154,7 +171,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'dark-3d-glass',
     name: 'Mørkt 3D-glas',
+    nameEn: 'Dark 3D Glass',
     subtitle: 'Abstrakt 3D-glas & lys',
+    subtitleEn: 'Abstract 3D glass & light',
     wallpaper: '/themes/dark-3d-glass.jpg',
     swatch: '#818cf8',
     accent: '#4f46e5',
@@ -171,7 +190,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'retro-supercar',
     name: 'Retro 3D-sportsvogn',
+    nameEn: 'Retro 3D Supercar',
     subtitle: "80'er superbil i neonnat",
+    subtitleEn: '80s supercar in neon night',
     wallpaper: '/themes/retro-supercar.jpg',
     swatch: '#ef4444',
     accent: '#dc2626',
@@ -188,7 +209,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'deep-space-3d',
     name: '3D Rummet',
+    nameEn: '3D Deep Space',
     subtitle: 'Planeter & kosmisk tåge',
+    subtitleEn: 'Planets & cosmic nebula',
     wallpaper: '/themes/deep-space-3d.jpg',
     swatch: '#f97316',
     accent: '#ea580c',
@@ -205,7 +228,9 @@ export const THEMES: AppTheme[] = [
   {
     id: 'classic-dark',
     name: 'Klassisk Mørk',
+    nameEn: 'Classic Dark',
     subtitle: 'Ren mørk uden baggrund',
+    subtitleEn: 'Clean dark surface without wallpaper',
     wallpaper: null,
     swatch: '#2563eb',
     accent: '#2563eb',
@@ -269,10 +294,20 @@ export function useTheme() {
     applyThemeToDocument(target);
   }
 
+  function getThemeName(theme: AppTheme): string {
+    return L(theme.name, theme.nameEn);
+  }
+
+  function getThemeSubtitle(theme: AppTheme): string {
+    return L(theme.subtitle, theme.subtitleEn);
+  }
+
   return {
     themes: THEMES,
     activeThemeId,
     currentTheme,
-    setTheme
+    setTheme,
+    getThemeName,
+    getThemeSubtitle
   };
 }

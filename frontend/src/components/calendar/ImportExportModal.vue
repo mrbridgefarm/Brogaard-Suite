@@ -9,8 +9,10 @@ import {
   AlertCircle
 } from 'lucide-vue-next';
 import { useCalendarStore } from '../../stores/calendarStore';
+import { useI18n } from '../../i18n';
 
 const store = useCalendarStore();
+const { L } = useI18n();
 
 const importTargetCalendarId = ref('');
 const exportTargetCalendarId = ref('ALL');
@@ -71,10 +73,10 @@ async function handleFileSelect(e: Event) {
     detectedEventCount.value = matches ? matches.length : 0;
 
     if (detectedEventCount.value === 0) {
-      errorMsg.value = 'Filen indeholder ingen gyldige VEVENT-begivenheder.';
+      errorMsg.value = L('Filen indeholder ingen gyldige VEVENT-begivenheder.', 'The file does not contain any valid VEVENT entries.');
     }
   } catch {
-    errorMsg.value = 'Kunne ikke læse den valgte .ics-fil.';
+    errorMsg.value = L('Kunne ikke læse den valgte .ics-fil.', 'Could not read the selected .ics file.');
   }
 }
 
@@ -90,7 +92,7 @@ async function handleImport() {
       store.isImportExportModalOpen = false;
     }
   } catch (err: any) {
-    errorMsg.value = err?.message || 'Import af .ics-fil mislykkedes.';
+    errorMsg.value = err?.message || L('Import af .ics-fil mislykkedes.', 'Failed to import .ics file.');
   } finally {
     isImporting.value = false;
   }
@@ -102,7 +104,7 @@ async function handleExport() {
   try {
     await store.exportCalendarIcs(exportTargetCalendarId.value);
   } catch (err: any) {
-    errorMsg.value = err?.message || 'Eksport af kalender mislykkedes.';
+    errorMsg.value = err?.message || L('Eksport af kalender mislykkedes.', 'Failed to export calendar.');
   } finally {
     isExporting.value = false;
   }
@@ -122,7 +124,7 @@ async function handleExport() {
           <div class="flex items-center gap-2">
             <FileSpreadsheet class="w-4 h-4 text-blue-400" />
             <h3 class="text-base font-bold text-slate-100">
-              Importér &amp; Eksportér Kalender (.ics)
+              {{ L('Importér & Eksportér Kalender (.ics)', 'Import & Export Calendar (.ics)') }}
             </h3>
           </div>
           <button
@@ -147,11 +149,11 @@ async function handleExport() {
           <form class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3.5" @submit.prevent="handleImport">
             <div class="flex items-center gap-2 font-bold text-slate-100 text-sm">
               <Upload class="w-4 h-4 text-emerald-400" />
-              <span>Importér .ics-fil til kalender</span>
+              <span>{{ L('Importér .ics-fil til kalender', 'Import .ics file to calendar') }}</span>
             </div>
 
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Vælg mål-kalender</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Vælg mål-kalender', 'Select target calendar') }}</label>
               <select
                 v-model="importTargetCalendarId"
                 required
@@ -168,18 +170,18 @@ async function handleExport() {
             </div>
 
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Vælg .ics-fil fra din computer</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Vælg .ics-fil fra din computer', 'Choose .ics file from your device') }}</label>
               <label class="w-full flex flex-col items-center justify-center px-4 py-4 rounded-xl border-2 border-dashed border-slate-700 hover:border-blue-500 bg-slate-900/60 cursor-pointer transition text-center">
                 <Upload class="w-5 h-5 text-slate-400 mb-1" />
                 <span v-if="!selectedFileName" class="text-slate-300 font-medium">
-                  Klik for at vælge en <code>.ics</code>-fil
+                  {{ L('Klik for at vælge en', 'Click to select an') }} <code>.ics</code>{{ L('-fil', ' file') }}
                 </span>
                 <span v-else class="text-emerald-300 font-semibold">
                   {{ selectedFileName }}
                 </span>
                 <span v-if="detectedEventCount > 0" class="inline-flex items-center gap-1 text-[11px] text-emerald-400 mt-1">
                   <CheckCircle2 class="w-3.5 h-3.5" />
-                  Fandt {{ detectedEventCount }} begivenhed(er) klar til import
+                  {{ L(`Fandt ${detectedEventCount} begivenhed(er) klar til import`, `Found ${detectedEventCount} event(s) ready to import`) }}
                 </span>
                 <input
                   type="file"
@@ -198,8 +200,8 @@ async function handleExport() {
               <Upload class="w-4 h-4" />
               {{
                 isImporting
-                  ? 'Importerer begivenheder...'
-                  : `Importér ${detectedEventCount > 0 ? detectedEventCount : ''} begivenhed(er)`
+                  ? L('Importerer begivenheder...', 'Importing events...')
+                  : L(`Importér ${detectedEventCount > 0 ? detectedEventCount : ''} begivenhed(er)`, `Import ${detectedEventCount > 0 ? detectedEventCount + ' ' : ''}event(s)`)
               }}
             </button>
           </form>
@@ -208,11 +210,11 @@ async function handleExport() {
           <div class="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3.5">
             <div class="flex items-center gap-2 font-bold text-slate-100 text-sm">
               <Download class="w-4 h-4 text-blue-400" />
-              <span>Eksportér kalender til .ics-fil</span>
+              <span>{{ L('Eksportér kalender til .ics-fil', 'Export calendar to .ics file') }}</span>
             </div>
 
             <div>
-              <label class="block text-slate-400 font-medium mb-1">Vælg kalender der skal eksporteres</label>
+              <label class="block text-slate-400 font-medium mb-1">{{ L('Vælg kalender der skal eksporteres', 'Select calendar to export') }}</label>
               <select
                 v-model="exportTargetCalendarId"
                 class="w-full px-3 py-2 bg-slate-900 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
@@ -224,10 +226,10 @@ async function handleExport() {
                 >
                   {{ cal.name }}
                 </option>
-                <option value="ALL">Alle synlige kalendere samlet</option>
+                <option value="ALL">{{ L('Alle synlige kalendere samlet', 'All visible calendars combined') }}</option>
               </select>
               <p class="text-[11px] text-slate-400 mt-1.5">
-                Indeholder <strong>{{ exportEventCount }}</strong> begivenhed(er).
+                {{ L('Indeholder', 'Contains') }} <strong>{{ exportEventCount }}</strong> {{ L('begivenhed(er).', 'event(s).') }}
               </p>
             </div>
 
@@ -238,7 +240,7 @@ async function handleExport() {
               @click="handleExport"
             >
               <Download class="w-4 h-4" />
-              {{ isExporting ? 'Genererer .ics-fil...' : 'Download .ics-fil' }}
+              {{ isExporting ? L('Genererer .ics-fil...', 'Generating .ics file...') : L('Download .ics-fil', 'Download .ics file') }}
             </button>
           </div>
         </div>
@@ -249,7 +251,7 @@ async function handleExport() {
             class="px-4 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
             @click="store.isImportExportModalOpen = false"
           >
-            Luk
+            {{ L('Luk', 'Close') }}
           </button>
         </div>
       </div>

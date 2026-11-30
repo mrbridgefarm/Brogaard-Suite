@@ -22,9 +22,11 @@ import {
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
 import { useSuiteStore } from '../../stores/suiteStore';
+import { useI18n } from '../../i18n';
 
 const store = useMailStore();
 const suiteStore = useSuiteStore();
+const { L } = useI18n();
 
 const selectedMessages = computed(() => {
   const idSet = new Set(store.selectedMessageIds);
@@ -84,7 +86,7 @@ function handleCreateCalendarEvent() {
       <!-- Hvis højreklikket på en besked -->
       <template v-if="store.contextMenu.targetMessage">
         <div class="px-3 py-1.5 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
-          {{ selectedMessages.length > 1 ? `${selectedMessages.length} e-mails valgt` : store.contextMenu.targetMessage.subject }}
+          {{ selectedMessages.length > 1 ? L(`${selectedMessages.length} e-mails valgt`, `${selectedMessages.length} emails selected`) : store.contextMenu.targetMessage.subject }}
         </div>
 
         <button
@@ -94,7 +96,7 @@ function handleCreateCalendarEvent() {
           @click="handleEditDraft"
         >
           <span class="flex items-center gap-2">
-            <Pencil class="w-3.5 h-3.5 text-amber-400" /> Redigér kladde...
+            <Pencil class="w-3.5 h-3.5 text-amber-400" /> {{ L('Redigér kladde...', 'Edit draft...') }}
           </span>
         </button>
 
@@ -104,7 +106,7 @@ function handleCreateCalendarEvent() {
           @click="handleReply('REPLY')"
         >
           <span class="flex items-center gap-2">
-            <Reply class="w-3.5 h-3.5 text-blue-400" /> Besvar
+            <Reply class="w-3.5 h-3.5 text-blue-400" /> {{ L('Besvar', 'Reply') }}
           </span>
         </button>
 
@@ -114,7 +116,7 @@ function handleCreateCalendarEvent() {
           @click="handleReply('REPLY_ALL')"
         >
           <span class="flex items-center gap-2">
-            <ReplyAll class="w-3.5 h-3.5 text-blue-400" /> Besvar alle
+            <ReplyAll class="w-3.5 h-3.5 text-blue-400" /> {{ L('Besvar alle', 'Reply all') }}
           </span>
         </button>
 
@@ -124,7 +126,7 @@ function handleCreateCalendarEvent() {
           @click="handleReply('FORWARD')"
         >
           <span class="flex items-center gap-2">
-            <Forward class="w-3.5 h-3.5 text-emerald-400" /> Videresend
+            <Forward class="w-3.5 h-3.5 text-emerald-400" /> {{ L('Videresend', 'Forward') }}
           </span>
         </button>
 
@@ -136,7 +138,7 @@ function handleCreateCalendarEvent() {
           @click="handleCreateCalendarEvent"
         >
           <span class="flex items-center gap-2">
-            <CalendarPlus class="w-3.5 h-3.5 text-sky-400" /> Opret kalenderaftale...
+            <CalendarPlus class="w-3.5 h-3.5 text-sky-400" /> {{ L('Opret kalenderaftale...', 'Create calendar event...') }}
           </span>
         </button>
 
@@ -147,7 +149,7 @@ function handleCreateCalendarEvent() {
           @click="handleSaveSender"
         >
           <span class="flex items-center gap-2">
-            <UserPlus class="w-3.5 h-3.5 text-emerald-400" /> Gem afsender i kontakter
+            <UserPlus class="w-3.5 h-3.5 text-emerald-400" /> {{ L('Gem afsender i kontakter', 'Save sender to contacts') }}
           </span>
         </button>
 
@@ -157,7 +159,7 @@ function handleCreateCalendarEvent() {
           @click="store.copyOrCutSelection('COPY', selectedMessages); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <Copy class="w-3.5 h-3.5 text-emerald-400" /> Kopiér til mappe
+            <Copy class="w-3.5 h-3.5 text-emerald-400" /> {{ L('Kopiér til mappe', 'Copy to folder') }}
           </span>
           <kbd class="text-[10px] text-slate-400">Ctrl+C</kbd>
         </button>
@@ -168,7 +170,7 @@ function handleCreateCalendarEvent() {
           @click="store.copyOrCutSelection('CUT', selectedMessages); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <Scissors class="w-3.5 h-3.5 text-amber-400" /> Klip (flyt til mappe)
+            <Scissors class="w-3.5 h-3.5 text-amber-400" /> {{ L('Klip (flyt til mappe)', 'Cut (move to folder)') }}
           </span>
           <kbd class="text-[10px] text-slate-400">Ctrl+X</kbd>
         </button>
@@ -179,7 +181,7 @@ function handleCreateCalendarEvent() {
           @click="store.toggleSeenForMessages(selectedMessages); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <MailOpen class="w-3.5 h-3.5 text-blue-400" /> Skift læst / ulæst
+            <MailOpen class="w-3.5 h-3.5 text-blue-400" /> {{ L('Skift læst / ulæst', 'Toggle read / unread') }}
           </span>
         </button>
 
@@ -189,7 +191,7 @@ function handleCreateCalendarEvent() {
           @click="store.toggleFlaggedForMessages(selectedMessages); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <Star class="w-3.5 h-3.5 text-amber-400" /> Skift stjernemarkering
+            <Star class="w-3.5 h-3.5 text-amber-400" /> {{ L('Skift stjernemarkering', 'Toggle star') }}
           </span>
         </button>
 
@@ -199,12 +201,12 @@ function handleCreateCalendarEvent() {
           @click="store.openSieveModal(store.contextMenu.targetMessage); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <Filter class="w-3.5 h-3.5 text-purple-400" /> Opret Sieve-filter fra mail...
+            <Filter class="w-3.5 h-3.5 text-purple-400" /> {{ L('Opret Sieve-filter fra mail...', 'Create Sieve filter from email...') }}
           </span>
         </button>
 
         <div v-if="otherFolders.length > 0" class="px-3 py-1 text-[10px] font-semibold uppercase text-slate-500">
-          Flyt direkte til:
+          {{ L('Flyt direkte til:', 'Move directly to:') }}
         </div>
         <div class="max-h-24 overflow-y-auto border-b border-slate-800 mb-1">
           <button
@@ -215,7 +217,7 @@ function handleCreateCalendarEvent() {
             @click="store.moveMessagesToFolder(selectedMessages, f.path); store.closeContextMenu()"
           >
             <FolderInput class="w-3 h-3 text-slate-400 shrink-0" />
-            <span class="truncate">{{ f.name }}</span>
+            <span class="truncate">{{ store.getFolderDisplayName(f.path) }}</span>
           </button>
         </div>
 
@@ -227,7 +229,7 @@ function handleCreateCalendarEvent() {
           <span class="flex items-center gap-2">
             <ShieldCheck v-if="store.activeFolder?.specialUse === 'junk'" class="w-3.5 h-3.5 text-emerald-400" />
             <ShieldAlert v-else class="w-3.5 h-3.5 text-orange-400" />
-            {{ store.activeFolder?.specialUse === 'junk' ? 'Ikke spam (Flyt til Indbakke)' : 'Markér som Spam (Rspamd)' }}
+            {{ store.activeFolder?.specialUse === 'junk' ? L('Ikke spam (Flyt til Indbakke)', 'Not spam (Move to Inbox)') : L('Markér som Spam (Rspamd)', 'Mark as Spam (Rspamd)') }}
           </span>
         </button>
 
@@ -238,7 +240,7 @@ function handleCreateCalendarEvent() {
           @click="store.deleteSelectedMessages(selectedMessages); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <Trash2 class="w-3.5 h-3.5" /> Flyt til papirkurv
+            <Trash2 class="w-3.5 h-3.5" /> {{ L('Flyt til papirkurv', 'Move to Trash') }}
           </span>
           <kbd class="text-[10px] text-rose-400">Del</kbd>
         </button>
@@ -249,7 +251,7 @@ function handleCreateCalendarEvent() {
           @click="store.deleteSelectedMessages(selectedMessages, true); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <XCircle class="w-3.5 h-3.5 text-rose-400" /> Slet permanent
+            <XCircle class="w-3.5 h-3.5 text-rose-400" /> {{ L('Slet permanent', 'Delete permanently') }}
           </span>
           <kbd class="text-[10px] text-rose-400">Shift+Del</kbd>
         </button>
@@ -258,7 +260,7 @@ function handleCreateCalendarEvent() {
       <!-- Hvis højreklikket på en mappe i sidepanelet -->
       <template v-else-if="store.contextMenu.targetFolder">
         <div class="px-3 py-1.5 border-b border-slate-800 text-[11px] font-semibold text-slate-400 truncate">
-          Mappe: {{ store.contextMenu.targetFolder.name }}
+          {{ L('Mappe', 'Folder') }}: {{ store.getFolderDisplayName(store.contextMenu.targetFolder.path) }}
         </div>
 
         <button
@@ -267,7 +269,7 @@ function handleCreateCalendarEvent() {
           @click="store.markFolderAllAsRead(store.contextMenu.targetFolder.path); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <MailOpen class="w-3.5 h-3.5 text-blue-400" /> Markér alle som læst
+            <MailOpen class="w-3.5 h-3.5 text-blue-400" /> {{ L('Markér alle som læst', 'Mark all as read') }}
           </span>
           <span
             v-if="store.contextMenu.targetFolder.unreadMessages > 0"
@@ -289,7 +291,7 @@ function handleCreateCalendarEvent() {
         >
           <span class="flex items-center gap-2">
             <Trash2 class="w-3.5 h-3.5 text-rose-400" />
-            {{ store.contextMenu.targetFolder.specialUse === 'trash' ? 'Tøm papirkurv' : 'Tøm spam' }}
+            {{ store.contextMenu.targetFolder.specialUse === 'trash' ? L('Tøm papirkurv', 'Empty Trash') : L('Tøm spam', 'Empty Spam') }}
           </span>
         </button>
 
@@ -300,7 +302,7 @@ function handleCreateCalendarEvent() {
           @click="store.pasteClipboardToFolder(store.contextMenu.targetFolder.path); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <ClipboardPaste class="w-3.5 h-3.5 text-emerald-400" /> Indsæt her ({{ store.clipboard.messages.length }})
+            <ClipboardPaste class="w-3.5 h-3.5 text-emerald-400" /> {{ L('Indsæt her', 'Paste here') }} ({{ store.clipboard.messages.length }})
           </span>
           <kbd class="text-[10px] text-slate-400">Ctrl+V</kbd>
         </button>
@@ -312,7 +314,7 @@ function handleCreateCalendarEvent() {
           @click="store.triggerUndo(); store.closeContextMenu()"
         >
           <span class="flex items-center gap-2">
-            <Undo2 class="w-3.5 h-3.5 text-blue-400" /> Fortryd seneste
+            <Undo2 class="w-3.5 h-3.5 text-blue-400" /> {{ L('Fortryd seneste', 'Undo last action') }}
           </span>
           <kbd class="text-[10px] text-slate-400">Ctrl+Z</kbd>
         </button>

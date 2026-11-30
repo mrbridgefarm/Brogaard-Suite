@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
+import { L, dateLocale } from '../i18n';
 import { db, purgeExpiredTrash } from '../db/database';
 import { useSuiteStore } from './suiteStore';
 import { useContactsStore } from './contactsStore';
@@ -230,8 +231,8 @@ export const useCalendarStore = defineStore('calendar', () => {
         url: 'builtin://contact-birthdays',
         name:
           contactsStore.contactsWithAnniversariesCount > 0
-            ? 'Fødselsdage & Mærkedage (Kontakter)'
-            : 'Fødselsdage (Kontakter)',
+            ? L('Fødselsdage & Mærkedage (Kontakter)', 'Birthdays & Anniversaries (Contacts)')
+            : L('Fødselsdage (Kontakter)', 'Birthdays (Contacts)'),
         color: customColor,
         serverColor: defaultColor,
         localColorOverride: customColor !== defaultColor ? customColor : null,
@@ -239,7 +240,7 @@ export const useCalendarStore = defineStore('calendar', () => {
         isShared: false,
         isSubscribed: true,
         visible: showContactBirthdays.value,
-        owner: 'Brogaard Kontakter'
+        owner: L('Brogaard Kontakter', 'Brogaard Contacts')
       };
     }
     return calendars.value.find((c) => c.id === calId);
@@ -327,17 +328,19 @@ export const useCalendarStore = defineStore('calendar', () => {
         const endYmd = addDaysToDateOnly(startYmd, 1);
         const diffYears = y - originYear;
         const yearsSuffix =
-          originYear >= 1900 && diffYears > 0 && diffYears <= 130 ? ` (${diffYears} år)` : '';
+          originYear >= 1900 && diffYears > 0 && diffYears <= 130
+            ? ` (${diffYears} ${L('år', 'yrs')})`
+            : '';
 
         const title =
           kindKey === 'birthday'
             ? `${icon} ${displayFirstName}${yearsSuffix}`
-            : `${icon} ${displayFirstName} – ${customLabel || 'Bryllupsdag'}${yearsSuffix}`;
+            : `${icon} ${displayFirstName} – ${customLabel || L('Bryllupsdag', 'Anniversary')}${yearsSuffix}`;
 
         const description =
           kindKey === 'birthday'
-            ? `Fødselsdag for ${fullName} (fra Brogaard Kontakter)`
-            : `${customLabel || 'Bryllupsdag'} for ${fullName} (fra Brogaard Kontakter)`;
+            ? L(`Fødselsdag for ${fullName} (fra Brogaard Kontakter)`, `Birthday for ${fullName} (from Brogaard Contacts)`)
+            : L(`${customLabel || 'Bryllupsdag'} for ${fullName} (fra Brogaard Kontakter)`, `${customLabel || 'Anniversary'} for ${fullName} (from Brogaard Contacts)`);
 
         result.push({
           id: `${BIRTHDAY_CALENDAR_ID}::${kindKey}::${contactUid}::${y}`,
@@ -503,11 +506,18 @@ export const useCalendarStore = defineStore('calendar', () => {
     localStorage.setItem(AUTO_REFRESH_KEY, String(minutes));
     setupAutoRefreshTimer();
     if (minutes === 0) {
-      notify('Auto-opdatering slået fra', 'Kalendere opdateres nu kun ved manuelt klik.', 'info');
+      notify(
+        L('Auto-opdatering slået fra', 'Auto-refresh disabled'),
+        L('Kalendere opdateres nu kun ved manuelt klik.', 'Calendars now refresh manually only.'),
+        'info'
+      );
     } else {
       notify(
-        'Auto-opdatering aktiv',
-        `Synkroniserer automatisk kalendere hvert ${minutes}. minut.`,
+        L('Auto-opdatering aktiv', 'Auto-refresh active'),
+        L(
+          `Synkroniserer automatisk kalendere hvert ${minutes}. minut.`,
+          `Automatically syncing calendars every ${minutes} min.`
+        ),
         'success'
       );
     }
@@ -639,7 +649,7 @@ export const useCalendarStore = defineStore('calendar', () => {
       events.value = res.events;
       lastSyncedAt.value = res.syncedAt;
     } catch (err: any) {
-      publicShareError.value = err?.message || 'Kunne ikke indlæse den delte kalender.';
+      publicShareError.value = err?.message || L('Kunne ikke indlæse den delte kalender.', 'Could not load the shared calendar.');
     } finally {
       isSyncing.value = false;
     }
@@ -713,14 +723,22 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (session.value.mode === 'PUBLIC_SHARE' && session.value.shareToken) {
       await loadPublicSharedCalendar(session.value.shareToken);
       if (!silent && !publicShareError.value) {
-        notify('Delt kalender opdateret', 'Hentede nyeste begivenheder.', 'success');
+        notify(
+          L('Delt kalender opdateret', 'Shared calendar updated'),
+          L('Hentede nyeste begivenheder.', 'Fetched latest events.'),
+          'success'
+        );
       }
       return;
     }
 
     if (!suiteStore.browserOnline) {
       if (!silent) {
-        notify('Ingen internetforbindelse', 'Synkronisering venter til du er online igen.', 'warning');
+        notify(
+          L('Ingen internetforbindelse', 'No internet connection'),
+          L('Synkronisering venter til du er online igen.', 'Sync will resume when you are online again.'),
+          'warning'
+        );
       }
       return;
     }
@@ -813,12 +831,20 @@ export const useCalendarStore = defineStore('calendar', () => {
       suiteStore.reportMailcowStatus(true);
 
       if (!silent) {
-        notify('Kalendere synkroniseret', `Hentede ${plainEvents.length} begivenheder fra serveren.`, 'success');
+        notify(
+          L('Kalendere synkroniseret', 'Calendars synced'),
+          L(`Hentede ${plainEvents.length} begivenheder fra serveren.`, `Fetched ${plainEvents.length} events from the server.`),
+          'success'
+        );
       }
     } catch (err: any) {
       suiteStore.reportMailcowStatus(false);
       if (!silent) {
-        notify('Synkroniseringsfejl', err?.message || 'Kunne ikke kontakte CalDAV-serveren.', 'error');
+        notify(
+          L('Synkroniseringsfejl', 'Sync error'),
+          err?.message || L('Kunne ikke kontakte CalDAV-serveren.', 'Could not reach the CalDAV server.'),
+          'error'
+        );
       }
     } finally {
       isSyncing.value = false;
@@ -835,7 +861,11 @@ export const useCalendarStore = defineStore('calendar', () => {
   async function importIcsFile(calendarId: string, icsContent: string): Promise<number> {
     if (!session.value || session.value.mode !== 'CALDAV') return 0;
     if (isCalendarReadOnly(calendarId)) {
-      notify('Skrivebeskyttet kalender', 'Vælg en skrivbar kalender til import.', 'error');
+      notify(
+        L('Skrivebeskyttet kalender', 'Read-only calendar'),
+        L('Vælg en skrivbar kalender til import.', 'Choose a writable calendar for import.'),
+        'error'
+      );
       return 0;
     }
 
@@ -851,8 +881,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     }
     await db.events.bulkPut(plainImported);
     notify(
-      'Import gennemført!',
-      `Importerede ${res.importedCount} begivenhed(er) til kalenderen.`,
+      L('Import gennemført!', 'Import completed!'),
+      L(
+        `Importerede ${res.importedCount} begivenhed(er) til kalenderen.`,
+        `Imported ${res.importedCount} event(s) into the calendar.`
+      ),
       'success'
     );
     return res.importedCount;
@@ -864,13 +897,16 @@ export const useCalendarStore = defineStore('calendar', () => {
       ? clonePlain(visibleEvents.value)
       : clonePlain(events.value.filter((e) => e.calendarId === calendarIdOrAll));
     const calName = isAll
-      ? 'Alle-Kalendere'
-      : getCalendarById(calendarIdOrAll)?.name || 'Kalender';
+      ? L('Alle-Kalendere', 'All-Calendars')
+      : getCalendarById(calendarIdOrAll)?.name || L('Kalender', 'Calendar');
 
     if (targetEvents.length === 0) {
       notify(
-        'Ingen begivenheder',
-        'Den valgte kalender indeholder ingen begivenheder at eksportere.',
+        L('Ingen begivenheder', 'No events'),
+        L(
+          'Den valgte kalender indeholder ingen begivenheder at eksportere.',
+          'The selected calendar contains no events to export.'
+        ),
         'warning'
       );
       return;
@@ -890,8 +926,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     URL.revokeObjectURL(url);
 
     notify(
-      'Kalender eksporteret (.ics)',
-      `Downloadede ${targetEvents.length} begivenhed(er) fra "${calName}".`,
+      L('Kalender eksporteret (.ics)', 'Calendar exported (.ics)'),
+      L(
+        `Downloadede ${targetEvents.length} begivenhed(er) fra "${calName}".`,
+        `Downloaded ${targetEvents.length} event(s) from "${calName}".`
+      ),
       'success'
     );
   }
@@ -1022,7 +1061,11 @@ export const useCalendarStore = defineStore('calendar', () => {
   ): Promise<CalendarSource | null> {
     if (isPublicShareMode.value || session.value?.mode !== 'CALDAV') return null;
     if (!isOnline.value) {
-      notify('Offline', 'Du skal være online for at tilføje en delt kalender.', 'warning');
+      notify(
+        L('Offline', 'Offline'),
+        L('Du skal være online for at tilføje en delt kalender.', 'You must be online to add a shared calendar.'),
+        'warning'
+      );
       return null;
     }
 
@@ -1073,13 +1116,16 @@ export const useCalendarStore = defineStore('calendar', () => {
       }
 
       notify(
-        'Delt kalender tilføjet!',
-        `"${newCal.name}" er nu tilføjet (${newCal.readOnly ? 'Kun læsning' : 'Læs & Skriv'}).`,
+        L('Delt kalender tilføjet!', 'Shared calendar added!'),
+        L(
+          `"${newCal.name}" er nu tilføjet (${newCal.readOnly ? 'Kun læsning' : 'Læs & Skriv'}).`,
+          `"${newCal.name}" has been added (${newCal.readOnly ? 'Read only' : 'Read & Write'}).`
+        ),
         'success'
       );
       return newCal;
     } catch (err: any) {
-      notify('Kunne ikke tilføje delt kalender', err?.message || String(err), 'error', 7000);
+      notify(L('Kunne ikke tilføje delt kalender', 'Could not add shared calendar'), err?.message || String(err), 'error', 7000);
       return null;
     }
   }
@@ -1092,7 +1138,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (session.value?.mode !== 'CALDAV') return null;
     const cal = getCalendarById(params.calendarId);
     if (!cal || cal.isShared || cal.isSubscribed || cal.id.startsWith('sub::')) {
-      notify('Ugyldig kalender', 'Vælg en af dine egne kalendere for at dele med en bruger.', 'warning');
+      notify(
+        L('Ugyldig kalender', 'Invalid calendar'),
+        L('Vælg en af dine egne kalendere for at dele med en bruger.', 'Choose one of your own calendars to share with a user.'),
+        'warning'
+      );
       return null;
     }
 
@@ -1119,16 +1169,26 @@ export const useCalendarStore = defineStore('calendar', () => {
       } else {
         userShares.value.unshift(saved);
       }
+      const permDa = saved.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning';
+      const permEn = saved.permission === 'write' ? 'Read & Write' : 'Read only';
       notify(
-        saved.source === 'sogo' ? 'Kalender delt direkte i SOGo!' : 'Kalender delt!',
         saved.source === 'sogo'
-          ? `"${cal.name}" er nu delt i Mailcow/SOGo med ${saved.recipientEmail} (${saved.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning'}).`
-          : `"${cal.name}" er nu delt med ${saved.recipientEmail} (${saved.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning'}).`,
+          ? L('Kalender delt direkte i SOGo!', 'Calendar shared directly in SOGo!')
+          : L('Kalender delt!', 'Calendar shared!'),
+        saved.source === 'sogo'
+          ? L(
+              `"${cal.name}" er nu delt i Mailcow/SOGo med ${saved.recipientEmail} (${permDa}).`,
+              `"${cal.name}" is now shared in Mailcow/SOGo with ${saved.recipientEmail} (${permEn}).`
+            )
+          : L(
+              `"${cal.name}" er nu delt med ${saved.recipientEmail} (${permDa}).`,
+              `"${cal.name}" is now shared with ${saved.recipientEmail} (${permEn}).`
+            ),
         'success'
       );
       return saved;
     } catch (err: any) {
-      notify('Kunne ikke dele kalenderen', err?.message || String(err), 'error');
+      notify(L('Kunne ikke dele kalenderen', 'Could not share calendar'), err?.message || String(err), 'error');
       return null;
     }
   }
@@ -1153,14 +1213,21 @@ export const useCalendarStore = defineStore('calendar', () => {
       if (idx >= 0) {
         userShares.value[idx] = { ...userShares.value[idx], ...updated };
       }
+      const permDa = updated.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning';
+      const permEn = updated.permission === 'write' ? 'Read & Write' : 'Read only';
       notify(
-        updated.source === 'sogo' ? 'Rettighed opdateret i SOGo' : 'Rettighed opdateret',
-        `${updated.recipientEmail} har nu adgang: ${updated.permission === 'write' ? 'Læs & Skriv' : 'Kun læsning'}.`,
+        updated.source === 'sogo'
+          ? L('Rettighed opdateret i SOGo', 'Permission updated in SOGo')
+          : L('Rettighed opdateret', 'Permission updated'),
+        L(
+          `${updated.recipientEmail} har nu adgang: ${permDa}.`,
+          `${updated.recipientEmail} now has access: ${permEn}.`
+        ),
         'success'
       );
       return true;
     } catch (err: any) {
-      notify('Kunne ikke ændre rettighed', err?.message || String(err), 'error');
+      notify(L('Kunne ikke ændre rettighed', 'Could not change permission'), err?.message || String(err), 'error');
       return false;
     }
   }
@@ -1173,12 +1240,14 @@ export const useCalendarStore = defineStore('calendar', () => {
       isLoadingUserShares.value = false;
       userShares.value = userShares.value.filter((s) => s.id !== shareId);
       notify(
-        shareId.startsWith('sogo::') ? 'Adgang tilbagekaldt i SOGo' : 'Adgang tilbagekaldt',
-        'Brugeren har ikke længere adgang til denne delte kalender.',
+        shareId.startsWith('sogo::')
+          ? L('Adgang tilbagekaldt i SOGo', 'Access revoked in SOGo')
+          : L('Adgang tilbagekaldt', 'Access revoked'),
+        L('Brugeren har ikke længere adgang til denne delte kalender.', 'The user no longer has access to this shared calendar.'),
         'info'
       );
     } catch (err: any) {
-      notify('Fejl ved tilbagekaldelse', err?.message || String(err), 'error');
+      notify(L('Fejl ved tilbagekaldelse', 'Error revoking access'), err?.message || String(err), 'error');
     }
   }
 
@@ -1190,7 +1259,7 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (session.value?.mode !== 'CALDAV') return null;
     const selectedCals = calendars.value.filter((c) => params.calendarIds.includes(c.id));
     if (selectedCals.length === 0) {
-      notify('Vælg kalender', 'Vælg mindst én kalender, som skal deles.', 'warning');
+      notify(L('Vælg kalender', 'Select calendar'), L('Vælg mindst én kalender, som skal deles.', 'Select at least one calendar to share.'), 'warning');
       return null;
     }
 
@@ -1203,13 +1272,13 @@ export const useCalendarStore = defineStore('calendar', () => {
       });
       shares.value.unshift(created);
       notify(
-        'Delingslink oprettet',
-        'Du kan nu kopiere linket og sende det til 3. part.',
+        L('Delingslink oprettet', 'Share link created'),
+        L('Du kan nu kopiere linket og sende det til 3. part.', 'You can now copy the link and share it with others.'),
         'success'
       );
       return created;
     } catch (err: any) {
-      notify('Kunne ikke oprette delingslink', err?.message || String(err), 'error');
+      notify(L('Kunne ikke oprette delingslink', 'Could not create share link'), err?.message || String(err), 'error');
       return null;
     }
   }
@@ -1220,12 +1289,12 @@ export const useCalendarStore = defineStore('calendar', () => {
       await apiDeleteShare(token);
       shares.value = shares.value.filter((s) => s.token !== token);
       notify(
-        'Delingslink slettet',
-        'Linket er nu deaktiveret og kan ikke længere tilgås.',
+        L('Delingslink slettet', 'Share link deleted'),
+        L('Linket er nu deaktiveret og kan ikke længere tilgås.', 'The link is now deactivated and can no longer be accessed.'),
         'info'
       );
     } catch (err: any) {
-      notify('Fejl ved sletning af link', err?.message || String(err), 'error');
+      notify(L('Fejl ved sletning af link', 'Error deleting link'), err?.message || String(err), 'error');
     }
   }
 
@@ -1294,13 +1363,13 @@ export const useCalendarStore = defineStore('calendar', () => {
             err instanceof TypeError || /Failed to fetch|NetworkError/i.test(msg);
           if (isNetworkError) {
             notify(
-              'Ændring venter på forbindelse',
-              'Gemmes lokalt og sendes til Mailcow, når serveren kan nås.',
+              L('Ændring venter på forbindelse', 'Change waiting for connection'),
+              L('Gemmes lokalt og sendes til Mailcow, når serveren kan nås.', 'Saved locally and will be sent to Mailcow once reachable.'),
               'warning'
             );
             break;
           }
-          notify('Mailcow afviste ændringen', msg, 'error', 9000);
+          notify(L('Mailcow afviste ændringen', 'Mailcow rejected the change'), msg, 'error', 9000);
           if (item.id !== undefined) {
             await db.syncQueue.delete(item.id);
           }
@@ -1404,8 +1473,8 @@ export const useCalendarStore = defineStore('calendar', () => {
         await db.calendars.put(clonePlain(target)).catch(() => {});
       } catch (err: any) {
         notify(
-          'Kunne ikke synke farve til server',
-          err?.message || 'Farven blev gemt lokalt.',
+          L('Kunne ikke synke farve til server', 'Could not sync color to server'),
+          err?.message || L('Farven blev gemt lokalt.', 'Color was saved locally.'),
           'warning'
         );
       }
@@ -1452,7 +1521,7 @@ export const useCalendarStore = defineStore('calendar', () => {
           renameOnServer: wantServerRename
         });
       } catch (err: any) {
-        notify('Kunne ikke omdøbe kalender', err?.message || String(err), 'error');
+        notify(L('Kunne ikke omdøbe kalender', 'Could not rename calendar'), err?.message || String(err), 'error');
         return false;
       }
 
@@ -1465,8 +1534,11 @@ export const useCalendarStore = defineStore('calendar', () => {
         cal.name = trimmed;
         cal.localNameOverride = null;
         notify(
-          'Kalender omdøbt',
-          `"${trimmed}" er nu gemt både i Brogaard Suite og på Mailcow/SOGo.`,
+          L('Kalender omdøbt', 'Calendar renamed'),
+          L(
+            `"${trimmed}" er nu gemt både i Brogaard Suite og på Mailcow/SOGo.`,
+            `"${trimmed}" is now saved in both Brogaard Suite and Mailcow/SOGo.`
+          ),
           'success'
         );
       } else if (trimmed) {
@@ -1475,14 +1547,20 @@ export const useCalendarStore = defineStore('calendar', () => {
         cal.name = trimmed;
         if (wantServerRename && res.fallbackReason) {
           notify(
-            'Alias-navn gemt',
-            `Serveren tillod ikke direkte omdøbning, så "${trimmed}" er gemt som dit alias-navn på alle enheder.`,
+            L('Alias-navn gemt', 'Alias name saved'),
+            L(
+              `Serveren tillod ikke direkte omdøbning, så "${trimmed}" er gemt som dit alias-navn på alle enheder.`,
+              `The server did not allow direct renaming, so "${trimmed}" was saved as your alias across all devices.`
+            ),
             'info'
           );
         } else {
           notify(
-            'Alias-navn gemt',
-            `Kalenderen vises nu som "${trimmed}" på alle dine enheder.`,
+            L('Alias-navn gemt', 'Alias name saved'),
+            L(
+              `Kalenderen vises nu som "${trimmed}" på alle dine enheder.`,
+              `The calendar will now display as "${trimmed}" on all your devices.`
+            ),
             'success'
           );
         }
@@ -1493,7 +1571,11 @@ export const useCalendarStore = defineStore('calendar', () => {
         delete overrides[cal.url.toLowerCase()];
         cal.localNameOverride = null;
         cal.name = cal.serverName;
-        notify('Originalt navn gendannet', `Kalenderen vises nu igen som "${cal.name}".`, 'info');
+        notify(
+          L('Originalt navn gendannet', 'Original name restored'),
+          L(`Kalenderen vises nu igen som "${cal.name}".`, `The calendar now displays as "${cal.name}" again.`),
+          'info'
+        );
       }
     } else {
       if (trimmed) {
@@ -1508,7 +1590,11 @@ export const useCalendarStore = defineStore('calendar', () => {
         cal.localNameOverride = null;
         cal.name = cal.serverName;
       }
-      notify('Navn gemt lokalt', 'Ændringen gemmes lokalt, da du er offline.', 'warning');
+      notify(
+        L('Navn gemt lokalt', 'Name saved locally'),
+        L('Ændringen gemmes lokalt, da du er offline.', 'Saved locally because you are offline.'),
+        'warning'
+      );
     }
 
     saveNameOverrides(overrides);
@@ -1560,12 +1646,16 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (isPublicShareMode.value) return;
     const last = undoStack.value.pop();
     if (!last) {
-      notify('Intet at fortryde', 'Fortryd-historikken er tom.', 'info');
+      notify(
+        L('Intet at fortryde', 'Nothing to undo'),
+        L('Fortryd-historikken er tom.', 'Undo history is empty.'),
+        'info'
+      );
       return;
     }
     clearUndoTimer(last.id);
     await last.undo();
-    notify('Handling fortrudt (Ctrl+Z)', last.label, 'success');
+    notify(L('Handling fortrudt (Ctrl+Z)', 'Action undone (Ctrl+Z)'), last.label, 'success');
   }
 
   async function saveEvent(
@@ -1579,8 +1669,11 @@ export const useCalendarStore = defineStore('calendar', () => {
   ): Promise<CalendarEvent | null> {
     if (isPublicShareMode.value || isCalendarReadOnly(eventInput.calendarId)) {
       notify(
-        'Skrivebeskyttet kalender (Read-Only)',
-        'Du kan ikke oprette eller redigere begivenheder i en skrivebeskyttet kalender.',
+        L('Skrivebeskyttet kalender (Read-Only)', 'Read-Only Calendar'),
+        L(
+          'Du kan ikke oprette eller redigere begivenheder i en skrivebeskyttet kalender.',
+          'You cannot create or edit events in a read-only calendar.'
+        ),
         'error'
       );
       return null;
@@ -1596,7 +1689,7 @@ export const useCalendarStore = defineStore('calendar', () => {
       id,
       uid,
       calendarId: eventInput.calendarId,
-      title: eventInput.title.trim() || '(Ingen titel)',
+      title: eventInput.title.trim() || L('(Ingen titel)', '(No title)'),
       start: eventInput.start,
       end: eventInput.end,
       allDay: Boolean(eventInput.allDay),
@@ -1638,11 +1731,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (recordUndo) {
       if (previousSnapshot) {
-        pushUndo(`Redigerede "${fullEvent.title}"`, async () => {
+        pushUndo(L(`Redigerede "${fullEvent.title}"`, `Edited "${fullEvent.title}"`), async () => {
           await saveEvent(previousSnapshot, false);
         });
       } else {
-        pushUndo(`Oprettede "${fullEvent.title}"`, async () => {
+        pushUndo(L(`Oprettede "${fullEvent.title}"`, `Created "${fullEvent.title}"`), async () => {
           await deleteEventsByIds([fullEvent.id], false);
         });
       }
@@ -1659,8 +1752,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     const blockedReadOnly = toDelete.filter((e) => isCalendarReadOnly(e.calendarId));
     if (blockedReadOnly.length > 0) {
       notify(
-        'Skrivebeskyttet kalender (Read-Only)',
-        `Kan ikke slette "${blockedReadOnly[0].title}", da kalenderen er skrivebeskyttet.`,
+        L('Skrivebeskyttet kalender (Read-Only)', 'Read-Only Calendar'),
+        L(
+          `Kan ikke slette "${blockedReadOnly[0].title}", da kalenderen er skrivebeskyttet.`,
+          `Cannot delete "${blockedReadOnly[0].title}" because the calendar is read-only.`
+        ),
         'error'
       );
       return;
@@ -1701,8 +1797,8 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (recordUndo) {
       const label =
         snapshots.length === 1
-          ? `Slettede "${snapshots[0].title}"`
-          : `Slettede ${snapshots.length} begivenheder`;
+          ? L(`Slettede "${snapshots[0].title}"`, `Deleted "${snapshots[0].title}"`)
+          : L(`Slettede ${snapshots.length} begivenheder`, `Deleted ${snapshots.length} events`);
 
       pushUndo(label, async () => {
         for (const snap of snapshots) {
@@ -1714,7 +1810,10 @@ export const useCalendarStore = defineStore('calendar', () => {
 
       notify(
         label,
-        'Flyttet til den lokale 30-dages papirkurv (Tryk Ctrl+Z for at fortryde).',
+        L(
+          'Flyttet til den lokale 30-dages papirkurv (Tryk Ctrl+Z for at fortryde).',
+          'Moved to the local 30-day trash (Press Ctrl+Z to undo).'
+        ),
         'info'
       );
     }
@@ -1791,10 +1890,19 @@ export const useCalendarStore = defineStore('calendar', () => {
     }
 
     notify(
-      `Slettede ${snapshots.length} gamle begivenheder`,
+      L(
+        `Slettede ${snapshots.length} gamle begivenheder`,
+        `Deleted ${snapshots.length} old events`
+      ),
       moveToTrash
-        ? 'Begivenhederne er flyttet til 30-dages papirkurven og fjernet fra serveren.'
-        : 'Begivenhederne er slettet permanent fra kalenderen og serveren.',
+        ? L(
+            'Begivenhederne er flyttet til 30-dages papirkurven og fjernet fra serveren.',
+            'Events moved to the 30-day trash and removed from the server.'
+          )
+        : L(
+            'Begivenhederne er slettet permanent fra kalenderen og serveren.',
+            'Events permanently deleted from calendar and server.'
+          ),
       'success'
     );
 
@@ -1815,7 +1923,11 @@ export const useCalendarStore = defineStore('calendar', () => {
         : defaultWritableCalendar.value?.id || item.event.calendarId;
 
     await saveEvent({ ...clonePlain(item.event), calendarId: targetCalId }, false);
-    notify('Begivenhed gendannet', `"${item.event.title}" er tilbage i kalenderen.`, 'success');
+    notify(
+      L('Begivenhed gendannet', 'Event restored'),
+      L(`"${item.event.title}" er tilbage i kalenderen.`, `"${item.event.title}" is back in the calendar.`),
+      'success'
+    );
   }
 
   async function permanentlyDeleteFromTrash(trashId: string) {
@@ -1826,7 +1938,11 @@ export const useCalendarStore = defineStore('calendar', () => {
   async function emptyTrash() {
     await db.trash.clear();
     trashItems.value = [];
-    notify('Papirkurv tømt', 'Alle slettede begivenheder blev fjernet permanent.', 'info');
+    notify(
+      L('Papirkurv tømt', 'Trash emptied'),
+      L('Alle slettede begivenheder blev fjernet permanent.', 'All deleted events were permanently removed.'),
+      'info'
+    );
   }
 
   function clearClipboard() {
@@ -1857,8 +1973,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (candidates.length === 0) {
       notify(
-        'Ingen begivenhed valgt',
-        'Klik først på en begivenhed (eller en dag med begivenheder), og tryk derefter Ctrl+C.',
+        L('Ingen begivenhed valgt', 'No event selected'),
+        L(
+          'Klik først på en begivenhed (eller en dag med begivenheder), og tryk derefter Ctrl+C.',
+          'Click an event (or a day with events) first, then press Ctrl+C.'
+        ),
         'warning'
       );
       return;
@@ -1869,8 +1988,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (blockedMeetings.length > 0 && allowed.length === 0) {
       notify(
-        'Kopiering spærret (Mødesikkerhed)',
-        `"${blockedMeetings[0].title}" indeholder inviterede mødedeltagere. Ctrl+C er deaktiveret på møder med gæster.`,
+        L('Kopiering spærret (Mødesikkerhed)', 'Copy blocked (Meeting safety)'),
+        L(
+          `"${blockedMeetings[0].title}" indeholder inviterede mødedeltagere. Ctrl+C er deaktiveret på møder med gæster.`,
+          `"${blockedMeetings[0].title}" has invited attendees. Ctrl+C is disabled for meetings with guests.`
+        ),
         'error'
       );
       return;
@@ -1883,8 +2005,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (mode === 'CUT' && finalEvents.length === 0) {
       notify(
-        'Klip spærret (Read-Only)',
-        'Du kan ikke klippe begivenheder ud fra en skrivebeskyttet kalender.',
+        L('Klip spærret (Read-Only)', 'Cut blocked (Read-Only)'),
+        L(
+          'Du kan ikke klippe begivenheder ud fra en skrivebeskyttet kalender.',
+          'You cannot cut events from a read-only calendar.'
+        ),
         'error'
       );
       return;
@@ -1905,17 +2030,25 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     const skippedNotice =
       blockedMeetings.length > 0
-        ? ` (${blockedMeetings.length} møde med deltagere blev sprunget over)`
+        ? L(
+            ` (${blockedMeetings.length} møde med deltagere blev sprunget over)`,
+            ` (${blockedMeetings.length} meeting with attendees was skipped)`
+          )
         : '';
 
     const titleSummary =
       plainCopied.length === 1
         ? `"${plainCopied[0].title}"`
-        : `${plainCopied.length} begivenheder`;
+        : `${plainCopied.length} ${L('begivenheder', 'events')}`;
 
     notify(
-      mode === 'COPY' ? `Kopieret: ${titleSummary}` : `Klippet: ${titleSummary}`,
-      `Klik på en ny dag i kalenderen og tryk Ctrl+V (eller højreklik -> Indsæt)${skippedNotice}.`,
+      mode === 'COPY'
+        ? `${L('Kopieret:', 'Copied:')} ${titleSummary}`
+        : `${L('Klippet:', 'Cut:')} ${titleSummary}`,
+      L(
+        `Klik på en ny dag i kalenderen og tryk Ctrl+V (eller højreklik -> Indsæt)${skippedNotice}.`,
+        `Click a new day in the calendar and press Ctrl+V (or right-click -> Paste)${skippedNotice}.`
+      ),
       'success'
     );
   }
@@ -1924,8 +2057,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (isPublicShareMode.value) return;
     if (!clipboard.value.events.length || !clipboard.value.sourceAnchorDate) {
       notify(
-        'Udklipsholderen er tom',
-        'Kopiér først en begivenhed med Ctrl+C eller højreklik.',
+        L('Udklipsholderen er tom', 'Clipboard is empty'),
+        L(
+          'Kopiér først en begivenhed med Ctrl+C eller højreklik.',
+          'Copy an event first with Ctrl+C or right-click.'
+        ),
         'warning'
       );
       return;
@@ -1934,8 +2070,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     const targetRaw = targetDateInput || selectedDateStr.value;
     if (!targetRaw) {
       notify(
-        'Vælg en dato først',
-        'Klik på den dag i kalenderen, hvor du vil indsætte (Ctrl+V).',
+        L('Vælg en dato først', 'Select a date first'),
+        L(
+          'Klik på den dag i kalenderen, hvor du vil indsætte (Ctrl+V).',
+          'Click the day in the calendar where you want to paste (Ctrl+V).'
+        ),
         'warning'
       );
       return;
@@ -1956,8 +2095,11 @@ export const useCalendarStore = defineStore('calendar', () => {
       if (!getCalendarById(targetCalId) || isCalendarReadOnly(targetCalId)) {
         if (!defaultWritableCalendar.value) {
           notify(
-            'Ingen skrivbar kalender',
-            'Kan ikke indsætte (Ctrl+V), da alle kalendere er Read-Only.',
+            L('Ingen skrivbar kalender', 'No writable calendar'),
+            L(
+              'Kan ikke indsætte (Ctrl+V), da alle kalendere er Read-Only.',
+              'Cannot paste (Ctrl+V) because all calendars are Read-Only.'
+            ),
             'error'
           );
           return;
@@ -2034,18 +2176,30 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (createdIds.length > 0) {
       selectedEventIds.value = createdIds;
 
-      pushUndo(`Indsatte ${createdIds.length} begivenhed(er) på ${targetDateOnly}`, async () => {
-        await deleteEventsByIds(createdIds, false);
-        for (const orig of cutOriginalSnapshots) {
-          await db.trash.delete(orig.id);
-          await saveEvent(orig, false);
+      pushUndo(
+        L(
+          `Indsatte ${createdIds.length} begivenhed(er) på ${targetDateOnly}`,
+          `Pasted ${createdIds.length} event(s) on ${targetDateOnly}`
+        ),
+        async () => {
+          await deleteEventsByIds(createdIds, false);
+          for (const orig of cutOriginalSnapshots) {
+            await db.trash.delete(orig.id);
+            await saveEvent(orig, false);
+          }
+          trashItems.value = await db.trash.orderBy('deletedAt').reverse().toArray();
         }
-        trashItems.value = await db.trash.orderBy('deletedAt').reverse().toArray();
-      });
+      );
 
       notify(
-        `Indsatte ${createdIds.length} begivenhed(er) (Ctrl+V)`,
-        `Placeret på ${targetDateOnly} (Tryk Ctrl+Z for at fortryde).`,
+        L(
+          `Indsatte ${createdIds.length} begivenhed(er) (Ctrl+V)`,
+          `Pasted ${createdIds.length} event(s) (Ctrl+V)`
+        ),
+        L(
+          `Placeret på ${targetDateOnly} (Tryk Ctrl+Z for at fortryde).`,
+          `Placed on ${targetDateOnly} (Press Ctrl+Z to undo).`
+        ),
         'success'
       );
     }
@@ -2093,13 +2247,20 @@ export const useCalendarStore = defineStore('calendar', () => {
     });
 
     const labelMap: Record<RsvpStatus, string> = {
-      ACCEPTED: 'Deltager',
-      TENTATIVE: 'Måske',
-      DECLINED: 'Afvist',
-      'NEEDS-ACTION': 'Afventer svar'
+      ACCEPTED: L('Deltager', 'Attending'),
+      TENTATIVE: L('Måske', 'Maybe'),
+      DECLINED: L('Afvist', 'Declined'),
+      'NEEDS-ACTION': L('Afventer svar', 'Awaiting reply')
     };
 
-    notify('RSVP opdateret', `Dit svar på "${ev.title}" er sat til: ${labelMap[partstat]}.`, 'success');
+    notify(
+      L('RSVP opdateret', 'RSVP updated'),
+      L(
+        `Dit svar på "${ev.title}" er sat til: ${labelMap[partstat]}.`,
+        `Your response to "${ev.title}" is set to: ${labelMap[partstat]}.`
+      ),
+      'success'
+    );
   }
 
   function persistHiddenCalendars() {
@@ -2112,8 +2273,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     const trimmedUrl = calendarUrl?.trim() || '';
     if (!trimmed && !trimmedUrl) {
       notify(
-        'Navn eller URL mangler',
-        'Giv kalenderen et navn eller indsæt et CalDAV-link.',
+        L('Navn eller URL mangler', 'Name or URL missing'),
+        L(
+          'Giv kalenderen et navn eller indsæt et CalDAV-link.',
+          'Give the calendar a name or paste a CalDAV link.'
+        ),
         'warning'
       );
       return null;
@@ -2121,8 +2285,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (!isOnline.value) {
       notify(
-        'Offline',
-        'Du skal være online for at oprette eller tilføje en kalender på Mailcow.',
+        L('Offline', 'Offline'),
+        L(
+          'Du skal være online for at oprette eller tilføje en kalender på Mailcow.',
+          'You must be online to create or add a calendar on Mailcow.'
+        ),
         'warning'
       );
       return null;
@@ -2131,13 +2298,18 @@ export const useCalendarStore = defineStore('calendar', () => {
     let newCal: CalendarSource;
     try {
       const created = await apiCreateCalendar(
-        trimmed || 'SOGo Kalender',
+        trimmed || L('SOGo Kalender', 'SOGo Calendar'),
         color,
         trimmedUrl || undefined
       );
       newCal = clonePlain({ ...created, visible: true });
     } catch (err: any) {
-      notify('Kunne ikke oprette/tilføje kalender', err?.message || String(err), 'error', 9000);
+      notify(
+        L('Kunne ikke oprette/tilføje kalender', 'Could not create/add calendar'),
+        err?.message || String(err),
+        'error',
+        9000
+      );
       return null;
     }
 
@@ -2154,7 +2326,7 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (!newCal.readOnly) {
       activeTargetCalendarId.value = newCal.id;
     }
-    notify('Kalender tilføjet', `"${newCal.name}" er klar.`, 'success');
+    notify(L('Kalender tilføjet', 'Calendar added'), L(`"${newCal.name}" er klar.`, `"${newCal.name}" is ready.`), 'success');
 
     if (trimmedUrl) {
       void syncWithServer(true);
@@ -2227,33 +2399,33 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     for (let year = currentYear - 1; year <= currentYear + 3; year++) {
       const easter = getEaster(year);
-      const items: Array<{ date: Date; title: string; description: string }> = [
-        { date: new Date(year, 0, 1), title: 'Nytårsdag', description: 'Officiel dansk helligdag' },
-        { date: addD(easter, -49), title: 'Fastelavn', description: 'Dansk mærkedag' },
-        { date: addD(easter, -7), title: 'Palmesøndag', description: 'Officiel dansk helligdag' },
-        { date: addD(easter, -3), title: 'Skærtorsdag', description: 'Officiel dansk helligdag' },
-        { date: addD(easter, -2), title: 'Langfredag', description: 'Officiel dansk helligdag' },
-        { date: easter, title: 'Påskedag', description: 'Officiel dansk helligdag' },
-        { date: addD(easter, 1), title: '2. Påskedag', description: 'Officiel dansk helligdag' },
-        { date: new Date(year, 4, 1), title: '1. Maj', description: 'Arbejdernes internationale kampdag' },
-        { date: addD(easter, 39), title: 'Kristi Himmelfartsdag', description: 'Officiel dansk helligdag' },
-        { date: addD(easter, 49), title: 'Pinsedag', description: 'Officiel dansk helligdag' },
-        { date: addD(easter, 50), title: '2. Pinsedag', description: 'Officiel dansk helligdag' },
-        { date: new Date(year, 5, 5), title: 'Grundlovsdag', description: 'Dansk national mærkedag (5. juni)' },
-        { date: new Date(year, 5, 23), title: 'Sankt Hans Aften', description: 'Dansk mærkedag (23. juni)' },
-        { date: lastSun(year, 2), title: 'Sommertid starter (+1 time)', description: 'Urene stilles 1 time frem' },
-        { date: lastSun(year, 9), title: 'Vintertid starter (-1 time)', description: 'Urene stilles 1 time tilbage' },
-        { date: new Date(year, 10, 10), title: 'Mortensaften', description: 'Dansk mærkedag (10. november)' },
-        { date: new Date(year, 11, 24), title: 'Juleaften', description: 'Dansk mærkedag (24. december)' },
-        { date: new Date(year, 11, 25), title: 'Juledag', description: 'Officiel dansk helligdag' },
-        { date: new Date(year, 11, 26), title: '2. Juledag', description: 'Officiel dansk helligdag' },
-        { date: new Date(year, 11, 31), title: 'Nytårsaften', description: 'Dansk mærkedag (31. december)' }
+      const items: Array<{ date: Date; slugKey: string; title: string; description: string }> = [
+        { date: new Date(year, 0, 1), slugKey: 'Nytårsdag', title: L('Nytårsdag', 'New Year Day'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: addD(easter, -49), slugKey: 'Fastelavn', title: L('Fastelavn', 'Shrovetide (Fastelavn)'), description: L('Dansk mærkedag', 'Danish observance') },
+        { date: addD(easter, -7), slugKey: 'Palmesøndag', title: L('Palmesøndag', 'Palm Sunday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: addD(easter, -3), slugKey: 'Skærtorsdag', title: L('Skærtorsdag', 'Maundy Thursday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: addD(easter, -2), slugKey: 'Langfredag', title: L('Langfredag', 'Good Friday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: easter, slugKey: 'Påskedag', title: L('Påskedag', 'Easter Sunday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: addD(easter, 1), slugKey: '2. Påskedag', title: L('2. Påskedag', 'Easter Monday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: new Date(year, 4, 1), slugKey: '1. Maj', title: L('1. Maj', 'May Day'), description: L('Arbejdernes internationale kampdag', 'International Workers Day') },
+        { date: addD(easter, 39), slugKey: 'Kristi Himmelfartsdag', title: L('Kristi Himmelfartsdag', 'Ascension Day'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: addD(easter, 49), slugKey: 'Pinsedag', title: L('Pinsedag', 'Whit Sunday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: addD(easter, 50), slugKey: '2. Pinsedag', title: L('2. Pinsedag', 'Whit Monday'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: new Date(year, 5, 5), slugKey: 'Grundlovsdag', title: L('Grundlovsdag', 'Constitution Day'), description: L('Dansk national mærkedag (5. juni)', 'Danish Constitution Day (5 June)') },
+        { date: new Date(year, 5, 23), slugKey: 'Sankt Hans Aften', title: L('Sankt Hans Aften', 'Midsummer Eve (Sankt Hans)'), description: L('Dansk mærkedag (23. juni)', 'Danish observance (23 June)') },
+        { date: lastSun(year, 2), slugKey: 'Sommertid starter (+1 time)', title: L('Sommertid starter (+1 time)', 'Daylight Saving Time starts (+1 hr)'), description: L('Urene stilles 1 time frem', 'Clocks move forward 1 hour') },
+        { date: lastSun(year, 9), slugKey: 'Vintertid starter (-1 time)', title: L('Vintertid starter (-1 time)', 'Standard Time starts (-1 hr)'), description: L('Urene stilles 1 time tilbage', 'Clocks move back 1 hour') },
+        { date: new Date(year, 10, 10), slugKey: 'Mortensaften', title: L('Mortensaften', 'St. Martin Eve'), description: L('Dansk mærkedag (10. november)', 'Danish observance (10 November)') },
+        { date: new Date(year, 11, 24), slugKey: 'Juleaften', title: L('Juleaften', 'Christmas Eve'), description: L('Dansk mærkedag (24. december)', 'Danish observance (24 December)') },
+        { date: new Date(year, 11, 25), slugKey: 'Juledag', title: L('Juledag', 'Christmas Day'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: new Date(year, 11, 26), slugKey: '2. Juledag', title: L('2. Juledag', 'Boxing Day'), description: L('Officiel dansk helligdag', 'Official Danish holiday') },
+        { date: new Date(year, 11, 31), slugKey: 'Nytårsaften', title: L('Nytårsaften', 'New Year Eve'), description: L('Dansk mærkedag (31. december)', 'Danish observance (31 December)') }
       ];
 
       for (const h of items) {
         const startYmd = toDateOnlyString(h.date);
         const endYmd = toDateOnlyString(addD(h.date, 1));
-        const slug = h.title.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+        const slug = h.slugKey.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         const uid = `dk-holiday-${year}-${slug}`;
         result.push({
           id: `${calendarId}::${uid}`,
@@ -2264,7 +2436,7 @@ export const useCalendarStore = defineStore('calendar', () => {
           end: endYmd,
           allDay: true,
           description: h.description,
-          location: 'Danmark',
+          location: L('Danmark', 'Denmark'),
           timezone: 'Europe/Copenhagen',
           attendees: [],
           reminderMinutes: null
@@ -2279,8 +2451,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     const trimmedUrl = subscriptionUrl.trim();
     if (!trimmedUrl) {
       notify(
-        'URL mangler',
-        'Indsæt et iCal / .ics link eller vælg Danske Helligdage.',
+        L('URL mangler', 'URL missing'),
+        L(
+          'Indsæt et iCal / .ics link eller vælg Danske Helligdage.',
+          'Paste an iCal / .ics link or choose Danish Holidays.'
+        ),
         'warning'
       );
       return null;
@@ -2291,8 +2466,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (!isBuiltinDk && !isOnline.value) {
       notify(
-        'Offline',
-        'Du skal være online for at abonnere på en ekstern kalender.',
+        L('Offline', 'Offline'),
+        L(
+          'Du skal være online for at abonnere på en ekstern kalender.',
+          'You must be online to subscribe to an external calendar.'
+        ),
         'warning'
       );
       return null;
@@ -2309,14 +2487,14 @@ export const useCalendarStore = defineStore('calendar', () => {
           id,
           url: 'builtin://dk-holidays',
           subscriptionUrl: 'builtin://dk-holidays',
-          name: name?.trim() || 'Danske Helligdage',
+          name: name?.trim() || L('Danske Helligdage', 'Danish Holidays'),
           color: resolvedColor,
           serverColor: resolvedColor,
           readOnly: true,
           isShared: false,
           isSubscribed: true,
-          owner: 'Indbygget abonnement',
-          description: 'Officielle danske helligdage og mærkedage'
+          owner: L('Indbygget abonnement', 'Built-in subscription'),
+          description: L('Officielle danske helligdage og mærkedage', 'Official Danish holidays and observances')
         };
         fetchedEvents = buildClientDanishHolidays(id);
         if (isOnline.value) {
@@ -2384,13 +2562,16 @@ export const useCalendarStore = defineStore('calendar', () => {
       });
 
       notify(
-        'Abonnement tilføjet',
-        `"${newCal.name}" (${subEvents.length} begivenheder) er nu aktiv.`,
+        L('Abonnement tilføjet', 'Subscription added'),
+        L(
+          `"${newCal.name}" (${subEvents.length} begivenheder) er nu aktiv.`,
+          `"${newCal.name}" (${subEvents.length} events) is now active.`
+        ),
         'success'
       );
       return newCal;
     } catch (err: any) {
-      notify('Kunne ikke abonnere på kalender', err?.message || String(err), 'error', 9000);
+      notify(L('Kunne ikke abonnere på kalender', 'Could not subscribe to calendar'), err?.message || String(err), 'error', 9000);
       return null;
     }
   }
@@ -2410,14 +2591,18 @@ export const useCalendarStore = defineStore('calendar', () => {
         ).catch(() => {});
       }
       await removeCalendarLocally(calId);
-      notify('Abonnement afmeldt', `"${cal.name}" er fjernet fra dine kalendere.`, 'info');
+      notify(
+        L('Abonnement afmeldt', 'Unsubscribed'),
+        L(`"${cal.name}" er fjernet fra dine kalendere.`, `"${cal.name}" has been removed from your calendars.`),
+        'info'
+      );
       return;
     }
 
     if (cal.readOnly || cal.isShared) {
       notify(
-        'Kan ikke slettes',
-        'Delte kalendere kan kun fjernes fra listen, ikke slettes.',
+        L('Kan ikke slettes', 'Cannot delete'),
+        L('Delte kalendere kan kun fjernes fra listen, ikke slettes.', 'Shared calendars can only be removed from the list, not deleted.'),
         'warning'
       );
       return;
@@ -2426,19 +2611,27 @@ export const useCalendarStore = defineStore('calendar', () => {
     try {
       await apiDeleteCalendar(cal.url);
     } catch (err: any) {
-      notify('Kunne ikke slette kalender', err?.message || String(err), 'error', 9000);
+      notify(L('Kunne ikke slette kalender', 'Could not delete calendar'), err?.message || String(err), 'error', 9000);
       return;
     }
 
     await removeCalendarLocally(calId);
-    notify('Kalender slettet', `"${cal.name}" og dens begivenheder er slettet.`, 'info');
+    notify(
+      L('Kalender slettet', 'Calendar deleted'),
+      L(`"${cal.name}" og dens begivenheder er slettet.`, `"${cal.name}" and its events have been deleted.`),
+      'info'
+    );
   }
 
   async function syncBirthdaysToMailcow(silent = false): Promise<boolean> {
     if (isPublicShareMode.value || session.value?.mode !== 'CALDAV') return false;
     if (!isOnline.value) {
       if (!silent) {
-        notify('Offline', 'Du skal være online for at synkronisere til Mailcow.', 'warning');
+        notify(
+          L('Offline', 'Offline'),
+          L('Du skal være online for at synkronisere til Mailcow.', 'You must be online to sync to Mailcow.'),
+          'warning'
+        );
       }
       return false;
     }
@@ -2450,8 +2643,11 @@ export const useCalendarStore = defineStore('calendar', () => {
       await syncWithServer(true);
       if (!silent) {
         notify(
-          'Synkroniseret til Mailcow',
-          `${res.totalContactsEvents} fødselsdage/mærkedage ligger nu i en rigtig Mailcow-kalender (klar til telefon & Thunderbird).`,
+          L('Synkroniseret til Mailcow', 'Synced to Mailcow'),
+          L(
+            `${res.totalContactsEvents} fødselsdage/mærkedage ligger nu i en rigtig Mailcow-kalender (klar til telefon & Thunderbird).`,
+            `${res.totalContactsEvents} birthdays/anniversaries are now stored in a real Mailcow calendar (ready for phone & Thunderbird).`
+          ),
           'success',
           6500
         );
@@ -2460,8 +2656,8 @@ export const useCalendarStore = defineStore('calendar', () => {
     } catch (err: any) {
       if (!silent) {
         notify(
-          'Synkronisering fejlede',
-          err?.message || 'Kunne ikke oprette fødselsdagskalender på Mailcow.',
+          L('Synkronisering fejlede', 'Sync failed'),
+          err?.message || L('Kunne ikke oprette fødselsdagskalender på Mailcow.', 'Could not create birthday calendar on Mailcow.'),
           'error',
           8000
         );
@@ -2486,16 +2682,24 @@ export const useCalendarStore = defineStore('calendar', () => {
         }
       }
       notify(
-        deleteCalendar ? 'Kalender fjernet fra Mailcow' : 'Auto-synk stoppet',
         deleteCalendar
-          ? 'Fødselsdage & Mærkedage vises nu igen kun lokalt fra dine kontakter.'
-          : 'Kontakter synkroniseres ikke længere automatisk til Mailcow-kalenderen.',
+          ? L('Kalender fjernet fra Mailcow', 'Calendar removed from Mailcow')
+          : L('Auto-synk stoppet', 'Auto-sync stopped'),
+        deleteCalendar
+          ? L(
+              'Fødselsdage & Mærkedage vises nu igen kun lokalt fra dine kontakter.',
+              'Birthdays & Anniversaries are now shown locally from your contacts only.'
+            )
+          : L(
+              'Kontakter synkroniseres ikke længere automatisk til Mailcow-kalenderen.',
+              'Contacts are no longer synced automatically to the Mailcow calendar.'
+            ),
         'info'
       );
     } catch (err: any) {
       notify(
-        'Kunne ikke stoppe synk',
-        err?.message || 'Fejl ved fjernelse af fødselsdagskalender fra Mailcow.',
+        L('Kunne ikke stoppe synk', 'Could not stop sync'),
+        err?.message || L('Fejl ved fjernelse af fødselsdagskalender fra Mailcow.', 'Error removing birthday calendar from Mailcow.'),
         'error'
       );
     } finally {
@@ -2526,8 +2730,11 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (!isOnline.value) {
       notify(
-        'Offline',
-        'Du skal være online for at forlade en delt kalender og fjerne dine rettigheder.',
+        L('Offline', 'Offline'),
+        L(
+          'Du skal være online for at forlade en delt kalender og fjerne dine rettigheder.',
+          'You must be online to leave a shared calendar and remove your permissions.'
+        ),
         'warning'
       );
       return false;
@@ -2540,7 +2747,7 @@ export const useCalendarStore = defineStore('calendar', () => {
         calendarUrl: cal.url
       });
     } catch (err: any) {
-      notify('Kunne ikke forlade delt kalender', err?.message || String(err), 'error', 9000);
+      notify(L('Kunne ikke forlade delt kalender', 'Could not leave shared calendar'), err?.message || String(err), 'error', 9000);
       return false;
     }
 
@@ -2565,20 +2772,29 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     if (res.removedCount > 0) {
       notify(
-        'Forlod delt kalender',
-        `Dine adgangsrettigheder til "${cal.name}" er nu fjernet, og kalenderen er fjernet fra din oversigt.`,
+        L('Forlod delt kalender', 'Left shared calendar'),
+        L(
+          `Dine adgangsrettigheder til "${cal.name}" er nu fjernet, og kalenderen er fjernet fra din oversigt.`,
+          `Your access permissions to "${cal.name}" have been removed, and the calendar was removed from your list.`
+        ),
         'success'
       );
     } else if (res.unsubscribedInSogo) {
       notify(
-        'Forlod delt kalender',
-        `Du er nu afmeldt "${cal.name}" i SOGo, og kalenderen er fjernet fra din oversigt i Brogaard Suite.`,
+        L('Forlod delt kalender', 'Left shared calendar'),
+        L(
+          `Du er nu afmeldt "${cal.name}" i SOGo, og kalenderen er fjernet fra din oversigt i Brogaard Suite.`,
+          `You have been unsubscribed from "${cal.name}" in SOGo, and the calendar was removed from your Brogaard Suite list.`
+        ),
         'success'
       );
     } else {
       notify(
-        'Delt kalender fjernet',
-        `"${cal.name}" er fjernet fra din konto i Brogaard Suite. Hvis den blev delt direkte i SOGo, kan ejeren også fjerne delingen dér.`,
+        L('Delt kalender fjernet', 'Shared calendar removed'),
+        L(
+          `"${cal.name}" er fjernet fra din konto i Brogaard Suite. Hvis den blev delt direkte i SOGo, kan ejeren også fjerne delingen dér.`,
+          `"${cal.name}" was removed from your Brogaard Suite account. If it was shared directly in SOGo, the owner can also remove the share there.`
+        ),
         'info'
       );
     }
@@ -2595,8 +2811,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     }
     await removeCalendarLocally(calId);
     notify(
-      'Kalender fjernet fra listen',
-      `"${cal.name}" vises ikke længere. Kan gendannes under "Skjulte kalendere".`,
+      L('Kalender fjernet fra listen', 'Calendar removed from list'),
+      L(
+        `"${cal.name}" vises ikke længere. Kan gendannes under "Skjulte kalendere".`,
+        `"${cal.name}" is now hidden. Can be restored under "Hidden calendars".`
+      ),
       'info'
     );
   }
@@ -2614,12 +2833,15 @@ export const useCalendarStore = defineStore('calendar', () => {
       dismissedSharedCount.value = 0;
       await syncWithServer(false);
       notify(
-        'Delte kalendere gendannet',
-        'Tidligere forladte delte kalendere vises igen, hvis du stadig har adgang i SOGo.',
+        L('Delte kalendere gendannet', 'Shared calendars restored'),
+        L(
+          'Tidligere forladte delte kalendere vises igen, hvis du stadig har adgang i SOGo.',
+          'Previously left shared calendars will appear again if you still have access in SOGo.'
+        ),
         'success'
       );
     } catch (err: any) {
-      notify('Kunne ikke gendanne delte kalendere', err?.message || String(err), 'error');
+      notify(L('Kunne ikke gendanne delte kalendere', 'Could not restore shared calendars'), err?.message || String(err), 'error');
     }
   }
 
@@ -2662,7 +2884,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (isPublicShareMode.value) return;
     const cal = defaultWritableCalendar.value;
     if (!cal) {
-      notify('Ingen skrivbar kalender', 'Alle aktive kalendere er Read-Only.', 'error');
+      notify(
+        L('Ingen skrivbar kalender', 'No writable calendar'),
+        L('Alle aktive kalendere er Read-Only.', 'All active calendars are Read-Only.'),
+        'error'
+      );
       return;
     }
 
@@ -2711,7 +2937,11 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (isPublicShareMode.value) return;
     const cal = defaultWritableCalendar.value;
     if (!cal) {
-      notify('Ingen skrivbar kalender', 'Vælg eller opret en skrivbar kalender først.', 'error');
+      notify(
+        L('Ingen skrivbar kalender', 'No writable calendar'),
+        L('Vælg eller opret en skrivbar kalender først.', 'Select or create a writable calendar first.'),
+        'error'
+      );
       return;
     }
 
@@ -2737,17 +2967,20 @@ export const useCalendarStore = defineStore('calendar', () => {
       ? sender.name
         ? `${sender.name} <${sender.address}>`
         : sender.address
-      : 'Ukendt afsender';
+      : L('Ukendt afsender', 'Unknown sender');
 
     editingEvent.value = {
       id: '',
       uid: '',
       calendarId: cal.id,
-      title: msg.subject.replace(/^(re|fwd|sv|vs):\s*/i, '').trim() || 'Ny aftale',
+      title: msg.subject.replace(/^(re|fwd|sv|vs):\s*/i, '').trim() || L('Ny aftale', 'New event'),
       start: startDt.toISOString(),
       end: endDt.toISOString(),
       allDay: false,
-      description: `Oprettet fra e-mail fra ${senderLabel}\nModtaget: ${new Date(msg.date).toLocaleString('da-DK')}\n\n${(msg.textBody || '').slice(0, 1200)}`,
+      description: L(
+        `Oprettet fra e-mail fra ${senderLabel}\nModtaget: ${new Date(msg.date).toLocaleString(dateLocale.value)}\n\n${(msg.textBody || '').slice(0, 1200)}`,
+        `Created from email by ${senderLabel}\nReceived: ${new Date(msg.date).toLocaleString(dateLocale.value)}\n\n${(msg.textBody || '').slice(0, 1200)}`
+      ),
       location: '',
       videoUrl: '',
       timezone: 'Europe/Copenhagen',

@@ -14,6 +14,7 @@ import {
 import { useContactsStore } from '../../stores/contactsStore';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
+import { L } from '../../i18n';
 import ThemePicker from '../shared/ThemePicker.vue';
 import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
 import SuiteTopActions from '../shared/SuiteTopActions.vue';
@@ -39,8 +40,11 @@ async function handleVcfUpload(e: Event) {
   const targetBook = store.defaultWritableAddressBook;
   if (!targetBook || targetBook.readOnly) {
     suiteStore.notify(
-      'Ingen skrivbar adressebog',
-      'Kan ikke importere, da der ikke findes en skrivbar adressebog.',
+      L('Ingen skrivbar adressebog', 'No writable address book'),
+      L(
+        'Kan ikke importere, da der ikke findes en skrivbar adressebog.',
+        'Cannot import because no writable address book is available.'
+      ),
       'warning'
     );
     return;
@@ -51,8 +55,8 @@ async function handleVcfUpload(e: Event) {
     await store.importVcfFile(targetBook.id, text);
   } catch (err: any) {
     suiteStore.notify(
-      'Import fejlede',
-      err?.message || 'Kunne ikke læse .vcf-filen.',
+      L('Import fejlede', 'Import failed'),
+      err?.message || L('Kunne ikke læse .vcf-filen.', 'Could not read the .vcf file.'),
       'error'
     );
   }
@@ -78,7 +82,7 @@ async function handleVcfUpload(e: Event) {
       <button
         type="button"
         class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
-        :title="props.sidebarCollapsed ? 'Vis sidepanel' : 'Skjul sidepanel'"
+        :title="props.sidebarCollapsed ? L('Vis sidepanel', 'Show sidebar') : L('Skjul sidepanel', 'Hide sidebar')"
         @click="emit('toggle-sidebar')"
       >
         <PanelLeftOpen v-if="props.sidebarCollapsed" class="w-4 h-4 text-blue-400" />
@@ -88,7 +92,7 @@ async function handleVcfUpload(e: Event) {
       <SuiteModuleSwitcher />
 
       <span class="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/25 border border-white/10 text-[11px] text-slate-300 shrink-0">
-        {{ store.contacts.length }} kontakter
+        {{ store.contacts.length }} {{ L('kontakter', 'contacts') }}
       </span>
     </div>
 
@@ -99,7 +103,7 @@ async function handleVcfUpload(e: Event) {
         <input
           v-model="store.searchQuery"
           type="text"
-          placeholder="Søg i kontakter (navn, e-mail, telefon, firma, gruppe)..."
+          :placeholder="L('Søg i kontakter (navn, e-mail, telefon, firma, gruppe)...', 'Search contacts (name, email, phone, company, tag)...')"
           class="w-full pl-9 pr-8 py-1.5 text-sm rounded-xl text-slate-100 focus:outline-none transition"
           :class="
             currentTheme.wallpaper
@@ -122,10 +126,10 @@ async function handleVcfUpload(e: Event) {
     <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
       <label
         class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium cursor-pointer transition"
-        title="Importér kontakter fra .vcf (vCard) fil"
+        :title="L('Importér kontakter fra .vcf (vCard) fil', 'Import contacts from a .vcf (vCard) file')"
       >
         <Upload class="w-3.5 h-3.5 text-emerald-400" />
-        <span class="hidden md:inline">Importér .vcf</span>
+        <span class="hidden md:inline">{{ L('Importér .vcf', 'Import .vcf') }}</span>
         <input
           type="file"
           accept=".vcf,.vcard,text/vcard"
@@ -139,8 +143,8 @@ async function handleVcfUpload(e: Event) {
         class="hidden sm:flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
         :title="
           store.selectedContactIds.length > 0
-            ? `Eksportér ${store.selectedContactIds.length} valgte kontakt(er) som .vcf`
-            : 'Eksportér viste kontakter som .vcf (vCard)'
+            ? L(`Eksportér ${store.selectedContactIds.length} valgte kontakt(er) som .vcf`, `Export ${store.selectedContactIds.length} selected contact(s) as .vcf`)
+            : L('Eksportér viste kontakter som .vcf (vCard)', 'Export visible contacts as .vcf (vCard)')
         "
         @click="
           store.selectedContactIds.length > 0
@@ -150,7 +154,7 @@ async function handleVcfUpload(e: Event) {
       >
         <Download class="w-3.5 h-3.5 text-blue-400" />
         <span class="hidden md:inline">
-          {{ store.selectedContactIds.length > 0 ? `Eksportér (${store.selectedContactIds.length})` : 'Eksportér' }}
+          {{ store.selectedContactIds.length > 0 ? `${L('Eksportér', 'Export')} (${store.selectedContactIds.length})` : L('Eksportér', 'Export') }}
         </span>
       </button>
 
@@ -159,7 +163,7 @@ async function handleVcfUpload(e: Event) {
       <button
         type="button"
         class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-        :title="suiteStore.isOnline ? 'Synkronisér adressebøger fra Mailcow CardDAV' : 'Offline — Viser cachede kontakter'"
+        :title="suiteStore.isOnline ? L('Synkronisér adressebøger fra Mailcow CardDAV', 'Sync address books from Mailcow CardDAV') : L('Offline — Viser cachede kontakter', 'Offline — Showing cached contacts')"
         @click="store.syncWithServer(false)"
       >
         <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
@@ -173,7 +177,7 @@ async function handleVcfUpload(e: Event) {
         @click="store.openCreateContactModal()"
       >
         <Plus class="w-4 h-4" />
-        <span class="hidden sm:inline">Ny kontakt</span>
+        <span class="hidden sm:inline">{{ L('Ny kontakt', 'New contact') }}</span>
       </button>
 
       <SuiteTopActions />

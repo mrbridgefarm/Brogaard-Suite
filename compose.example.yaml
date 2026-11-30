@@ -21,6 +21,7 @@ services:
       - DEFAULT_SIEVE_PORT=${DEFAULT_SIEVE_PORT:-4190}
       - DEFAULT_CALDAV_URL=${DEFAULT_CALDAV_URL:-}
       - APP_MODULES=${APP_MODULES:-mail,calendar,contacts}
+      - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-da}
       # Valgfrit: Offentligt link til klassisk SOGo så brugere frit kan vælge mellem frontend og SOGo
       - SOGO_URL=${SOGO_URL:-}
       # Valgfri Read-Only Mailcow API-nøgle for også at hente skjulte/domæne-aliaser automatisk
