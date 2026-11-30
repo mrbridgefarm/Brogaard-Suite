@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
           <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
           <span>{{ L('Ny e-mail:', 'New email:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + N</kbd>
+          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + M</kbd>
           <span>{{ L('Send e-mail (i editor):', 'Send email (in editor):') }}</span>
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Enter</kbd>
           <span>{{ L('Næste / Forrige mail:', 'Next / Previous email:') }}</span>
@@ -361,6 +361,8 @@ onBeforeUnmount(() => {
           <div class="grid grid-cols-2 gap-y-1.5 text-[11px] text-slate-300">
             <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
+            <span>{{ L('Ny begivenhed:', 'New event:') }}</span>
+            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + N</kbd>
             <span>{{ L('Kopiér begivenhed:', 'Copy event:') }}</span>
             <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + C</kbd>
             <span>{{ L('Klip begivenhed:', 'Cut event:') }}</span>
@@ -395,6 +397,8 @@ onBeforeUnmount(() => {
         >
           <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
+          <span>{{ L('Ny kontakt:', 'New contact:') }}</span>
+          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + N</kbd>
           <span>{{ L('Markér alle viste:', 'Select all visible:') }}</span>
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + A</kbd>
           <span>{{ L('Vælg område (fra-til):', 'Select range:') }}</span>

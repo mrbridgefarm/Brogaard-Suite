@@ -365,7 +365,7 @@ function downloadIcsInvite() {
       </div>
       <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en e-mail for at læse den', 'Select an email to read it') }}</h3>
       <p class="text-xs text-slate-400 mt-1 max-w-sm">
-        {{ L('Brug piletasterne', 'Use arrow keys') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> {{ L('til at bladre, eller tryk', 'to browse, or press') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Ctrl+N</kbd> {{ L('for at skrive en ny e-mail.', 'to compose a new email.') }}
+        {{ L('Brug piletasterne', 'Use arrow keys') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> {{ L('til at bladre, eller tryk', 'to browse, or press') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Alt+M</kbd> {{ L('for at skrive en ny e-mail.', 'to compose a new email.') }}
       </p>
     </div>
 

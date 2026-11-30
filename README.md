@@ -16,16 +16,16 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 ### Desktop Experience
 
-#### Mail — 3-Column Overview, Inline Calendar Invitation & Contact Merge
+#### Mail — 3-Column Overview, Clean Top Bar & Inline Calendar Invitation
 ![Brogaard Suite Mail](docs/screenshots/mail-overview.png)
 
-#### Calendar — Month View with Danish Week Numbers, Subscriptions & Birthdays
+#### Calendar — Month View with Week Numbers, Subscriptions & Birthdays
 ![Brogaard Suite Calendar](docs/screenshots/calendar-month.png)
 
 #### Contacts — Multi-Select, Bulk Tagging, Duplicate Merging & Auto Birthdays
 ![Brogaard Suite Contacts Bulk Editing](docs/screenshots/contacts-bulk.png)
 
-#### Unified Frosted-Glass Login & Theme Picker
+#### Unified Frosted-Glass Login & In-Card Language Switcher
 ![Brogaard Suite Login](docs/screenshots/login-screen.png)
 
 ### Mobile & Tablet PWA Experience
@@ -51,20 +51,20 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 ## Key Features
 
-### Bilingual Interface (Danish & English)
+### Bilingual Interface & Unified Suite App Menu
 - **Server-Side Default (`DEFAULT_LANGUAGE`):** Configure the default language in `.env` as `da` (Danish), `en` (English), or `auto` (automatic detection from the visitor's browser language).
-- **Instant In-App `DA / EN` Switcher:** Users can switch between Danish and English anytime directly from the login screen or the top bar — preference is remembered locally in `localStorage`.
+- **In-Card Login Switcher & App Icon Menu:** Switch seamlessly between **Danish** and **English** directly inside the login card or from the clickable **Brogaard Suite app icon** (with live Online / Mailcow-unreachable / Offline status indicator) — keeping the top bar clean and distraction-free.
+- **Unified Auto-Sync Across All Modules:** Configure a single Suite-wide background polling interval (`1m`, `2m`, `5m`, `10m`, or `Manual`) inside the app icon menu to automatically synchronize **Mail**, **Calendar**, and **Contacts** together, alongside a compact 1-click refresh button in each module's top bar.
+- **Themes & Contextual Help:** Switch between 11 frosted-glass themes, trigger Mail offline folder prefetching, and view module-specific keyboard shortcuts straight from the same app icon menu.
 
 ### Mail (IMAP · SMTP · ManageSieve · Rspamd)
 - **Flexible Layout:** Switch between 3-column desktop view and horizontal split view; automatic compact mobile view with bottom navigation and slide-over drawers.
 - **Smart Paper Reader:** Safe `DOMPurify`-sanitized HTML rendering with instant **Light / Dark Paper** toggle for readable newsletters and HTML emails.
 - **Instant Filtering & Global Search:** Filter by *All*, *Unread*, *Starred*, or *Has Attachments*, or search across all folders (`INBOX`, `Sent`, `Archive`, custom folders) with date-sorted results.
-- **Infinite Scroll & Load All:** Smoothly loads additional messages or loads up to 10,000 messages in a folder on demand, plus 1-click *Empty Trash* and *Empty Spam*.
-- **Configurable Auto-Sync:** Background polling at `1m`, `2m`, `5m`, `10m`, or `Manual`, plus automatic sync on window focus.
-- **Identity & Aliases:** Sends with Mailcow/SOGo identities and optional Mailcow API aliases (`MAILCOW_API_KEY`).
-- **ManageSieve Server Rules:** Create, toggle, reorder, and delete server-side mail filters directly on port `4190`.
+- **Infinite Scroll & Load All:** Smoothly loads additional messages (or up to 10,000 messages in a folder on demand) while keeping folder counts in sync on delete/move, plus 1-click *Empty Trash* and *Empty Spam*.
+- **Identity & Aliases & ManageSieve Rules:** Quick access to Mailcow/SOGo sender identities, optional Mailcow API aliases (`MAILCOW_API_KEY`), and ManageSieve server-side mail filters (port `4190`) right from the bottom of the folder sidebar.
 - **Spam/Ham Learning & Undo Actions:** Report spam/ham to Rspamd-backed Junk folders, drag-and-drop or Copy/Cut/Paste emails between folders, and undo deletes/moves within 30 seconds.
-- **Offline Folder Prefetch:** Click **Save latest 50 in folder for offline** inside the sync menu to cache full message bodies and attachments to local `IndexedDB` without marking unread mail as read.
+- **Offline Folder Prefetch:** Click **Save latest 50 in folder for offline** inside the Suite app icon menu to cache full message bodies and attachments to local `IndexedDB` without marking unread mail as read.
 
 ### Calendar (CalDAV)
 - **5 Views:** Year, Month, Week, Day, and List views powered by FullCalendar, including ISO/Danish week numbers (`Uge 45`, `Uge 46`, ...).
@@ -138,18 +138,22 @@ Every theme uses high-resolution backdrop photography paired with tuned frosted-
 
 | Context | Shortcut | Action |
 | --- | --- | --- |
-| **Global** | `Ctrl+Alt+1` / `2` / `3` | Switch to Mail / Calendar / Contacts |
-| **Global** | `/` | Focus search bar |
-| **Global** | `Esc` | Close open modal or dropdown |
-| **Mail** | `c` | Compose new email |
-| **Mail** | `r` / `a` / `f` | Reply / Reply All / Forward |
-| **Mail** | `Delete` / `Backspace` | Move selected email(s) to Trash |
-| **Mail** | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste selected emails between folders |
-| **Mail** | `Ctrl+Z` | Undo last email move/delete (within 30s) |
-| **Calendar** | `n` | New event |
-| **Calendar** | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste active event to clicked date |
-| **Calendar** | `Ctrl+Z` | Undo last calendar move/delete |
-| **Contacts** | `n` | New contact |
+| **Global** | `Alt + 1` / `2` / `3` | Switch to Mail / Calendar / Contacts |
+| **Global** | `Esc` | Close open modal/menu or clear contact selection |
+| **Mail** | `Alt + M` *(or `Ctrl + Alt + N`)* | Compose new email |
+| **Mail** | `Ctrl + Enter` | Send email (while composing) |
+| **Mail** | `↑` / `↓` | Previous / Next email *(hold `Shift` for range)* |
+| **Mail** | `Ctrl + A` | Select all emails in active folder |
+| **Mail** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste selected emails between folders |
+| **Mail** | `Ctrl + Z` | Undo last email move/delete (within 30s) |
+| **Mail** | `Delete` / `Backspace` | Move selected email(s) to Trash *(hold `Shift` for permanent delete)* |
+| **Calendar** | `Alt + N` *(or `Ctrl + Alt + N`)* | New event |
+| **Calendar** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste active event to clicked date |
+| **Calendar** | `Ctrl + Z` | Undo last calendar action |
+| **Calendar** | `Delete` / `Backspace` | Move selected event(s) to 30-day Trash |
+| **Contacts** | `Alt + N` *(or `Ctrl + Alt + N`)* | New contact |
+| **Contacts** | `Ctrl + A` | Select all visible contacts |
+| **Contacts** | `↑` / `↓` | Previous / Next contact *(hold `Shift` for range)* |
 
 ---
 
