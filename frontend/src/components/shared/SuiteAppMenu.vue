@@ -11,9 +11,10 @@ import {
   Clock,
   Download
 } from 'lucide-vue-next';
-import { useSuiteStore } from '../../stores/suiteStore';
-import { useMailStore, type AutoRefreshMinutes } from '../../stores/mailStore';
-import { useCalendarStore, type CalendarAutoRefreshMinutes } from '../../stores/calendarStore';
+import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
+import { useMailStore } from '../../stores/mailStore';
+import { useCalendarStore } from '../../stores/calendarStore';
+import { useContactsStore } from '../../stores/contactsStore';
 import { useTheme, type ThemeId } from '../../composables/useTheme';
 import { useI18n } from '../../i18n';
 
@@ -29,13 +30,14 @@ const props = withDefaults(
 const suiteStore = useSuiteStore();
 const mailStore = useMailStore();
 const calendarStore = useCalendarStore();
+const contactsStore = useContactsStore();
 const { themes, activeThemeId, currentTheme, setTheme, getThemeName, getThemeSubtitle } = useTheme();
 const { locale, dateLocale, setLocale, L } = useI18n();
 
 const isOpen = ref(false);
 const isThemesOpen = ref(false);
 
-const syncIntervalOptions = computed<Array<{ value: 0 | 1 | 2 | 5 | 10; label: string }>>(() => [
+const syncIntervalOptions = computed<Array<{ value: SuiteAutoRefreshMinutes; label: string }>>(() => [
   { value: 1, label: '1m' },
   { value: 2, label: '2m' },
   { value: 5, label: '5m' },
@@ -43,32 +45,18 @@ const syncIntervalOptions = computed<Array<{ value: 0 | 1 | 2 | 5 | 10; label: s
   { value: 0, label: L('Manuel', 'Manual') }
 ]);
 
-const activeAutoRefreshMinutes = computed(() =>
-  suiteStore.activeModule === 'mail'
-    ? mailStore.autoRefreshMinutes
-    : calendarStore.autoRefreshMinutes
-);
-
-const formattedCalLastSyncedAt = computed(() => {
-  if (!calendarStore.lastSyncedAt) return '';
-  const dt = new Date(calendarStore.lastSyncedAt);
+function formatIsoTime(iso: string | null): string {
+  if (!iso) return '';
+  const dt = new Date(iso);
   if (isNaN(dt.getTime())) return '';
   return dt.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
-});
+}
 
 const activeLastSyncedLabel = computed(() => {
   if (suiteStore.activeModule === 'mail') return mailStore.lastSyncedAt || '';
-  if (suiteStore.activeModule === 'calendar') return formattedCalLastSyncedAt.value;
-  return '';
+  if (suiteStore.activeModule === 'calendar') return formatIsoTime(calendarStore.lastSyncedAt);
+  return formatIsoTime(contactsStore.lastSyncedAt);
 });
-
-function setActiveAutoRefresh(val: 0 | 1 | 2 | 5 | 10) {
-  if (suiteStore.activeModule === 'mail') {
-    mailStore.setAutoRefreshMinutes(val as AutoRefreshMinutes);
-  } else if (suiteStore.activeModule === 'calendar') {
-    calendarStore.setAutoRefreshMinutes(val as CalendarAutoRefreshMinutes);
-  }
-}
 
 function chooseTheme(id: ThemeId) {
   setTheme(id);
@@ -213,17 +201,14 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Auto-synkronisering & Offline-cache -->
-      <div
-        v-if="suiteStore.activeModule === 'mail' || suiteStore.activeModule === 'calendar'"
-        class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2"
-      >
+      <!-- Auto-synkronisering (fælles for Mail, Kalender & Kontakter) & Offline-cache -->
+      <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span class="flex items-center gap-2 font-semibold text-slate-200">
+          <span class="flex items-center gap-2 font-semibold text-slate-200 min-w-0">
             <Clock class="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{{ L('Auto-synkronisering', 'Auto-sync') }}</span>
+            <span class="truncate">{{ L('Auto-sync (alle moduler)', 'Auto-sync (all modules)') }}</span>
           </span>
-          <span v-if="activeLastSyncedLabel" class="text-[10px] text-slate-400">
+          <span v-if="activeLastSyncedLabel" class="text-[10px] text-slate-400 shrink-0">
             {{ L('Sidst:', 'Last:') }} {{ activeLastSyncedLabel }}
           </span>
         </div>
@@ -235,11 +220,11 @@ onBeforeUnmount(() => {
             type="button"
             class="py-1.5 px-1 rounded-lg text-[11px] text-center transition"
             :class="
-              activeAutoRefreshMinutes === opt.value
+              suiteStore.autoRefreshMinutes === opt.value
                 ? 'dav-theme-btn font-semibold shadow-sm'
                 : 'bg-slate-950/70 hover:bg-white/10 text-slate-300 border border-white/10'
             "
-            @click="setActiveAutoRefresh(opt.value)"
+            @click="suiteStore.setAutoRefreshMinutes(opt.value)"
           >
             {{ opt.label }}
           </button>

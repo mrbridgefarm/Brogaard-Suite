@@ -45,7 +45,6 @@ const MAIL_PAGE_SIZE = 120;
 const LOCAL_ALIASES_PREFIX = 'imap_sync_mail_aliases_';
 const LAYOUT_MODE_KEY = 'imap_sync_mail_layout_mode_v1';
 const READER_THEME_KEY = 'imap_sync_mail_reader_theme_v1';
-const AUTO_REFRESH_KEY = 'imap_sync_mail_auto_refresh_min_v1';
 
 export type AutoRefreshMinutes = 0 | 1 | 2 | 5 | 10;
 
@@ -65,17 +64,15 @@ export const useMailStore = defineStore('mail', () => {
   const offlineCacheProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 });
   const lastSyncedAt = ref<string | null>(null);
 
-  const savedInterval = Number(localStorage.getItem(AUTO_REFRESH_KEY));
-  const autoRefreshMinutes = ref<AutoRefreshMinutes>(
-    savedInterval === 0 ||
-      savedInterval === 1 ||
-      savedInterval === 2 ||
-      savedInterval === 5 ||
-      savedInterval === 10
-      ? (savedInterval as AutoRefreshMinutes)
-      : 2
-  );
+  const autoRefreshMinutes = computed<AutoRefreshMinutes>(() => suiteStore.autoRefreshMinutes);
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+
+  watch(
+    () => suiteStore.autoRefreshMinutes,
+    () => {
+      setupAutoRefreshTimer();
+    }
+  );
 
   // Mapper & Beskeder
   const folders = ref<MailFolder[]>([]);
@@ -321,25 +318,7 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   function setAutoRefreshMinutes(minutes: AutoRefreshMinutes) {
-    autoRefreshMinutes.value = minutes;
-    localStorage.setItem(AUTO_REFRESH_KEY, String(minutes));
-    setupAutoRefreshTimer();
-    if (minutes === 0) {
-      notify(
-        L('Auto-opdatering slået fra', 'Auto refresh disabled'),
-        L('E-mails opdateres nu kun ved manuelt klik.', 'Emails now update only when clicked manually.'),
-        'info'
-      );
-    } else {
-      notify(
-        L('Auto-opdatering aktiv', 'Auto refresh active'),
-        L(
-          `Tjekker automatisk for nye e-mails hvert ${minutes}. minut.`,
-          `Automatically checks for new emails every ${minutes} minute(s).`
-        ),
-        'success'
-      );
-    }
+    suiteStore.setAutoRefreshMinutes(minutes);
   }
 
   async function refreshOfflineCachedCount() {

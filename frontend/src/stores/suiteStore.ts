@@ -17,6 +17,26 @@ import { useCalendarStore } from './calendarStore';
 import { useContactsStore } from './contactsStore';
 
 const OFFLINE_SESSION_KEY = 'brogaard_offline_session_v1';
+const SUITE_AUTO_REFRESH_KEY = 'brogaard_suite_auto_refresh_min_v1';
+
+export type SuiteAutoRefreshMinutes = 0 | 1 | 2 | 5 | 10;
+
+function loadInitialAutoRefreshMinutes(): SuiteAutoRefreshMinutes {
+  if (typeof localStorage === 'undefined') return 2;
+  const candidates = [
+    localStorage.getItem(SUITE_AUTO_REFRESH_KEY),
+    localStorage.getItem('imap_sync_mail_auto_refresh_min_v1'),
+    localStorage.getItem('dav_sync_cal_auto_refresh_min_v1')
+  ];
+  for (const raw of candidates) {
+    if (raw === null || raw.trim() === '') continue;
+    const parsed = Number(raw);
+    if (parsed === 0 || parsed === 1 || parsed === 2 || parsed === 5 || parsed === 10) {
+      return parsed as SuiteAutoRefreshMinutes;
+    }
+  }
+  return 2;
+}
 
 interface OfflineSessionMeta {
   username: string;
@@ -88,6 +108,37 @@ export const useSuiteStore = defineStore('suite', () => {
   const enabledModules = ref<SuiteModule[]>(['mail', 'calendar', 'contacts']);
   const defaultLanguage = ref<DefaultLanguageConfig>('da');
   const sogoUrl = ref<string | null>(null);
+  const autoRefreshMinutes = ref<SuiteAutoRefreshMinutes>(loadInitialAutoRefreshMinutes());
+
+  function setAutoRefreshMinutes(minutes: SuiteAutoRefreshMinutes) {
+    autoRefreshMinutes.value = minutes;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(SUITE_AUTO_REFRESH_KEY, String(minutes));
+      } catch {
+        // Ignorér storage fejl
+      }
+    }
+    if (minutes === 0) {
+      notify(
+        L('Auto-synkronisering slået fra', 'Auto-sync disabled'),
+        L(
+          'Mail, Kalender og Kontakter opdateres nu kun ved manuelt klik.',
+          'Mail, Calendar, and Contacts now refresh manually only.'
+        ),
+        'info'
+      );
+    } else {
+      notify(
+        L('Auto-synkronisering aktiv', 'Auto-sync active'),
+        L(
+          `Synkroniserer automatisk Mail, Kalender og Kontakter hvert ${minutes}. minut.`,
+          `Automatically syncing Mail, Calendar, and Contacts every ${minutes} minute(s).`
+        ),
+        'success'
+      );
+    }
+  }
 
   const isAuthenticated = ref<boolean>(false);
   const isPublicShareMode = ref<boolean>(false);
@@ -573,6 +624,8 @@ export const useSuiteStore = defineStore('suite', () => {
     enabledModules,
     defaultLanguage,
     sogoUrl,
+    autoRefreshMinutes,
+    setAutoRefreshMinutes,
     isAuthenticated,
     isPublicShareMode,
     username,

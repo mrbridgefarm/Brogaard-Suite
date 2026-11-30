@@ -1,5 +1,5 @@
 import { defineStore } from 'pinia';
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { L, dateLocale } from '../i18n';
 import { db } from '../db/database';
 import { useSuiteStore } from './suiteStore';
@@ -40,6 +40,7 @@ export const useContactsStore = defineStore('contacts', () => {
   const isSaving = ref(false);
   const lastSyncedAt = ref<string | null>(null);
   const contactsMutationCounter = ref(0);
+  let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
 
   const selectedAddressBookId = ref<string>('ALL');
   const selectedCategory = ref<string>('ALL');
@@ -176,6 +177,35 @@ export const useContactsStore = defineStore('contacts', () => {
     return Boolean(getAddressBookById(id)?.readOnly);
   }
 
+  function setupAutoRefreshTimer() {
+    if (autoRefreshTimer) {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+    }
+    if (suiteStore.autoRefreshMinutes > 0 && typeof window !== 'undefined') {
+      const intervalMs = suiteStore.autoRefreshMinutes * 60 * 1000;
+      autoRefreshTimer = setInterval(() => {
+        if (
+          suiteStore.isAuthenticated &&
+          !suiteStore.isPublicShareMode &&
+          suiteStore.isOnline &&
+          !isSyncing.value &&
+          !isContactModalOpen.value &&
+          !isBulkUpdating.value
+        ) {
+          void syncWithServer(true);
+        }
+      }, intervalMs);
+    }
+  }
+
+  watch(
+    () => suiteStore.autoRefreshMinutes,
+    () => {
+      setupAutoRefreshTimer();
+    }
+  );
+
   async function hydrateSession() {
     try {
       const [cachedBooks, cachedContacts] = await Promise.all([
@@ -191,6 +221,7 @@ export const useContactsStore = defineStore('contacts', () => {
     if (suiteStore.isOnline) {
       await syncWithServer(true);
     }
+    setupAutoRefreshTimer();
   }
 
   async function syncWithServer(silent = false) {
@@ -1391,6 +1422,10 @@ export const useContactsStore = defineStore('contacts', () => {
   }
 
   function resetState() {
+    if (autoRefreshTimer) {
+      clearInterval(autoRefreshTimer);
+      autoRefreshTimer = null;
+    }
     addressBooks.value = [];
     contacts.value = [];
     selectedAddressBookId.value = 'ALL';

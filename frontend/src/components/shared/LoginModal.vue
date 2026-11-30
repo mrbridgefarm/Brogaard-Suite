@@ -189,18 +189,8 @@ async function handleLogin() {
         :style="{ background: currentTheme.loginOverlay }"
       ></div>
 
-      <!-- Tydelig sprogskifter + frostet Log ind-glasknap i øverste højre hjørne -->
+      <!-- Frostet Log ind-glasknap i øverste højre hjørne -->
       <div class="fixed top-5 right-6 z-30 flex items-center gap-2">
-        <button
-          type="button"
-          :aria-label="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
-          :title="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
-          class="inline-flex items-center gap-1 px-3 py-2 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 hover:border-white/45 text-white/95 text-xs font-bold tracking-wider uppercase backdrop-blur-xl shadow-[0_10px_28px_-6px_rgba(0,0,0,0.5)] transition-all duration-200 cursor-pointer focus:outline-none select-none"
-          @click="toggleLocale()"
-        >
-          {{ locale === 'en' ? 'EN' : 'DA' }}
-        </button>
-
         <button
           type="button"
           :aria-label="isLoginBoxOpen ? L('Skjul loginboks', 'Hide login box') : L('Log ind', 'Sign in')"
@@ -316,6 +306,16 @@ async function handleLogin() {
                   <Users class="w-3 h-3 text-emerald-300/95 shrink-0" />
                   <span>{{ L('Kontakter', 'Contacts') }}</span>
                 </span>
+                <button
+                  type="button"
+                  :aria-label="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
+                  :title="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
+                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/12 hover:bg-white/22 border border-white/25 hover:border-white/45 backdrop-blur-md text-[11px] font-semibold text-white/95 shadow-sm transition cursor-pointer"
+                  @click="toggleLocale()"
+                >
+                  <Globe class="w-3 h-3 text-sky-300 shrink-0" />
+                  <span>{{ locale === 'en' ? 'EN' : 'DA' }}</span>
+                </button>
               </div>
             </div>
 

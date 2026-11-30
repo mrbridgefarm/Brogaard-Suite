@@ -57,7 +57,6 @@ const NAME_OVERRIDE_KEY = 'dav_sync_cal_name_overrides_v1';
 const HIDDEN_CAL_KEY = 'dav_sync_cal_hidden_calendars_v1';
 const SUBSCRIPTIONS_STORAGE_KEY = 'dav_sync_cal_subscriptions_v1';
 const SHOW_BIRTHDAYS_KEY = 'brogaard_suite_show_birthdays_v1';
-const AUTO_REFRESH_KEY = 'dav_sync_cal_auto_refresh_min_v1';
 export const BIRTHDAY_CALENDAR_ID = 'builtin::contact-birthdays';
 export type CalendarAutoRefreshMinutes = 0 | 1 | 2 | 5 | 10;
 
@@ -116,18 +115,16 @@ export const useCalendarStore = defineStore('calendar', () => {
   const isSyncing = ref<boolean>(false);
   const lastSyncedAt = ref<string | null>(null);
 
-  const savedRefresh = Number(localStorage.getItem(AUTO_REFRESH_KEY));
-  const autoRefreshMinutes = ref<CalendarAutoRefreshMinutes>(
-    savedRefresh === 0 ||
-      savedRefresh === 1 ||
-      savedRefresh === 2 ||
-      savedRefresh === 5 ||
-      savedRefresh === 10
-      ? (savedRefresh as CalendarAutoRefreshMinutes)
-      : 2
-  );
+  const autoRefreshMinutes = computed<CalendarAutoRefreshMinutes>(() => suiteStore.autoRefreshMinutes);
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
   let visibilityListenerBound = false;
+
+  watch(
+    () => suiteStore.autoRefreshMinutes,
+    () => {
+      setupAutoRefreshTimer();
+    }
+  );
 
   const currentView = ref<CalendarViewType>('dayGridMonth');
   const selectedEventIds = ref<string[]>([]);
@@ -502,25 +499,7 @@ export const useCalendarStore = defineStore('calendar', () => {
   }
 
   function setAutoRefreshMinutes(minutes: CalendarAutoRefreshMinutes) {
-    autoRefreshMinutes.value = minutes;
-    localStorage.setItem(AUTO_REFRESH_KEY, String(minutes));
-    setupAutoRefreshTimer();
-    if (minutes === 0) {
-      notify(
-        L('Auto-opdatering slået fra', 'Auto-refresh disabled'),
-        L('Kalendere opdateres nu kun ved manuelt klik.', 'Calendars now refresh manually only.'),
-        'info'
-      );
-    } else {
-      notify(
-        L('Auto-opdatering aktiv', 'Auto-refresh active'),
-        L(
-          `Synkroniserer automatisk kalendere hvert ${minutes}. minut.`,
-          `Automatically syncing calendars every ${minutes} min.`
-        ),
-        'success'
-      );
-    }
+    suiteStore.setAutoRefreshMinutes(minutes);
   }
 
   async function hydrateSession(user: string) {
