@@ -15,14 +15,14 @@ import {
   Eye,
   RefreshCw
 } from 'lucide-vue-next';
-import { useCalendarStore } from '../../stores/calendarStore';
+import { useCalendarStore, sortCalendarsForDisplay } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
 import { useI18n } from '../../i18n';
 import type { CalendarSharePermission } from '../../types/calendar';
 
 const store = useCalendarStore();
 const contactsStore = useContactsStore();
-const { L } = useI18n();
+const { L, dateLocale } = useI18n();
 
 const activeTab = ref<'USERS' | 'PUBLIC_LINK'>('USERS');
 
@@ -41,8 +41,15 @@ const isCreating = ref(false);
 const copiedToken = ref<string | null>(null);
 
 const ownCalendars = computed(() =>
-  store.calendars.filter(
-    (c) => !c.isShared && !c.isSubscribed && !c.id.startsWith('sub::')
+  sortCalendarsForDisplay(
+    store.calendars.filter(
+      (c) =>
+        !c.isShared &&
+        !c.isSubscribed &&
+        !c.id.startsWith('sub::') &&
+        !c.isContactBirthdays
+    ),
+    dateLocale.value
   )
 );
 
@@ -85,8 +92,9 @@ watch(
       const cal = store.getCalendarById(pre);
       label.value = cal ? cal.name : L('Delt kalender', 'Shared calendar');
     } else {
-      selectedCalendarIds.value = store.calendars.map((c) => c.id);
-      label.value = L('Min Kalender', 'My Calendar');
+      const primaryCal = ownCalendars.value[0];
+      selectedCalendarIds.value = primaryCal ? [primaryCal.id] : [];
+      label.value = primaryCal?.name || L('Min Kalender', 'My Calendar');
     }
     hideDetails.value = false;
   }
@@ -451,7 +459,7 @@ async function handleCreateShare() {
               <label class="block text-slate-400 font-medium mb-1.5">{{ L('Vælg kalendere der skal indgå i linket', 'Select calendars to include in the link') }}</label>
               <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
                 <label
-                  v-for="cal in store.calendars"
+                  v-for="cal in store.sortedCalendars"
                   :key="cal.id"
                   class="flex items-center gap-2.5 p-2 rounded-lg bg-slate-900 border border-slate-800 cursor-pointer hover:border-slate-700"
                 >

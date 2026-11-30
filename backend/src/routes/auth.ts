@@ -307,6 +307,9 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
         if (!c.isShared) return true;
         const normUrl = decodeURIComponent(c.url || '').toLowerCase().replace(/\/+$/, '');
         if (activeIncomingNorms.has(normUrl)) return true;
+        if (/\/calendar\/(?:[^/]*_)?brogaard-birthdays\/?$/i.test(normUrl)) {
+          return false;
+        }
         if (isSharedCalendarDismissed(username, c.id, c.url)) {
           dismissedSharedCount += 1;
           return false;

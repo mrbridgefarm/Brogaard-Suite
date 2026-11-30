@@ -432,6 +432,28 @@ interface PropfindHints {
   proxyAccess?: 'read' | 'write';
 }
 
+function isBrogaardBirthdaySlugUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  let decoded = rawUrl;
+  try {
+    decoded = decodeURIComponent(rawUrl);
+  } catch {
+    decoded = rawUrl;
+  }
+  return /\/Calendar\/(?:[^/]*_)?brogaard-birthdays\/?$/i.test(decoded);
+}
+
+function isPersonalCalendarUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  let decoded = rawUrl;
+  try {
+    decoded = decodeURIComponent(rawUrl);
+  } catch {
+    decoded = rawUrl;
+  }
+  return /\/Calendar\/personal\/?$/i.test(decoded);
+}
+
 /**
  * Opretter en autentificeret tsdav klient mod Mailcow / SOGo.
  */
@@ -462,7 +484,8 @@ async function fetchCalendarsDirectPropfind(
   targetUrl: string,
   depth: '0' | '1' = '1',
   hints?: PropfindHints,
-  timeoutMs = 8000
+  timeoutMs = 8000,
+  deniedKeys?: Set<string>
 ): Promise<CalendarInfoDTO[]> {
   const propfindXml = `<?xml version="1.0" encoding="utf-8" ?>
 <D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/" xmlns:A="http://apple.com/ns/ical/">
@@ -571,13 +594,26 @@ async function fetchCalendarsDirectPropfind(
     }
 
     // Udtræk DAV <current-user-privilege-set>
+    const hasEmptyPrivSet = /<(?:[a-zA-Z0-9_-]+:)?current-user-privilege-set(?:\s+[^>]*)?\/>/i.test(
+      okXml
+    );
     const privSetXml = extractTagInnerXml(okXml, 'current-user-privilege-set');
     let privReadOnly: boolean | undefined;
-    if (privSetXml && /<(?:[a-zA-Z0-9_-]+:)?privilege\b/i.test(privSetXml)) {
+    let hasEventAccess: boolean | undefined;
+    if (hasEmptyPrivSet) {
+      hasEventAccess = false;
+      privReadOnly = true;
+    } else if (privSetXml !== null) {
       const hasWritePrivilege =
         /<(?:[a-zA-Z0-9_-]+:)?(?:write|write-content|all|bind|unbind|modify-public-records|modify-confidential-records|modify-private-records)(?:\s|>|\/)/i.test(
           privSetXml
         );
+      const hasReadPrivilege =
+        hasWritePrivilege ||
+        /<(?:[a-zA-Z0-9_-]+:)?(?:read|all|view-public-records|view-confidential-records|view-private-records|view-whole-component)(?:\s|>|\/)/i.test(
+          privSetXml
+        );
+      hasEventAccess = hasReadPrivilege;
       privReadOnly = !hasWritePrivilege;
     }
 
@@ -601,6 +637,11 @@ async function fetchCalendarsDirectPropfind(
       owner = owner || hints.defaultOwner;
     } else if (isShared && !owner && hints?.defaultOwner) {
       owner = hints.defaultOwner;
+    }
+
+    if (isShared && hasEventAccess === false) {
+      deniedKeys?.add(canonicalCalendarKey(fullUrl));
+      continue;
     }
 
     let readOnly = false;
@@ -632,26 +673,10 @@ async function fetchCalendarsDirectPropfind(
   return results;
 }
 
-function isSameUserPrincipal(principalUrl: string, normalizedUser: string): boolean {
-  try {
-    const decoded = decodeURIComponent(principalUrl);
-    const m = decoded.match(/\/SOGo\/dav\/([^/]+)\//i);
-    if (!m || !m[1]) return false;
-    const owner = m[1].toLowerCase().trim();
-    return owner === normalizedUser || owner === normalizedUser.split('@')[0];
-  } catch {
-    return false;
-  }
-}
-
-async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials): Promise<{
-  ownHomeUrls: string[];
-  delegatedPrincipals: Map<string, 'read' | 'write'>;
-}> {
+async function discoverSogoOwnHomeUrls(creds: CalDavCredentials): Promise<string[]> {
   const base = ensureTrailingSlash(normalizeMailcowUrl(creds.serverUrl));
   const baseOrigin = new URL(base).origin;
   const baseOriginLower = baseOrigin.toLowerCase();
-  const normalizedUser = creds.username.toLowerCase().trim();
   const rawUser = creds.username.trim();
   const encodedUser = encodeURIComponent(rawUser);
 
@@ -659,34 +684,10 @@ async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials):
   const defaultOwnHome = buildSogoUserCalendarHomeUrl(creds.serverUrl, creds.username);
   ownHomeSet.add(ensureTrailingSlash(defaultOwnHome));
 
-  const delegatedPrincipals = new Map<string, 'read' | 'write'>();
-
-  const addDelegate = (rawHref: string, access: 'read' | 'write') => {
-    try {
-      const resolved = new URL(rawHref.trim(), baseOrigin);
-      if (resolved.origin.toLowerCase() !== baseOriginLower) return;
-      resolved.pathname = ensureTrailingSlash(
-        resolved.pathname.replace(/\/calendar-proxy-(?:read|write)\/?$/i, '/')
-      );
-      const urlStr = resolved.toString();
-      if (!/\/SOGo\/dav\/[^/]+\/$/i.test(decodeURIComponent(urlStr))) return;
-      if (isSameUserPrincipal(urlStr, normalizedUser)) return;
-      const existing = delegatedPrincipals.get(urlStr);
-      if (access === 'write' || !existing) {
-        delegatedPrincipals.set(urlStr, access);
-      }
-    } catch {
-      // Ignorer ugyldig href
-    }
-  };
-
   const principalPropfindXml = `<?xml version="1.0" encoding="utf-8" ?>
-<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:CS="http://calendarserver.org/ns/">
+<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
   <D:prop>
     <C:calendar-home-set/>
-    <CS:calendar-proxy-read-for/>
-    <CS:calendar-proxy-write-for/>
-    <D:group-membership/>
   </D:prop>
 </D:propfind>`;
 
@@ -695,7 +696,6 @@ async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials):
     principalCandidates.push(`${base}${encodedUser}/`);
   }
 
-  let workingPrincipalUrl: string | null = null;
   let principalXml: string | null = null;
 
   for (const cand of principalCandidates) {
@@ -708,7 +708,6 @@ async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials):
         { 'Content-Type': 'application/xml; charset=utf-8', Depth: '0' },
         6000
       );
-      workingPrincipalUrl = cand;
       principalXml = await readResponseTextSmart(res);
       break;
     } catch {
@@ -742,7 +741,6 @@ async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials):
           { 'Content-Type': 'application/xml; charset=utf-8', Depth: '0' },
           6000
         );
-        workingPrincipalUrl = cupUrl;
         principalXml = await readResponseTextSmart(res);
       }
     } catch {
@@ -752,7 +750,6 @@ async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials):
 
   if (principalXml) {
     const okXml = extractOkPropstatXml(principalXml);
-
     const homeSetXml = extractTagInnerXml(okXml, 'calendar-home-set');
     if (homeSetXml) {
       for (const href of extractHrefs(homeSetXml)) {
@@ -766,101 +763,9 @@ async function discoverSogoPrincipalHomesAndDelegates(creds: CalDavCredentials):
         }
       }
     }
-
-    const writeForXml = extractTagInnerXml(okXml, 'calendar-proxy-write-for');
-    if (writeForXml) {
-      for (const href of extractHrefs(writeForXml)) {
-        addDelegate(href, 'write');
-      }
-    }
-
-    const readForXml = extractTagInnerXml(okXml, 'calendar-proxy-read-for');
-    if (readForXml) {
-      for (const href of extractHrefs(readForXml)) {
-        addDelegate(href, 'read');
-      }
-    }
-
-    const groupXml = extractTagInnerXml(okXml, 'group-membership');
-    if (groupXml) {
-      for (const href of extractHrefs(groupXml)) {
-        if (/\/calendar-proxy-write(?:\/|$)/i.test(href)) {
-          addDelegate(href, 'write');
-        } else if (/\/calendar-proxy-read(?:\/|$)/i.test(href)) {
-          addDelegate(href, 'read');
-        }
-      }
-    }
   }
 
-  // Hvis PROPFIND ikke gav proxy-delegationer, prøv RFC 3253 expand-property REPORT
-  if (delegatedPrincipals.size === 0 && workingPrincipalUrl) {
-    try {
-      const expandXml = `<?xml version="1.0" encoding="utf-8" ?>
-<D:expand-property xmlns:D="DAV:" xmlns:CS="http://calendarserver.org/ns/" xmlns:C="urn:ietf:params:xml:ns:caldav">
-  <D:property name="calendar-proxy-write-for" namespace="http://calendarserver.org/ns/">
-    <D:property name="displayname"/>
-    <C:calendar-home-set/>
-  </D:property>
-  <D:property name="calendar-proxy-read-for" namespace="http://calendarserver.org/ns/">
-    <D:property name="displayname"/>
-    <C:calendar-home-set/>
-  </D:property>
-  <D:property name="group-membership">
-    <D:property name="displayname"/>
-    <D:property name="calendar-proxy-write-for" namespace="http://calendarserver.org/ns/"/>
-    <D:property name="calendar-proxy-read-for" namespace="http://calendarserver.org/ns/"/>
-  </D:property>
-</D:expand-property>`;
-
-      const expandRes = await davRequest(
-        creds,
-        'REPORT',
-        workingPrincipalUrl,
-        expandXml,
-        { 'Content-Type': 'application/xml; charset=utf-8', Depth: '0' },
-        6000
-      );
-      const expandBody = await readResponseTextSmart(expandRes);
-      const okExpand = extractOkPropstatXml(expandBody);
-
-      const writeTag = extractTagInnerXml(okExpand, 'calendar-proxy-write-for');
-      if (writeTag) {
-        for (const href of extractHrefs(writeTag)) {
-          if (/\/SOGo\/dav\/[^/]+\/(?:calendar-proxy-write\/)?$/i.test(href)) {
-            addDelegate(href, 'write');
-          }
-        }
-      }
-
-      const readTag = extractTagInnerXml(okExpand, 'calendar-proxy-read-for');
-      if (readTag) {
-        for (const href of extractHrefs(readTag)) {
-          if (/\/SOGo\/dav\/[^/]+\/(?:calendar-proxy-read\/)?$/i.test(href)) {
-            addDelegate(href, 'read');
-          }
-        }
-      }
-
-      const grpTag = extractTagInnerXml(okExpand, 'group-membership');
-      if (grpTag) {
-        for (const href of extractHrefs(grpTag)) {
-          if (/\/calendar-proxy-write(?:\/|$)/i.test(href)) {
-            addDelegate(href, 'write');
-          } else if (/\/calendar-proxy-read(?:\/|$)/i.test(href)) {
-            addDelegate(href, 'read');
-          }
-        }
-      }
-    } catch {
-      // Ignorer hvis serveren ikke understøtter expand-property REPORT
-    }
-  }
-
-  return {
-    ownHomeUrls: Array.from(ownHomeSet),
-    delegatedPrincipals
-  };
+  return Array.from(ownHomeSet);
 }
 
 function parseCollectionQueryResponse(
@@ -891,7 +796,7 @@ function parseCollectionQueryResponse(
       continue;
     }
 
-    if (isInternalNonCalendarUrl(fullUrl)) continue;
+    if (isInternalNonCalendarUrl(fullUrl) || isBrogaardBirthdaySlugUrl(fullUrl)) continue;
 
     let decodedUrl = fullUrl;
     try {
@@ -968,35 +873,6 @@ async function runSogoCollectionQuery(
   }
 
   return [];
-}
-
-/**
- * Finder delte SOGo-kalendere via Inverse-DAV <collection-query> på brugerens principal,
- * så også delinger der endnu ikke er abonneret i SOGo Webmail opdages automatisk.
- */
-async function discoverSogoSharedCalendarsViaCollectionQuery(
-  creds: CalDavCredentials
-): Promise<Array<{ url: string; owner?: string; displayName?: string }>> {
-  const normalizedUser = creds.username.toLowerCase().trim();
-  const userDomain = normalizedUser.includes('@') ? normalizedUser.split('@')[1] : '';
-  const ownerFilters = Array.from(new Set([...(userDomain ? [userDomain] : []), '@']));
-  const discovered = new Map<string, { url: string; owner?: string; displayName?: string }>();
-
-  const settled = await Promise.allSettled(
-    ownerFilters.map((ownerFilter) => runSogoCollectionQuery(creds, ownerFilter, 4000))
-  );
-
-  for (const r of settled) {
-    if (r.status !== 'fulfilled') continue;
-    for (const item of r.value) {
-      const key = canonicalCalendarKey(item.url);
-      if (!discovered.has(key)) {
-        discovered.set(key, item);
-      }
-    }
-  }
-
-  return Array.from(discovered.values());
 }
 
 /**
@@ -1104,19 +980,25 @@ export async function fetchCalendars(creds: CalDavCredentials): Promise<Calendar
     if (ownerCtagKey) ownerCtagKeys.add(ownerCtagKey);
   };
 
-  // 1. Opdag brugerens calendar-home-set + delegerede/delte SOGo-principals
-  const { ownHomeUrls, delegatedPrincipals } = await discoverSogoPrincipalHomesAndDelegates(creds).catch(
-    () => ({
-      ownHomeUrls: [ensureTrailingSlash(buildSogoUserCalendarHomeUrl(creds.serverUrl, creds.username))],
-      delegatedPrincipals: new Map<string, 'read' | 'write'>()
-    })
-  );
+  const deniedKeys = new Set<string>();
+
+  // 1. Opdag brugerens egne calendar-home-sets
+  const ownHomeUrls = await discoverSogoOwnHomeUrls(creds).catch(() => [
+    ensureTrailingSlash(buildSogoUserCalendarHomeUrl(creds.serverUrl, creds.username))
+  ]);
 
   // 2. Hent ALTID direkte PROPFIND på brugerens egne home-sets (inkl. abonnerede delte kalendere + privileges)
   await Promise.allSettled(
     ownHomeUrls.map(async (homeUrl) => {
       try {
-        const directCals = await fetchCalendarsDirectPropfind(creds, homeUrl, '1');
+        const directCals = await fetchCalendarsDirectPropfind(
+          creds,
+          homeUrl,
+          '1',
+          undefined,
+          8000,
+          deniedKeys
+        );
         for (const cal of directCals) {
           tryAddCalendar(cal);
         }
@@ -1126,100 +1008,7 @@ export async function fetchCalendars(creds: CalDavCredentials): Promise<Calendar
     })
   );
 
-  // 3. Hent eventuelle delte/delegerede kalendere fra andre brugeres principals
-  if (delegatedPrincipals.size > 0) {
-    const baseOrigin = new URL(normalizeMailcowUrl(creds.serverUrl)).origin;
-    const baseOriginLower = baseOrigin.toLowerCase();
-
-    await Promise.allSettled(
-      Array.from(delegatedPrincipals.entries()).map(async ([principalUrl, proxyAccess]) => {
-        let defaultOwner: string | undefined;
-        try {
-          const ownerMatch = decodeURIComponent(principalUrl).match(/\/SOGo\/dav\/([^/]+)\//i);
-          defaultOwner = ownerMatch?.[1]?.trim();
-        } catch {
-          defaultOwner = undefined;
-        }
-
-        const hints: PropfindHints = {
-          defaultShared: true,
-          defaultOwner,
-          proxyAccess
-        };
-
-        const guessedHome = `${ensureTrailingSlash(principalUrl)}Calendar/`;
-        try {
-          const cals = await fetchCalendarsDirectPropfind(creds, guessedHome, '1', hints);
-          if (cals.length > 0) {
-            for (const cal of cals) tryAddCalendar(cal);
-            return;
-          }
-        } catch {
-          // Prøv eksplicit calendar-home-set opslag på delegate principal
-        }
-
-        try {
-          const homeRes = await davRequest(
-            creds,
-            'PROPFIND',
-            principalUrl,
-            `<?xml version="1.0" encoding="utf-8" ?>
-<D:propfind xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
-  <D:prop><C:calendar-home-set/></D:prop>
-</D:propfind>`,
-            { 'Content-Type': 'application/xml; charset=utf-8', Depth: '0' },
-            6000
-          );
-          const homeXml = extractOkPropstatXml(await readResponseTextSmart(homeRes));
-          const homeSetTag = extractTagInnerXml(homeXml, 'calendar-home-set');
-          if (!homeSetTag) return;
-
-          for (const href of extractHrefs(homeSetTag)) {
-            const targetHome = ensureTrailingSlash(new URL(href, baseOrigin).toString());
-            if (new URL(targetHome).origin.toLowerCase() !== baseOriginLower) continue;
-            const cals = await fetchCalendarsDirectPropfind(creds, targetHome, '1', hints);
-            for (const cal of cals) tryAddCalendar(cal);
-          }
-        } catch (err) {
-          console.warn(`Kunne ikke hente delte kalendere fra ${principalUrl}:`, err);
-        }
-      })
-    );
-  }
-
-  // 3.5. Opdag delte SOGo-kalendere via Inverse-DAV <collection-query> (finder også delinger uden bruger-abonnement)
-  try {
-    const collectionShared = await discoverSogoSharedCalendarsViaCollectionQuery(creds);
-    const toFetch = collectionShared.filter((item) => {
-      const key = canonicalCalendarKey(item.url);
-      if (discoveredByKey.has(key)) return false;
-      const sig = canonicalSogoCalendarSignature(item.url, item.owner);
-      if (sig && sharedSignatures.has(`shared::${sig.slice('sogo-cal::'.length)}`)) return false;
-      return true;
-    });
-
-    if (toFetch.length > 0) {
-      const fetched = await Promise.allSettled(
-        toFetch.map((item) =>
-          fetchCalendarsDirectPropfind(creds, item.url, '0', {
-            defaultShared: true,
-            defaultOwner: item.owner
-          })
-        )
-      );
-      for (const r of fetched) {
-        if (r.status === 'fulfilled') {
-          for (const cal of r.value) {
-            tryAddCalendar(cal);
-          }
-        }
-      }
-    }
-  } catch (err) {
-    console.warn('SOGo collection-query delingsopdagelse fejlede:', err);
-  }
-
-  // 4. Supplerende tsdav standard discovery mod /SOGo/dav/
+  // 3. Supplerende tsdav standard discovery mod /SOGo/dav/
   try {
     const { client } = await connectCalDav(creds);
     const davCalendars = await client.fetchCalendars();
@@ -1232,7 +1021,7 @@ export async function fetchCalendars(creds: CalDavCredentials): Promise<Calendar
       }
 
       const fullUrl = ensureTrailingSlash(cal.url);
-      if (isInternalNonCalendarUrl(fullUrl)) {
+      if (isInternalNonCalendarUrl(fullUrl) || deniedKeys.has(canonicalCalendarKey(fullUrl))) {
         continue;
       }
 
@@ -1266,7 +1055,7 @@ export async function fetchCalendars(creds: CalDavCredentials): Promise<Calendar
     console.warn('tsdav discovery fejlede (supplerende trin):', err);
   }
 
-  // 5. Hvis brugeren indtastede et direkte link (f.eks. .../Calendar/personal/), sikre at den er med
+  // 4. Hvis brugeren indtastede et direkte link (f.eks. .../Calendar/personal/), sikre at den er med
   if (directCalUrl && !discoveredByKey.has(canonicalCalendarKey(directCalUrl))) {
     try {
       const directCals = await fetchCalendarsDirectPropfind(creds, directCalUrl, '0');
@@ -1278,7 +1067,7 @@ export async function fetchCalendars(creds: CalDavCredentials): Promise<Calendar
     }
   }
 
-  // 6. Sidste fallback: Hvis listen stadig er tom, men auth virkede, tilføj standard SOGo personal-kalender
+  // 5. Sidste fallback: Hvis listen stadig er tom, men auth virkede, tilføj standard SOGo personal-kalender
   if (discoveredByKey.size === 0) {
     const fallbackUrl =
       directCalUrl || `${buildSogoUserCalendarHomeUrl(creds.serverUrl, creds.username)}personal/`;
@@ -1294,9 +1083,16 @@ export async function fetchCalendars(creds: CalDavCredentials): Promise<Calendar
     });
   }
 
-  // Sortér egne kalendere først, derefter delte kalendere efter ejer og navn
+  // Sortér personlig kalender øverst, øvrige egne kalendere alfabetisk (fødselsdage sidst), derefter delte kalendere
   const all = Array.from(discoveredByKey.values());
-  const own = all.filter((c) => !c.isShared);
+  const own = all
+    .filter((c) => !c.isShared)
+    .sort((a, b) => {
+      const aPersonal = isPersonalCalendarUrl(a.url) ? 0 : isBrogaardBirthdaySlugUrl(a.url) ? 2 : 1;
+      const bPersonal = isPersonalCalendarUrl(b.url) ? 0 : isBrogaardBirthdaySlugUrl(b.url) ? 2 : 1;
+      if (aPersonal !== bPersonal) return aPersonal - bPersonal;
+      return a.name.localeCompare(b.name, 'da');
+    });
   const shared = all
     .filter((c) => c.isShared)
     .sort((a, b) => {
@@ -1402,6 +1198,7 @@ export async function fetchUserSharedCalendarsForOwner(
   const discovered = new Map<string, CalendarInfoDTO>();
   const recordCals = (cals: CalendarInfoDTO[]) => {
     for (const cal of cals) {
+      if (isBrogaardBirthdaySlugUrl(cal.url)) continue;
       const normalizedCal: CalendarInfoDTO = {
         ...cal,
         isShared: true,

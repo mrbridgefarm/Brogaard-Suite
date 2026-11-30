@@ -60,6 +60,39 @@ const SHOW_BIRTHDAYS_KEY = 'brogaard_suite_show_birthdays_v1';
 export const BIRTHDAY_CALENDAR_ID = 'builtin::contact-birthdays';
 export type CalendarAutoRefreshMinutes = 0 | 1 | 2 | 5 | 10;
 
+export function isPersonalCalendar(cal: CalendarSource): boolean {
+  if (cal.isShared || cal.isSubscribed || cal.id.startsWith('sub::') || cal.isContactBirthdays) {
+    return false;
+  }
+  const raw = (cal.url || cal.id || '').trim();
+  let decoded = raw;
+  try {
+    decoded = decodeURIComponent(raw);
+  } catch {
+    decoded = raw;
+  }
+  return /\/Calendar\/personal\/?$/i.test(decoded);
+}
+
+export function getCalendarSortRank(cal: CalendarSource): number {
+  if (cal.isContactBirthdays) return 4;
+  if (cal.isSubscribed || cal.id.startsWith('sub::')) return 3;
+  if (cal.isShared) return 2;
+  if (isPersonalCalendar(cal)) return 0;
+  return 1;
+}
+
+export function sortCalendarsForDisplay(
+  list: CalendarSource[],
+  locale = 'da'
+): CalendarSource[] {
+  return [...list].sort((a, b) => {
+    const rankDiff = getCalendarSortRank(a) - getCalendarSortRank(b);
+    if (rankDiff !== 0) return rankDiff;
+    return a.name.localeCompare(b.name, locale);
+  });
+}
+
 function loadHiddenCalendarIds(): string[] {
   try {
     const raw = localStorage.getItem(HIDDEN_CAL_KEY);
@@ -270,12 +303,20 @@ export const useCalendarStore = defineStore('calendar', () => {
     new Set(calendars.value.filter((c) => c.visible).map((c) => c.id))
   );
 
+  const sortedCalendars = computed(() =>
+    sortCalendarsForDisplay(calendars.value, dateLocale.value)
+  );
+
   const writableCalendars = computed(() =>
-    isPublicShareMode.value ? [] : calendars.value.filter((c) => !c.readOnly)
+    isPublicShareMode.value ? [] : sortedCalendars.value.filter((c) => !c.readOnly)
   );
 
   function pickDefaultTargetCalendar(): CalendarSource | undefined {
-    return writableCalendars.value.find((c) => !c.isShared) || writableCalendars.value[0];
+    return (
+      writableCalendars.value.find((c) => isPersonalCalendar(c)) ||
+      writableCalendars.value.find((c) => !c.isShared) ||
+      writableCalendars.value[0]
+    );
   }
 
   const defaultWritableCalendar = computed<CalendarSource | undefined>(() => {
@@ -520,7 +561,7 @@ export const useCalendarStore = defineStore('calendar', () => {
     if (storedCalendars.length > 0) {
       applyColorOverridesToCalendars(storedCalendars);
       applyNameOverridesToCalendars(storedCalendars);
-      calendars.value = storedCalendars;
+      calendars.value = sortCalendarsForDisplay(storedCalendars, dateLocale.value);
       events.value = storedEvents;
       if (!writableCalendars.value.some((c) => c.id === activeTargetCalendarId.value)) {
         const preferred = pickDefaultTargetCalendar();
@@ -563,7 +604,7 @@ export const useCalendarStore = defineStore('calendar', () => {
         .map((c) => ({ ...c, visible: true }));
       applyColorOverridesToCalendars(initialCals);
       applyNameOverridesToCalendars(initialCals, initialNameOverrides);
-      calendars.value = initialCals;
+      calendars.value = sortCalendarsForDisplay(initialCals, dateLocale.value);
       if (!activeTargetCalendarId.value) {
         const preferred = pickDefaultTargetCalendar();
         if (preferred) {
@@ -780,14 +821,15 @@ export const useCalendarStore = defineStore('calendar', () => {
         ...localPending
       ];
 
+      const sortedMerged = sortCalendarsForDisplay(mergedCalendars, dateLocale.value);
       await db.transaction('rw', db.calendars, db.events, async () => {
         await db.calendars.clear();
         await db.events.clear();
-        await db.calendars.bulkPut(mergedCalendars);
+        await db.calendars.bulkPut(sortedMerged);
         await db.events.bulkPut(plainEvents);
       });
 
-      calendars.value = mergedCalendars;
+      calendars.value = sortedMerged;
       events.value = plainEvents;
       lastSyncedAt.value = res.syncedAt;
       if (res.birthdayCalendarSync) {
@@ -3016,7 +3058,8 @@ export const useCalendarStore = defineStore('calendar', () => {
 
     isPublicShareMode,
     isAuthenticated,
-    visibleCalendars: computed(() => calendars.value.filter((c) => c.visible)),
+    sortedCalendars,
+    visibleCalendars: computed(() => sortedCalendars.value.filter((c) => c.visible)),
     writableCalendars,
     defaultWritableCalendar,
     visibleEvents,

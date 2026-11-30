@@ -264,7 +264,7 @@ const safeVideoUrl = computed(() => {
                 class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500 disabled:opacity-60"
               >
                 <option
-                  v-for="cal in store.calendars"
+                  v-for="cal in store.sortedCalendars"
                   :key="cal.id"
                   :value="cal.id"
                   :disabled="cal.readOnly && cal.id !== calendarId"

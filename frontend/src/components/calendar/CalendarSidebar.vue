@@ -27,7 +27,8 @@ import {
 } from 'lucide-vue-next';
 import {
   useCalendarStore,
-  BIRTHDAY_CALENDAR_ID
+  BIRTHDAY_CALENDAR_ID,
+  sortCalendarsForDisplay
 } from '../../stores/calendarStore';
 import {
   useContactsStore,
@@ -89,17 +90,14 @@ const showLocalBirthdayCard = computed(
 const calendarSections = computed<Array<{ key: 'primary' | 'subscribed'; items: CalendarSource[] }>>(() => {
   const isSubscriptionGroup = (cal: CalendarSource) =>
     Boolean(cal.isSubscribed || cal.id.startsWith('sub::') || cal.isContactBirthdays);
-  const primary = store.calendars
-    .filter((c) => !isSubscriptionGroup(c))
-    .sort((a, b) => a.name.localeCompare(b.name, dateLocale.value));
-  const subscribed = store.calendars
-    .filter((c) => isSubscriptionGroup(c))
-    .sort((a, b) => {
-      const aIsBday = Boolean(a.isContactBirthdays);
-      const bIsBday = Boolean(b.isContactBirthdays);
-      if (aIsBday !== bIsBday) return aIsBday ? 1 : -1;
-      return a.name.localeCompare(b.name, dateLocale.value);
-    });
+  const primary = sortCalendarsForDisplay(
+    store.calendars.filter((c) => !isSubscriptionGroup(c)),
+    dateLocale.value
+  );
+  const subscribed = sortCalendarsForDisplay(
+    store.calendars.filter((c) => isSubscriptionGroup(c)),
+    dateLocale.value
+  );
 
   const sections: Array<{ key: 'primary' | 'subscribed'; items: CalendarSource[] }> = [
     { key: 'primary', items: primary }
@@ -848,7 +846,7 @@ function removeSingleClipboardEvent(evId: string) {
                     <Pencil class="w-3 h-3" />
                   </button>
                   <button
-                    v-if="!cal.isShared && !cal.isSubscribed && !cal.id.startsWith('sub::')"
+                    v-if="!cal.isShared && !cal.isSubscribed && !cal.id.startsWith('sub::') && !cal.isContactBirthdays"
                     type="button"
                     class="p-1 rounded hover:bg-blue-500/20 text-slate-400 hover:text-blue-300 transition"
                     :title="L('Del kalender med brugere (læs/skriv) eller offentligt link', 'Share calendar with users (read/write) or public link')"

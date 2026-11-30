@@ -20,6 +20,7 @@ import {
   getUserContactPrefs,
   setUserBirthdayCalendarSync
 } from './contactPrefsStore.js';
+import { clearSogoDefaultRoles } from './sogoAclService.js';
 import { normalizeDanishText } from './icalMapper.js';
 
 export const BIRTHDAY_CALENDAR_SLUG = 'brogaard-birthdays';
@@ -187,6 +188,7 @@ async function ensureBirthdayCalDavCalendar(
       existing.color = safeColor;
       existing.serverColor = safeColor;
     }
+    await clearSogoDefaultRoles(creds, existing.url).catch(() => false);
     setUserBirthdayCalendarSync(creds.username, { calendarUrl: existing.url });
     return {
       ...existing,
@@ -233,6 +235,7 @@ async function ensureBirthdayCalDavCalendar(
     };
   }
 
+  await clearSogoDefaultRoles(creds, createdCal.url).catch(() => false);
   setUserBirthdayCalendarSync(creds.username, { calendarUrl: createdCal.url });
   return createdCal;
 }

@@ -799,3 +799,24 @@ export async function unsubscribeFromSogoSharedCalendar(
 
   return false;
 }
+
+/**
+ * Fjerner SOGo's standard-<default>-roller fra en af brugerens egne kalendere,
+ * så den ikke er synlig for andre brugere uden eksplicit deling.
+ */
+export async function clearSogoDefaultRoles(
+  creds: CalDavCredentials,
+  calendarUrl: string
+): Promise<boolean> {
+  try {
+    const { davCalendarUrl } = extractOwnedSogoCalendarPaths(creds, calendarUrl);
+    await sendSogoAclReport(
+      creds,
+      davCalendarUrl,
+      '<set-roles user="&lt;default&gt;"></set-roles>'
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}

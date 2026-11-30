@@ -61,6 +61,7 @@ import {
   revokeSogoCalendarShare,
   subscribeToSogoSharedCalendar,
   unsubscribeFromSogoSharedCalendar,
+  clearSogoDefaultRoles,
   searchSogoUsers
 } from '../services/sogoAclService.js';
 import {
@@ -187,6 +188,19 @@ function sendCompressedJson(req: Request, res: Response, payload: unknown) {
   res.send(jsonStr);
 }
 
+const birthdayAclLockedKeys = new Set<string>();
+
+function isSharedBirthdayCalendarUrl(rawUrl: string): boolean {
+  if (!rawUrl) return false;
+  let decoded = rawUrl;
+  try {
+    decoded = decodeURIComponent(rawUrl);
+  } catch {
+    decoded = rawUrl;
+  }
+  return /\/Calendar\/(?:[^/]*_)?brogaard-birthdays\/?$/i.test(decoded);
+}
+
 /**
  * POST /api/caldav/sync
  */
@@ -205,6 +219,14 @@ caldavRouter.post('/sync', async (req: Request, res: Response) => {
     const activeIncomingKeys = new Set(
       incomingShares.map((item) => canonicalCalKey(item.share.calendarUrl))
     );
+    const activeIncomingHintKeys = new Set(
+      incomingSogoHints.map((h) => canonicalCalKey(h.calendarUrl))
+    );
+    const activeIncomingHintSigs = new Set(
+      incomingSogoHints
+        .map((h) => canonicalSogoCalendarSignature(h.calendarUrl, h.ownerUsername))
+        .filter((s): s is string => Boolean(s))
+    );
 
     await maybeAutoSyncContactBirthdays(creds, forceBirthdaySync ? 0 : undefined);
 
@@ -215,7 +237,21 @@ caldavRouter.post('/sync', async (req: Request, res: Response) => {
 
     let dismissedSharedCount = 0;
     const visibleCaldavCalendars = caldavCalendars.filter((c) => {
-      if (!c.isShared || activeIncomingKeys.has(canonicalCalKey(c.url))) return true;
+      if (!c.isShared) return true;
+      const calKey = canonicalCalKey(c.url);
+      if (activeIncomingKeys.has(calKey)) return true;
+
+      if (isSharedBirthdayCalendarUrl(c.url)) {
+        const calSig = canonicalSogoCalendarSignature(c.url, c.owner);
+        const isExplicitlyShared =
+          activeIncomingHintKeys.has(calKey) ||
+          (Boolean(calSig) && activeIncomingHintSigs.has(calSig as string));
+        if (!isExplicitlyShared) {
+          void unsubscribeFromSogoSharedCalendar(creds, c.url).catch(() => {});
+          return false;
+        }
+      }
+
       if (isSharedCalendarDismissed(creds.username, c.id, c.url)) {
         dismissedSharedCount += 1;
         return false;
@@ -223,29 +259,19 @@ caldavRouter.post('/sync', async (req: Request, res: Response) => {
       return true;
     });
 
-    const ownCalHomePrefix = `/SOGo/dav/${creds.username.toLowerCase().trim()}/`;
-    for (const c of visibleCaldavCalendars) {
-      if (c.isShared && c.url) {
-        let dec = c.url;
-        try {
-          dec = decodeURIComponent(c.url);
-        } catch {
-          dec = c.url;
-        }
-        if (
-          /\/SOGo\/dav\/[^/]+\/Calendar\/[^/]+\/?$/i.test(dec) &&
-          !dec.toLowerCase().includes(ownCalHomePrefix)
-        ) {
-          void subscribeToSogoSharedCalendar(creds, c.url).catch(() => {});
-        }
-      }
-    }
-
     const contactPrefs = getUserContactPrefs(creds.username);
     for (const c of visibleCaldavCalendars) {
       if (!c.isShared && isBrogaardBirthdayCalendarUrl(c.url, contactPrefs.birthdayCalendarUrl)) {
         c.isContactBirthdays = true;
         c.readOnly = true;
+        const bdayKey = canonicalCalKey(c.url);
+        if (!birthdayAclLockedKeys.has(bdayKey)) {
+          void clearSogoDefaultRoles(creds, c.url)
+            .then((ok) => {
+              if (ok) birthdayAclLockedKeys.add(bdayKey);
+            })
+            .catch(() => {});
+        }
       }
     }
 
@@ -582,6 +608,8 @@ caldavRouter.post('/calendars', async (req: Request, res: Response) => {
     const calendar = await createCalDavCalendar(creds, name || 'SOGo Kalender', color, calendarUrl);
     if (calendarUrl) {
       removeDismissedSharedCalendar(creds.username, calendarUrl);
+    } else {
+      void clearSogoDefaultRoles(creds, calendar.url).catch(() => false);
     }
     res.json({ ok: true, calendar });
   } catch (err: any) {
