@@ -340,7 +340,7 @@ onBeforeUnmount(() => {
           <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
           <span>{{ L('Ny e-mail:', 'New email:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + M</kbd>
+          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + N</kbd>
           <span>{{ L('Send e-mail (i editor):', 'Send email (in editor):') }}</span>
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Enter</kbd>
           <span>{{ L('Næste / Forrige mail:', 'Next / Previous email:') }}</span>

@@ -178,10 +178,7 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     } else if (isCtrlOrMeta && key === 'a') {
       e.preventDefault();
       mailStore.selectAllInCurrentList();
-    } else if (
-      (e.altKey && !isCtrlOrMeta && (key === 'm' || e.code === 'KeyM')) ||
-      (isCtrlOrMeta && e.altKey && (key === 'n' || e.code === 'KeyN'))
-    ) {
+    } else if (e.altKey && (key === 'n' || e.code === 'KeyN')) {
       e.preventDefault();
       mailStore.openComposeModal('NEW');
     } else if (e.key === 'Delete' || e.key === 'Backspace') {

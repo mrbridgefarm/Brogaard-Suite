@@ -140,7 +140,7 @@ Every theme uses high-resolution backdrop photography paired with tuned frosted-
 | --- | --- | --- |
 | **Global** | `Alt + 1` / `2` / `3` | Switch to Mail / Calendar / Contacts |
 | **Global** | `Esc` | Close open modal/menu or clear contact selection |
-| **Mail** | `Alt + M` *(or `Ctrl + Alt + N`)* | Compose new email |
+| **Mail** | `Alt + N` *(or `Ctrl + Alt + N`)* | Compose new email |
 | **Mail** | `Ctrl + Enter` | Send email (while composing) |
 | **Mail** | `↑` / `↓` | Previous / Next email *(hold `Shift` for range)* |
 | **Mail** | `Ctrl + A` | Select all emails in active folder |
