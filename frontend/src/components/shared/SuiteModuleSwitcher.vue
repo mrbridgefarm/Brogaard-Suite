@@ -6,6 +6,7 @@ import { useContactsStore } from '../../stores/contactsStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
 import { useI18n } from '../../i18n';
+import SuiteAppMenu from './SuiteAppMenu.vue';
 
 const suiteStore = useSuiteStore();
 const mailStore = useMailStore();
@@ -17,29 +18,8 @@ const { L } = useI18n();
 
 <template>
   <div class="flex items-center gap-2 shrink-0">
-    <!-- Kompakt Brogaard Suite-ikon med online/offline prik -->
-    <div
-      class="relative w-8 h-8 rounded-xl border border-white/15 bg-black/25 flex items-center justify-center shadow-sm shrink-0"
-      :title="`Brogaard Suite — ${suiteStore.username} (${
-        suiteStore.connectionStatus === 'online'
-          ? 'Online'
-          : suiteStore.connectionStatus === 'mailcow_offline'
-            ? L('Mailcow svarer ikke', 'Mailcow unreachable')
-            : 'Offline'
-      })`"
-    >
-      <img src="/suite-icon.svg" alt="Brogaard Suite" class="w-5 h-5" />
-      <span
-        class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-slate-900"
-        :class="
-          suiteStore.connectionStatus === 'online'
-            ? 'bg-emerald-400'
-            : suiteStore.connectionStatus === 'mailcow_offline'
-              ? 'bg-amber-400'
-              : 'bg-rose-500'
-        "
-      ></span>
-    </div>
+    <!-- Klikbart Brogaard Suite-ikon (Tema, Sprog & Hjælp) -->
+    <SuiteAppMenu />
 
     <!-- Segmenteret Modulskifter: Mail / Kalender / Kontakter (skjules på mobil/tablet hvor bundmenuen bruges) -->
     <nav

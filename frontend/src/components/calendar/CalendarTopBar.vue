@@ -13,11 +13,8 @@ import {
   Share2,
   Lock,
   X,
-  HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
-  Keyboard,
-  ShieldCheck,
   Pencil,
   Clock,
   Check
@@ -29,6 +26,7 @@ import { useI18n } from '../../i18n';
 import ThemePicker from '../shared/ThemePicker.vue';
 import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
 import SuiteTopActions from '../shared/SuiteTopActions.vue';
+import SuiteAppMenu from '../shared/SuiteAppMenu.vue';
 import type { CalendarEvent, CalendarViewType } from '../../types/calendar';
 
 const props = defineProps<{
@@ -50,7 +48,6 @@ const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
 const { dateLocale, L } = useI18n();
 const isSearchFocused = ref(false);
-const isHelpOpen = ref(false);
 const isSyncMenuOpen = ref(false);
 
 const refreshOptions = computed<Array<{ label: string; value: CalendarAutoRefreshMinutes }>>(() => [
@@ -353,70 +350,7 @@ function formatShortDateTime(ev: CalendarEvent): string {
         <span class="hidden 2xl:inline">{{ L('Del', 'Share') }}</span>
       </button>
 
-      <ThemePicker variant="topbar" />
-
-      <div v-if="!store.isPublicShareMode" class="relative hidden md:block">
-        <button
-          type="button"
-          class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-          :title="L('Hurtige genveje & hjælp', 'Keyboard shortcuts & help')"
-          @click="isHelpOpen = !isHelpOpen"
-        >
-          <HelpCircle class="w-4 h-4 text-blue-400" />
-        </button>
-
-        <div
-          v-if="isHelpOpen"
-          class="fixed inset-0 z-40"
-          @click="isHelpOpen = false"
-        ></div>
-        <div
-          v-if="isHelpOpen"
-          class="absolute right-0 mt-2 w-80 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-4 z-50 text-xs space-y-3"
-        >
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span class="flex items-center gap-1.5 font-bold text-slate-100">
-              <Keyboard class="w-4 h-4 text-blue-400" />
-              {{ L('Hurtige Genveje & Hjælp', 'Keyboard Shortcuts & Help') }}
-            </span>
-            <button
-              type="button"
-              class="text-slate-400 hover:text-slate-200"
-              @click="isHelpOpen = false"
-            >
-              <X class="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-y-2 text-[11px] text-slate-300">
-            <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-            <span>{{ L('Kopiér begivenhed:', 'Copy event:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + C</kbd>
-            <span>{{ L('Klip begivenhed:', 'Cut event:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + X</kbd>
-            <span>{{ L('Indsæt på valgt dag:', 'Paste on selected date:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + V</kbd>
-            <span>{{ L('Fortryd handling:', 'Undo action:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Z</kbd>
-            <span>{{ L('Slet til papirkurv:', 'Move to Trash:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Delete</kbd>
-            <span>{{ L('Markér flere aftaler:', 'Select multiple events:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">{{ L('Ctrl + Klik', 'Ctrl + Click') }}</kbd>
-            <span>{{ L('Opret / Redigér:', 'Create / Edit:') }}</span>
-            <span class="justify-self-end text-[10px] text-slate-400">{{ L('Dobbeltklik', 'Double-click') }}</span>
-            <span>{{ L('Kontekstmenu:', 'Context menu:') }}</span>
-            <span class="justify-self-end text-[10px] text-slate-400">{{ L('Højreklik', 'Right-click') }}</span>
-          </div>
-
-          <div class="pt-2 border-t border-slate-800 flex items-start gap-2 text-[11px] text-slate-400">
-            <ShieldCheck class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <span>
-              <strong class="text-slate-200">{{ L('Mødesikkerhed aktiv:', 'Meeting safeguard active:') }}</strong> {{ L('Møder med andre inviterede deltagere spærres automatisk for', 'Meetings with invited attendees automatically lock') }} <code class="text-slate-300">Ctrl+C</code>.
-            </span>
-          </div>
-        </div>
-      </div>
+      <ThemePicker v-if="store.isPublicShareMode" variant="topbar" />
 
       <!-- Offline / Online & Sync -->
       <button
@@ -735,7 +669,8 @@ function formatShortDateTime(ev: CalendarEvent): string {
       </div>
 
       <div class="shrink-0">
-        <ThemePicker variant="topbar" />
+        <SuiteAppMenu v-if="!store.isPublicShareMode" align="right" />
+        <ThemePicker v-else variant="topbar" />
       </div>
     </div>
   </header>

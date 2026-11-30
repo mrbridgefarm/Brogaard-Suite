@@ -8,10 +8,8 @@ import {
   WifiOff,
   Plus,
   X,
-  HelpCircle,
   PanelLeftClose,
   PanelLeftOpen,
-  Keyboard,
   AtSign,
   Star,
   Paperclip,
@@ -27,7 +25,6 @@ import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
 import { useI18n } from '../../i18n';
-import ThemePicker from '../shared/ThemePicker.vue';
 import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
 import SuiteTopActions from '../shared/SuiteTopActions.vue';
 import type { MailHeader } from '../../types/mail';
@@ -46,7 +43,6 @@ const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
 const { dateLocale, L } = useI18n();
 const isSearchFocused = ref(false);
-const isHelpOpen = ref(false);
 const isSyncMenuOpen = ref(false);
 
 const refreshOptions = computed<Array<{ label: string; value: AutoRefreshMinutes }>>(() => [
@@ -290,64 +286,6 @@ function toggleLayout() {
           {{ store.undoStack.length }}
         </span>
       </button>
-
-      <ThemePicker variant="topbar" />
-
-      <div v-if="!isMobile" class="relative">
-        <button
-          type="button"
-          class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-300 transition"
-          :title="L('Hurtige genveje & hjælp', 'Keyboard shortcuts & help')"
-          @click="isHelpOpen = !isHelpOpen"
-        >
-          <HelpCircle class="w-4 h-4 text-blue-400" />
-        </button>
-
-        <div
-          v-if="isHelpOpen"
-          class="fixed inset-0 z-40"
-          @click="isHelpOpen = false"
-        ></div>
-        <div
-          v-if="isHelpOpen"
-          class="absolute right-0 mt-2 w-80 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-4 z-50 text-xs space-y-3"
-        >
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span class="flex items-center gap-1.5 font-bold text-slate-100">
-              <Keyboard class="w-4 h-4 text-blue-400" />
-              {{ L('Hurtige Genveje & Hjælp', 'Keyboard Shortcuts & Help') }}
-            </span>
-            <button
-              type="button"
-              class="text-slate-400 hover:text-slate-200"
-              @click="isHelpOpen = false"
-            >
-              <X class="w-3.5 h-3.5" />
-            </button>
-          </div>
-
-          <div class="grid grid-cols-2 gap-y-2 text-[11px] text-slate-300">
-            <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-            <span>{{ L('Ny e-mail:', 'New email:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + N</kbd>
-            <span>{{ L('Send e-mail (i editor):', 'Send email (in editor):') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Enter</kbd>
-            <span>{{ L('Næste / Forrige mail:', 'Next / Previous email:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">↓ / ↑</kbd>
-            <span>{{ L('Kopiér / Klip mail:', 'Copy / Cut email:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl+C / Ctrl+X</kbd>
-            <span>{{ L('Indsæt i aktiv mappe:', 'Paste into active folder:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + V</kbd>
-            <span>{{ L('Fortryd handling:', 'Undo action:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Z</kbd>
-            <span>{{ L('Markér alle i mappe:', 'Select all in folder:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + A</kbd>
-            <span>{{ L('Slet til papirkurv:', 'Move to Trash:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Delete</kbd>
-          </div>
-        </div>
-      </div>
 
       <!-- Offline / Online & Sync -->
       <div class="relative">

@@ -15,7 +15,6 @@ import { useContactsStore } from '../../stores/contactsStore';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
 import { L } from '../../i18n';
-import ThemePicker from '../shared/ThemePicker.vue';
 import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
 import SuiteTopActions from '../shared/SuiteTopActions.vue';
 
@@ -157,8 +156,6 @@ async function handleVcfUpload(e: Event) {
           {{ store.selectedContactIds.length > 0 ? `${L('Eksportér', 'Export')} (${store.selectedContactIds.length})` : L('Eksportér', 'Export') }}
         </span>
       </button>
-
-      <ThemePicker variant="topbar" />
 
       <button
         type="button"

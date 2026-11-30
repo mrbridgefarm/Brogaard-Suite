@@ -6,7 +6,7 @@ import { useI18n } from '../../i18n';
 
 const suiteStore = useSuiteStore();
 const { isMobile, isStandalonePwa, canPromptPwaInstall, triggerPwaInstall } = useViewport();
-const { locale, L, toggleLocale } = useI18n();
+const { L } = useI18n();
 </script>
 
 <template>
@@ -20,16 +20,6 @@ const { locale, L, toggleLocale } = useI18n();
     >
       <Download class="w-3.5 h-3.5" />
       <span class="hidden xl:inline">{{ L('Installér app', 'Install app') }}</span>
-    </button>
-
-    <button
-      type="button"
-      class="px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800/85 hover:bg-slate-700 text-slate-200 text-[11px] font-bold tracking-wider uppercase transition"
-      :title="L('Skift sprog (Dansk / Engelsk)', 'Switch language (Danish / English)')"
-      :aria-label="L('Skift sprog', 'Switch language')"
-      @click="toggleLocale()"
-    >
-      {{ locale === 'en' ? 'EN' : 'DA' }}
     </button>
 
     <a
