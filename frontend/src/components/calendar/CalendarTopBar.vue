@@ -7,7 +7,6 @@ import {
   Search,
   Undo2,
   RefreshCw,
-  Wifi,
   WifiOff,
   Plus,
   Share2,
@@ -15,11 +14,9 @@ import {
   X,
   PanelLeftClose,
   PanelLeftOpen,
-  Pencil,
-  Clock,
-  Check
+  Pencil
 } from 'lucide-vue-next';
-import { useCalendarStore, type CalendarAutoRefreshMinutes } from '../../stores/calendarStore';
+import { useCalendarStore } from '../../stores/calendarStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
 import { useI18n } from '../../i18n';
@@ -48,22 +45,6 @@ const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
 const { dateLocale, L } = useI18n();
 const isSearchFocused = ref(false);
-const isSyncMenuOpen = ref(false);
-
-const refreshOptions = computed<Array<{ label: string; value: CalendarAutoRefreshMinutes }>>(() => [
-  { label: L('Hvert 1. minut', 'Every 1 minute'), value: 1 },
-  { label: L('Hvert 2. minut (Standard)', 'Every 2 minutes (Default)'), value: 2 },
-  { label: L('Hvert 5. minut', 'Every 5 minutes'), value: 5 },
-  { label: L('Hvert 10. minut', 'Every 10 minutes'), value: 10 },
-  { label: L('Kun manuelt', 'Manual only'), value: 0 }
-]);
-
-const formattedLastSyncedAt = computed(() => {
-  if (!store.lastSyncedAt) return '';
-  const dt = new Date(store.lastSyncedAt);
-  if (isNaN(dt.getTime())) return '';
-  return dt.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
-});
 
 const showSearchDropdown = computed(
   () => isSearchFocused.value && store.searchQuery.trim().length > 0
@@ -352,99 +333,33 @@ function formatShortDateTime(ev: CalendarEvent): string {
 
       <ThemePicker v-if="store.isPublicShareMode" variant="topbar" />
 
-      <!-- Offline / Online & Sync -->
+      <!-- 1-kliks Sync / Opdatér -->
       <button
-        v-if="store.isPublicShareMode"
         type="button"
-        class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-        :title="store.isOnline ? L('Online — Klik for at opdatere nu', 'Online — Click to refresh now') : 'Offline'"
+        :disabled="store.isSyncing"
+        class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1.5 text-xs"
+        :title="
+          store.isPublicShareMode
+            ? store.isOnline
+              ? L('Online — Klik for at opdatere nu', 'Online — Click to refresh now')
+              : 'Offline'
+            : `${
+                store.isOnline
+                  ? L('Online — Klik for at synkronisere nu', 'Online — Click to sync now')
+                  : L('Offline — Ændringer gemmes i kø i IndexedDB', 'Offline — Changes queued in IndexedDB')
+              } (${store.autoRefreshMinutes > 0 ? `Auto: ${store.autoRefreshMinutes}m` : L('Manuel sync', 'Manual sync')})`
+        "
         @click="store.syncWithServer(false)"
       >
         <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
-        <Wifi v-if="store.isOnline" class="w-3.5 h-3.5 text-emerald-400" />
-        <WifiOff v-else class="w-3.5 h-3.5 text-amber-400" />
+        <WifiOff v-if="!store.isOnline" class="w-3.5 h-3.5 text-amber-400" />
+        <span
+          v-if="!store.isPublicShareMode && store.syncQueue.length > 0"
+          class="px-1.5 rounded-full bg-amber-500/30 text-amber-300 text-[10px]"
+        >
+          {{ store.syncQueue.length }}
+        </span>
       </button>
-
-      <div v-else class="relative">
-        <button
-          type="button"
-          class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-          :title="store.isOnline ? L('Online — Klik for synkronisering og auto-opdatering', 'Online — Click for sync and auto-refresh') : L('Offline — Ændringer gemmes i kø i IndexedDB', 'Offline — Changes queued in IndexedDB')"
-          @click="isSyncMenuOpen = !isSyncMenuOpen"
-        >
-          <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
-          <Wifi v-if="store.isOnline" class="w-3.5 h-3.5 text-emerald-400" />
-          <WifiOff v-else class="w-3.5 h-3.5 text-amber-400" />
-          <span
-            v-if="store.autoRefreshMinutes > 0"
-            class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-semibold"
-          >
-            {{ store.autoRefreshMinutes }}m
-          </span>
-          <span
-            v-else
-            class="px-1.5 py-0.2 rounded-full bg-slate-700 text-slate-400 text-[10px]"
-          >
-            {{ L('Manuel', 'Manual') }}
-          </span>
-          <span
-            v-if="store.syncQueue.length > 0"
-            class="px-1.5 rounded-full bg-amber-500/30 text-amber-300 text-[10px]"
-          >
-            {{ store.syncQueue.length }}
-          </span>
-        </button>
-
-        <div
-          v-if="isSyncMenuOpen"
-          class="fixed inset-0 z-40"
-          @click="isSyncMenuOpen = false"
-        ></div>
-
-        <div
-          v-if="isSyncMenuOpen"
-          class="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-3 z-50 text-xs space-y-2.5"
-        >
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span class="flex items-center gap-1.5 font-bold text-slate-100">
-              <Clock class="w-3.5 h-3.5 text-blue-400" />
-              {{ L('Synkronisering & Interval', 'Sync & Interval') }}
-            </span>
-            <span v-if="formattedLastSyncedAt" class="text-[10px] text-slate-400">
-              {{ L('Sidst:', 'Last:') }} {{ formattedLastSyncedAt }}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            :disabled="store.isSyncing"
-            class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 shadow transition"
-            @click="store.syncWithServer(false); isSyncMenuOpen = false"
-          >
-            <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': store.isSyncing }" />
-            <span>{{ store.isSyncing ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér kalendere nu', 'Sync calendars now') }}</span>
-          </button>
-
-          <div class="pt-1 space-y-1">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-              {{ L('Automatisk opdatering', 'Auto refresh') }}
-            </div>
-            <button
-              v-for="opt in refreshOptions"
-              :key="opt.value"
-              type="button"
-              class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between transition"
-              :class="store.autoRefreshMinutes === opt.value
-                ? 'bg-blue-600/20 text-blue-300 font-semibold border border-blue-500/40'
-                : 'hover:bg-slate-800 text-slate-300'"
-              @click="store.setAutoRefreshMinutes(opt.value); isSyncMenuOpen = false"
-            >
-              <span>{{ opt.label }}</span>
-              <Check v-if="store.autoRefreshMinutes === opt.value" class="w-3.5 h-3.5 text-blue-400" />
-            </button>
-          </div>
-        </div>
-      </div>
 
       <button
         v-if="!store.isPublicShareMode"
@@ -514,89 +429,21 @@ function formatShortDateTime(ev: CalendarEvent): string {
 
       <div class="flex items-center gap-1.5 shrink-0">
         <button
-          v-if="store.isPublicShareMode"
           type="button"
-          class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1 text-xs"
-          :title="store.isOnline ? L('Online — Klik for at opdatere nu', 'Online — Click to refresh now') : 'Offline'"
+          :disabled="store.isSyncing"
+          class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1 text-xs"
+          :title="store.isOnline ? L('Online — Klik for at synkronisere nu', 'Online — Click to sync now') : 'Offline'"
           @click="store.syncWithServer(false)"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
           <WifiOff v-if="!store.isOnline" class="w-3.5 h-3.5 text-amber-400" />
+          <span
+            v-if="!store.isPublicShareMode && store.syncQueue.length > 0"
+            class="px-1.5 rounded-full bg-amber-500/30 text-amber-300 text-[10px]"
+          >
+            {{ store.syncQueue.length }}
+          </span>
         </button>
-
-        <div v-else class="relative">
-          <button
-            type="button"
-            class="px-2 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1 text-xs"
-            :title="store.isOnline ? L('Synkronisering og auto-opdatering', 'Sync and auto-refresh') : 'Offline'"
-            @click="isSyncMenuOpen = !isSyncMenuOpen"
-          >
-            <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
-            <WifiOff v-if="!store.isOnline" class="w-3.5 h-3.5 text-amber-400" />
-            <span
-              v-if="store.autoRefreshMinutes > 0"
-              class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-semibold"
-            >
-              {{ store.autoRefreshMinutes }}m
-            </span>
-            <span
-              v-else
-              class="px-1.5 py-0.2 rounded-full bg-slate-700 text-slate-400 text-[10px]"
-            >
-              {{ L('Man.', 'Man.') }}
-            </span>
-          </button>
-
-          <div
-            v-if="isSyncMenuOpen"
-            class="fixed inset-0 z-40"
-            @click="isSyncMenuOpen = false"
-          ></div>
-
-          <div
-            v-if="isSyncMenuOpen"
-            class="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-3 z-50 text-xs space-y-2.5"
-          >
-            <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-              <span class="flex items-center gap-1.5 font-bold text-slate-100">
-                <Clock class="w-3.5 h-3.5 text-blue-400" />
-                {{ L('Synkronisering & Interval', 'Sync & Interval') }}
-              </span>
-              <span v-if="formattedLastSyncedAt" class="text-[10px] text-slate-400">
-                {{ L('Sidst:', 'Last:') }} {{ formattedLastSyncedAt }}
-              </span>
-            </div>
-
-            <button
-              type="button"
-              :disabled="store.isSyncing"
-              class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 shadow transition"
-              @click="store.syncWithServer(false); isSyncMenuOpen = false"
-            >
-              <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': store.isSyncing }" />
-              <span>{{ store.isSyncing ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér kalendere nu', 'Sync calendars now') }}</span>
-            </button>
-
-            <div class="pt-1 space-y-1">
-              <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-                {{ L('Automatisk opdatering', 'Auto refresh') }}
-              </div>
-              <button
-                v-for="opt in refreshOptions"
-                :key="opt.value"
-                type="button"
-                class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between transition"
-                :class="store.autoRefreshMinutes === opt.value
-                  ? 'bg-blue-600/20 text-blue-300 font-semibold border border-blue-500/40'
-                  : 'hover:bg-slate-800 text-slate-300'"
-                @click="store.setAutoRefreshMinutes(opt.value); isSyncMenuOpen = false"
-              >
-                <span>{{ opt.label }}</span>
-                <Check v-if="store.autoRefreshMinutes === opt.value" class="w-3.5 h-3.5 text-blue-400" />
-              </button>
-            </div>
-          </div>
-        </div>
 
         <button
           v-if="!store.isPublicShareMode"

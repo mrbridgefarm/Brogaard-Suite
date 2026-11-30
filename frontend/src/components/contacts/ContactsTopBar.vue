@@ -2,7 +2,6 @@
 import {
   Search,
   RefreshCw,
-  Wifi,
   WifiOff,
   Plus,
   X,
@@ -159,13 +158,13 @@ async function handleVcfUpload(e: Event) {
 
       <button
         type="button"
-        class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
+        :disabled="store.isSyncing"
+        class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1.5 text-xs"
         :title="suiteStore.isOnline ? L('Synkronisér adressebøger fra Mailcow CardDAV', 'Sync address books from Mailcow CardDAV') : L('Offline — Viser cachede kontakter', 'Offline — Showing cached contacts')"
         @click="store.syncWithServer(false)"
       >
         <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
-        <Wifi v-if="suiteStore.isOnline" class="w-3.5 h-3.5 text-emerald-400" />
-        <WifiOff v-else class="w-3.5 h-3.5 text-amber-400" />
+        <WifiOff v-if="!suiteStore.isOnline" class="w-3.5 h-3.5 text-amber-400" />
       </button>
 
       <button

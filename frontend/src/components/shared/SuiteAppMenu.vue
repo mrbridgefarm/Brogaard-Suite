@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount } from 'vue';
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import {
   X,
   Keyboard,
@@ -7,9 +7,13 @@ import {
   Globe,
   Check,
   ChevronDown,
-  ShieldCheck
+  ShieldCheck,
+  Clock,
+  Download
 } from 'lucide-vue-next';
 import { useSuiteStore } from '../../stores/suiteStore';
+import { useMailStore, type AutoRefreshMinutes } from '../../stores/mailStore';
+import { useCalendarStore, type CalendarAutoRefreshMinutes } from '../../stores/calendarStore';
 import { useTheme, type ThemeId } from '../../composables/useTheme';
 import { useI18n } from '../../i18n';
 
@@ -23,11 +27,48 @@ const props = withDefaults(
 );
 
 const suiteStore = useSuiteStore();
+const mailStore = useMailStore();
+const calendarStore = useCalendarStore();
 const { themes, activeThemeId, currentTheme, setTheme, getThemeName, getThemeSubtitle } = useTheme();
-const { locale, setLocale, L } = useI18n();
+const { locale, dateLocale, setLocale, L } = useI18n();
 
 const isOpen = ref(false);
 const isThemesOpen = ref(false);
+
+const syncIntervalOptions = computed<Array<{ value: 0 | 1 | 2 | 5 | 10; label: string }>>(() => [
+  { value: 1, label: '1m' },
+  { value: 2, label: '2m' },
+  { value: 5, label: '5m' },
+  { value: 10, label: '10m' },
+  { value: 0, label: L('Manuel', 'Manual') }
+]);
+
+const activeAutoRefreshMinutes = computed(() =>
+  suiteStore.activeModule === 'mail'
+    ? mailStore.autoRefreshMinutes
+    : calendarStore.autoRefreshMinutes
+);
+
+const formattedCalLastSyncedAt = computed(() => {
+  if (!calendarStore.lastSyncedAt) return '';
+  const dt = new Date(calendarStore.lastSyncedAt);
+  if (isNaN(dt.getTime())) return '';
+  return dt.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
+});
+
+const activeLastSyncedLabel = computed(() => {
+  if (suiteStore.activeModule === 'mail') return mailStore.lastSyncedAt || '';
+  if (suiteStore.activeModule === 'calendar') return formattedCalLastSyncedAt.value;
+  return '';
+});
+
+function setActiveAutoRefresh(val: 0 | 1 | 2 | 5 | 10) {
+  if (suiteStore.activeModule === 'mail') {
+    mailStore.setAutoRefreshMinutes(val as AutoRefreshMinutes);
+  } else if (suiteStore.activeModule === 'calendar') {
+    calendarStore.setAutoRefreshMinutes(val as CalendarAutoRefreshMinutes);
+  }
+}
 
 function chooseTheme(id: ThemeId) {
   setTheme(id);
@@ -59,7 +100,7 @@ onBeforeUnmount(() => {
           ? 'bg-white/15 border-white/40 ring-2 ring-blue-400/50'
           : 'border-white/15 bg-black/25 hover:bg-white/10 hover:border-white/30'
       "
-      :title="`Brogaard Suite — ${L('Menu (Tema, Sprog & Hjælp)', 'Menu (Theme, Language & Help)')} · ${suiteStore.username} (${
+      :title="`Brogaard Suite — ${L('Menu (Sprog, Sync, Tema & Hjælp)', 'Menu (Language, Sync, Theme & Help)')} · ${suiteStore.username} (${
         suiteStore.connectionStatus === 'online'
           ? 'Online'
           : suiteStore.connectionStatus === 'mailcow_offline'
@@ -168,6 +209,64 @@ onBeforeUnmount(() => {
             @click="setLocale('en')"
           >
             English
+          </button>
+        </div>
+      </div>
+
+      <!-- Auto-synkronisering & Offline-cache -->
+      <div
+        v-if="suiteStore.activeModule === 'mail' || suiteStore.activeModule === 'calendar'"
+        class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2 font-semibold text-slate-200">
+            <Clock class="w-4 h-4 text-emerald-400 shrink-0" />
+            <span>{{ L('Auto-synkronisering', 'Auto-sync') }}</span>
+          </span>
+          <span v-if="activeLastSyncedLabel" class="text-[10px] text-slate-400">
+            {{ L('Sidst:', 'Last:') }} {{ activeLastSyncedLabel }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-5 gap-1">
+          <button
+            v-for="opt in syncIntervalOptions"
+            :key="opt.value"
+            type="button"
+            class="py-1.5 px-1 rounded-lg text-[11px] text-center transition"
+            :class="
+              activeAutoRefreshMinutes === opt.value
+                ? 'dav-theme-btn font-semibold shadow-sm'
+                : 'bg-slate-950/70 hover:bg-white/10 text-slate-300 border border-white/10'
+            "
+            @click="setActiveAutoRefresh(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+
+        <div
+          v-if="suiteStore.activeModule === 'mail'"
+          class="pt-2 border-t border-white/10 space-y-1.5"
+        >
+          <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-0.5">
+            <span>{{ L('Offline-cache på enheden', 'Device offline cache') }}</span>
+            <strong class="text-slate-200">{{ L(`${mailStore.offlineCachedCount} gemt`, `${mailStore.offlineCachedCount} saved`) }}</strong>
+          </div>
+          <button
+            type="button"
+            :disabled="mailStore.isCachingOffline || !mailStore.isOnline || mailStore.messages.length === 0"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+            @click="mailStore.prefetchFolderForOffline(50)"
+          >
+            <Download class="w-3.5 h-3.5 text-emerald-400" />
+            <span>
+              {{
+                mailStore.isCachingOffline
+                  ? L(`Gemmer ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`, `Saving ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`)
+                  : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
+              }}
+            </span>
           </button>
         </div>
       </div>

@@ -4,23 +4,17 @@ import {
   Search,
   Undo2,
   RefreshCw,
-  Wifi,
   WifiOff,
   Plus,
   X,
   PanelLeftClose,
   PanelLeftOpen,
-  AtSign,
   Star,
   Paperclip,
-  Filter,
   Columns,
-  Rows,
-  Clock,
-  Check,
-  Download
+  Rows
 } from 'lucide-vue-next';
-import { useMailStore, type AutoRefreshMinutes } from '../../stores/mailStore';
+import { useMailStore } from '../../stores/mailStore';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
@@ -43,15 +37,6 @@ const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
 const { dateLocale, L } = useI18n();
 const isSearchFocused = ref(false);
-const isSyncMenuOpen = ref(false);
-
-const refreshOptions = computed<Array<{ label: string; value: AutoRefreshMinutes }>>(() => [
-  { label: L('Hvert 1. minut', 'Every 1 minute'), value: 1 },
-  { label: L('Hvert 2. minut (Standard)', 'Every 2 minutes (Default)'), value: 2 },
-  { label: L('Hvert 5. minut', 'Every 5 minutes'), value: 5 },
-  { label: L('Hvert 10. minut', 'Every 10 minutes'), value: 10 },
-  { label: L('Kun manuelt', 'Manual only'), value: 0 }
-]);
 
 const showSearchDropdown = computed(
   () => isSearchFocused.value && store.searchQuery.trim().length > 0
@@ -231,7 +216,7 @@ function toggleLayout() {
       </div>
     </div>
 
-    <!-- Højre: Layout-skifter, Sieve-Filtre, Aliaser, Undo, Tema, Hjælp, Sync, Ny e-mail & Konto -->
+    <!-- Højre: Layout-skifter, Undo, Sync, Ny e-mail & Konto -->
     <div class="flex items-center gap-1.5 shrink-0">
       <button
         v-if="!isMobile"
@@ -242,31 +227,6 @@ function toggleLayout() {
       >
         <Rows v-if="store.layoutMode === 'THREE_COL'" class="w-3.5 h-3.5 text-blue-400" />
         <Columns v-else class="w-3.5 h-3.5 text-emerald-400" />
-      </button>
-
-      <button
-        v-if="!isMobile"
-        type="button"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
-        :title="L('Sieve Mail-Filtre & Regler (Mailcow / SOGo port 4190)', 'Sieve Mail Filters & Rules (Mailcow / SOGo port 4190)')"
-        @click="store.openSieveModal()"
-      >
-        <Filter class="w-3.5 h-3.5 text-purple-400" />
-        <span class="hidden 2xl:inline">{{ L('Filtre', 'Filters') }}</span>
-      </button>
-
-      <button
-        v-if="!isMobile"
-        type="button"
-        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
-        :title="L('Administrér dine afsender-aliaser og signaturer', 'Manage your sender aliases and signatures')"
-        @click="store.isAliasModalOpen = true"
-      >
-        <AtSign class="w-3.5 h-3.5 text-blue-400" />
-        <span class="hidden 2xl:inline">{{ L('Aliaser', 'Aliases') }}</span>
-        <span class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-semibold">
-          {{ store.aliases.length }}
-        </span>
       </button>
 
       <button
@@ -287,113 +247,27 @@ function toggleLayout() {
         </span>
       </button>
 
-      <!-- Offline / Online & Sync -->
-      <div class="relative">
-        <button
-          type="button"
-          class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-          :title="
-            suiteStore.connectionStatus === 'online'
-              ? L('Forbundet til Mailcow — Klik for synkronisering og offline-cache', 'Connected to Mailcow — Click for sync and offline cache')
-              : suiteStore.connectionStatus === 'mailcow_offline'
-                ? L('Mailcow svarer ikke — Viser offline-cachede e-mails', 'Mailcow unreachable — Showing offline-cached emails')
-                : L('Offline — Viser cachede e-mails fra IndexedDB', 'Offline — Showing cached emails from IndexedDB')
-          "
-          @click="isSyncMenuOpen = !isSyncMenuOpen"
-        >
-          <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
-          <Wifi v-if="suiteStore.connectionStatus === 'online' && !isMobile" class="w-3.5 h-3.5 text-emerald-400" />
-          <WifiOff
-            v-else-if="suiteStore.connectionStatus !== 'online'"
-            class="w-3.5 h-3.5"
-            :class="suiteStore.connectionStatus === 'offline' ? 'text-rose-400' : 'text-amber-400'"
-          />
-          <span
-            v-if="store.autoRefreshMinutes > 0"
-            class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-semibold"
-          >
-            {{ store.autoRefreshMinutes }}m
-          </span>
-          <span
-            v-else
-            class="px-1.5 py-0.2 rounded-full bg-slate-700 text-slate-400 text-[10px]"
-          >
-            {{ L('Manuel', 'Manual') }}
-          </span>
-        </button>
-
-        <div
-          v-if="isSyncMenuOpen"
-          class="fixed inset-0 z-40"
-          @click="isSyncMenuOpen = false"
-        ></div>
-
-        <div
-          v-if="isSyncMenuOpen"
-          class="absolute right-0 mt-2 w-64 rounded-2xl bg-slate-900 border border-slate-700 shadow-2xl p-3 z-50 text-xs space-y-2.5"
-        >
-          <div class="flex items-center justify-between border-b border-slate-800 pb-2">
-            <span class="flex items-center gap-1.5 font-bold text-slate-100">
-              <Clock class="w-3.5 h-3.5 text-blue-400" />
-              {{ L('Synkronisering & Interval', 'Sync & Interval') }}
-            </span>
-            <span v-if="store.lastSyncedAt" class="text-[10px] text-slate-400">
-              {{ L('Sidst', 'Last') }}: {{ store.lastSyncedAt }}
-            </span>
-          </div>
-
-          <button
-            type="button"
-            :disabled="store.isSyncing"
-            class="w-full py-2 px-3 rounded-xl bg-blue-600 hover:bg-blue-500 disabled:opacity-50 text-white font-semibold flex items-center justify-center gap-1.5 shadow transition"
-            @click="store.syncWithServer(false); isSyncMenuOpen = false"
-          >
-            <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin': store.isSyncing }" />
-            <span>{{ store.isSyncing ? L('Synkroniserer...', 'Syncing...') : L('Opdatér / Tjek for nye mails nu', 'Refresh / Check for new mail') }}</span>
-          </button>
-
-          <div class="pt-1 space-y-1">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 px-1">
-              {{ L('Automatisk opdatering', 'Auto refresh') }}
-            </div>
-            <button
-              v-for="opt in refreshOptions"
-              :key="opt.value"
-              type="button"
-              class="w-full px-2.5 py-1.5 rounded-lg flex items-center justify-between transition"
-              :class="store.autoRefreshMinutes === opt.value
-                ? 'bg-blue-600/20 text-blue-300 font-semibold border border-blue-500/40'
-                : 'hover:bg-slate-800 text-slate-300'"
-              @click="store.setAutoRefreshMinutes(opt.value); isSyncMenuOpen = false"
-            >
-              <span>{{ opt.label }}</span>
-              <Check v-if="store.autoRefreshMinutes === opt.value" class="w-3.5 h-3.5 text-blue-400" />
-            </button>
-          </div>
-
-          <div class="pt-2 border-t border-slate-800 space-y-1.5">
-            <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-1">
-              <span>{{ L('Offline-cache på enheden', 'Device offline cache') }}</span>
-              <strong class="text-slate-200">{{ L(`${store.offlineCachedCount} gemt`, `${store.offlineCachedCount} saved`) }}</strong>
-            </div>
-            <button
-              type="button"
-              :disabled="store.isCachingOffline || !store.isOnline || store.messages.length === 0"
-              class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
-              @click="store.prefetchFolderForOffline(50)"
-            >
-              <Download class="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {{
-                  store.isCachingOffline
-                    ? L(`Gemmer ${store.offlineCacheProgress.done}/${store.offlineCacheProgress.total}...`, `Saving ${store.offlineCacheProgress.done}/${store.offlineCacheProgress.total}...`)
-                    : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
-                }}
-              </span>
-            </button>
-          </div>
-        </div>
-      </div>
+      <!-- 1-kliks Sync / Opdatér -->
+      <button
+        type="button"
+        :disabled="store.isSyncing"
+        class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1.5 text-xs"
+        :title="`${
+          suiteStore.connectionStatus === 'online'
+            ? L('Forbundet til Mailcow — Klik for at opdatere nu', 'Connected to Mailcow — Click to refresh now')
+            : suiteStore.connectionStatus === 'mailcow_offline'
+              ? L('Mailcow svarer ikke — Viser offline-cachede e-mails', 'Mailcow unreachable — Showing offline-cached emails')
+              : L('Offline — Viser cachede e-mails fra IndexedDB', 'Offline — Showing cached emails from IndexedDB')
+        } (${store.autoRefreshMinutes > 0 ? `Auto: ${store.autoRefreshMinutes}m` : L('Manuel sync', 'Manual sync')})`"
+        @click="store.syncWithServer(false)"
+      >
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
+        <WifiOff
+          v-if="suiteStore.connectionStatus !== 'online'"
+          class="w-3.5 h-3.5"
+          :class="suiteStore.connectionStatus === 'offline' ? 'text-rose-400' : 'text-amber-400'"
+        />
+      </button>
 
       <!-- Ny e-mail -->
       <button
