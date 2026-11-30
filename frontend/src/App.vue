@@ -18,7 +18,9 @@ import {
   AlertTriangle,
   Info,
   XCircle,
-  Lock
+  Lock,
+  WifiOff,
+  RefreshCw
 } from 'lucide-vue-next';
 
 const suiteStore = useSuiteStore();
@@ -267,6 +269,36 @@ onUnmounted(() => {
       v-else-if="suiteStore.isAuthenticated || suiteStore.isPublicShareMode"
       class="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden relative z-10"
     >
+      <div
+        v-if="!suiteStore.isPublicShareMode && suiteStore.connectionStatus !== 'online'"
+        class="px-3 py-1.5 text-xs border-b flex items-center justify-between gap-2 shrink-0"
+        :class="
+          suiteStore.connectionStatus === 'offline'
+            ? 'bg-rose-950/90 border-rose-500/40 text-rose-100'
+            : 'bg-amber-950/90 border-amber-500/40 text-amber-100'
+        "
+      >
+        <span class="flex items-center gap-2 min-w-0">
+          <WifiOff class="w-3.5 h-3.5 shrink-0" />
+          <span class="truncate">
+            {{
+              suiteStore.connectionStatus === 'offline'
+                ? 'Offline — ingen netværksforbindelse. Viser lokalt gemte data fra denne enhed.'
+                : 'Mailcow svarer ikke — viser lokalt gemte offline-data fra denne enhed.'
+            }}
+          </span>
+        </span>
+        <button
+          type="button"
+          :disabled="suiteStore.isCheckingConnection"
+          class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 text-[11px] font-semibold flex items-center gap-1.5 shrink-0 disabled:opacity-50 transition"
+          @click="suiteStore.checkMailcowReachability(true)"
+        >
+          <RefreshCw class="w-3 h-3" :class="{ 'animate-spin': suiteStore.isCheckingConnection }" />
+          <span>Tjek forbindelse</span>
+        </button>
+      </div>
+
       <MailView
         v-if="suiteStore.isAnyModuleEnabled('mail') && suiteStore.visitedModules.mail && !suiteStore.isPublicShareMode"
         v-show="suiteStore.activeModule === 'mail'"

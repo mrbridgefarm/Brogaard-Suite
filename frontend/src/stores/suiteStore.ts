@@ -7,12 +7,60 @@ import {
   apiGetSuiteConfig,
   apiGetSuiteSession,
   apiLoginSuite,
-  apiLogoutSuite
+  apiLogoutSuite,
+  apiCheckMailcowStatus
 } from '../services/authApi';
 import { clearAllSuiteCaches } from '../db/database';
 import { useMailStore } from './mailStore';
 import { useCalendarStore } from './calendarStore';
 import { useContactsStore } from './contactsStore';
+
+const OFFLINE_SESSION_KEY = 'brogaard_offline_session_v1';
+
+interface OfflineSessionMeta {
+  username: string;
+  enabledModules: SuiteModule[];
+  sogoUrl: string | null;
+  hasDefaultServer: boolean;
+}
+
+function saveOfflineSessionMeta(meta: OfflineSessionMeta) {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.setItem(OFFLINE_SESSION_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignorér storage fejl
+  }
+}
+
+function loadOfflineSessionMeta(): OfflineSessionMeta | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(OFFLINE_SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<OfflineSessionMeta>;
+    if (!parsed?.username || typeof parsed.username !== 'string') return null;
+    return {
+      username: parsed.username,
+      enabledModules: Array.isArray(parsed.enabledModules) && parsed.enabledModules.length > 0
+        ? (parsed.enabledModules as SuiteModule[])
+        : ['mail', 'calendar', 'contacts'],
+      sogoUrl: typeof parsed.sogoUrl === 'string' && parsed.sogoUrl ? parsed.sogoUrl : null,
+      hasDefaultServer: parsed.hasDefaultServer !== false
+    };
+  } catch {
+    return null;
+  }
+}
+
+function clearOfflineSessionMeta() {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    localStorage.removeItem(OFFLINE_SESSION_KEY);
+  } catch {
+    // Ignorér storage fejl
+  }
+}
 
 function generateToastId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -39,7 +87,16 @@ export const useSuiteStore = defineStore('suite', () => {
   const username = ref<string>('');
   const isLoginModalOpen = ref<boolean>(false);
   const isLoggingIn = ref<boolean>(false);
-  const isOnline = ref<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const browserOnline = ref<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
+  const mailcowReachable = ref<boolean>(true);
+  const isCheckingConnection = ref<boolean>(false);
+  const connectionStatus = computed<'online' | 'mailcow_offline' | 'offline'>(() => {
+    if (!browserOnline.value) return 'offline';
+    if (!mailcowReachable.value) return 'mailcow_offline';
+    return 'online';
+  });
+  const isOnline = computed<boolean>(() => browserOnline.value && mailcowReachable.value);
+  let connectionHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
   // Aktivt modul & Lazy-mounting af moduler (holder allerede besøgte moduler i live)
   const activeModule = ref<SuiteModule>('mail');
@@ -101,29 +158,110 @@ export const useSuiteStore = defineStore('suite', () => {
     }
   }
 
+  function triggerRecoverySync() {
+    if (!isAuthenticated.value || isPublicShareMode.value) return;
+    const mailStore = useMailStore();
+    const calendarStore = useCalendarStore();
+    const contactsStore = useContactsStore();
+    if (enabledModules.value.includes('mail')) void mailStore.syncWithServer(true);
+    if (enabledModules.value.includes('calendar')) void calendarStore.flushAndSyncOnReconnect();
+    if (enabledModules.value.includes('contacts') || enabledModules.value.includes('mail')) {
+      void contactsStore.syncWithServer(true);
+    }
+  }
+
+  function reportMailcowStatus(reachable: boolean) {
+    const wasReachable = mailcowReachable.value;
+    mailcowReachable.value = reachable;
+    if (!reachable && wasReachable && isAuthenticated.value && !isPublicShareMode.value && browserOnline.value) {
+      notify(
+        'Mailcow svarer ikke',
+        'Viser lokalt gemte data fra denne enhed, indtil serveren er online igen.',
+        'warning'
+      );
+    } else if (reachable && !wasReachable && isAuthenticated.value && !isPublicShareMode.value && browserOnline.value) {
+      notify('Forbindelse til Mailcow genoprettet', 'Synkroniserer Mail, Kalender & Kontakter...', 'success');
+      triggerRecoverySync();
+    }
+  }
+
+  async function checkMailcowReachability(triggerSyncOnRecovery = true): Promise<boolean> {
+    if (!browserOnline.value) {
+      mailcowReachable.value = false;
+      return false;
+    }
+    if (isCheckingConnection.value) return mailcowReachable.value;
+    isCheckingConnection.value = true;
+    try {
+      const res = await apiCheckMailcowStatus();
+      const wasReachable = mailcowReachable.value;
+      mailcowReachable.value = Boolean(res.reachable);
+      if (
+        res.reachable &&
+        !wasReachable &&
+        triggerSyncOnRecovery &&
+        isAuthenticated.value &&
+        !isPublicShareMode.value
+      ) {
+        notify('Forbindelse til Mailcow genoprettet', 'Synkroniserer Mail, Kalender & Kontakter...', 'success');
+        triggerRecoverySync();
+      }
+      return Boolean(res.reachable);
+    } finally {
+      isCheckingConnection.value = false;
+    }
+  }
+
+  function stopConnectionHeartbeat() {
+    if (connectionHeartbeatTimer) {
+      clearInterval(connectionHeartbeatTimer);
+      connectionHeartbeatTimer = null;
+    }
+  }
+
+  function startConnectionHeartbeat() {
+    stopConnectionHeartbeat();
+    if (typeof window === 'undefined' || isPublicShareMode.value) return;
+    connectionHeartbeatTimer = setInterval(() => {
+      if (
+        isAuthenticated.value &&
+        !isPublicShareMode.value &&
+        browserOnline.value &&
+        document.visibilityState === 'visible'
+      ) {
+        void checkMailcowReachability(true);
+      }
+    }, 45_000);
+  }
+
   async function initSuite() {
     if (typeof window !== 'undefined') {
       window.addEventListener('online', () => {
-        isOnline.value = true;
-        if (isAuthenticated.value) {
-          notify('Forbindelse genoprettet', 'Synkroniserer Mail, Kalender & Kontakter...', 'success');
-          const mailStore = useMailStore();
-          const calendarStore = useCalendarStore();
-          const contactsStore = useContactsStore();
-          void mailStore.syncWithServer(true);
-          void calendarStore.flushAndSyncOnReconnect();
-          void contactsStore.syncWithServer(true);
+        browserOnline.value = true;
+        if (isAuthenticated.value && !isPublicShareMode.value) {
+          void checkMailcowReachability(true);
         }
       });
 
       window.addEventListener('offline', () => {
-        isOnline.value = false;
+        browserOnline.value = false;
         if (isAuthenticated.value) {
           notify(
             'Offline-tilstand aktiv',
-            'Cachede data vises fra IndexedDB, og kalenderændringer gemmes i kø.',
+            'Ingen netværksforbindelse — viser lokalt gemte data fra denne enhed.',
             'warning'
           );
+        }
+      });
+
+      document.addEventListener('visibilitychange', () => {
+        if (
+          document.visibilityState === 'visible' &&
+          isAuthenticated.value &&
+          !isPublicShareMode.value &&
+          browserOnline.value
+        ) {
+          void checkMailcowReachability(true);
         }
       });
     }
@@ -153,13 +291,21 @@ export const useSuiteStore = defineStore('suite', () => {
     activeModule.value = initialMod;
     visitedModules.value[initialMod] = true;
 
-    // 3. Tjek eksisterende SSO HttpOnly session-cookie
+    // 3. Tjek eksisterende SSO HttpOnly session-cookie (med offline PWA-opstart fallback)
     try {
       const sess = await apiGetSuiteSession();
       if (sess.authenticated && sess.username) {
         isAuthenticated.value = true;
         username.value = sess.username;
         isLoginModalOpen.value = false;
+        saveOfflineSessionMeta({
+          username: sess.username,
+          enabledModules: enabledModules.value,
+          sogoUrl: sogoUrl.value,
+          hasDefaultServer: hasDefaultServer.value
+        });
+        startConnectionHeartbeat();
+        void checkMailcowReachability(false);
 
         await Promise.all([
           enabledModules.value.includes('mail')
@@ -172,16 +318,71 @@ export const useSuiteStore = defineStore('suite', () => {
             ? contactsStore.hydrateSession()
             : Promise.resolve()
         ]);
+      } else if (sess.networkError) {
+        const offlineMeta = loadOfflineSessionMeta();
+        if (offlineMeta) {
+          isAuthenticated.value = true;
+          username.value = offlineMeta.username;
+          enabledModules.value = offlineMeta.enabledModules;
+          sogoUrl.value = offlineMeta.sogoUrl;
+          hasDefaultServer.value = offlineMeta.hasDefaultServer;
+          mailcowReachable.value = false;
+          isLoginModalOpen.value = false;
+          startConnectionHeartbeat();
+
+          await Promise.all([
+            enabledModules.value.includes('mail')
+              ? mailStore.hydrateSession(offlineMeta.username, [])
+              : Promise.resolve(),
+            enabledModules.value.includes('calendar')
+              ? calendarStore.hydrateSession(offlineMeta.username)
+              : Promise.resolve(),
+            enabledModules.value.includes('contacts') || enabledModules.value.includes('mail')
+              ? contactsStore.hydrateSession()
+              : Promise.resolve()
+          ]);
+          notify(
+            'Offline-tilstand aktiv',
+            'Viser lokalt gemte e-mails, kalendere og kontakter fra denne enhed.',
+            'warning'
+          );
+        } else {
+          isAuthenticated.value = false;
+          resetUrlToRoot();
+          isLoginModalOpen.value = true;
+        }
       } else {
+        clearOfflineSessionMeta();
         isAuthenticated.value = false;
         resetUrlToRoot();
         await clearAllSuiteCaches().catch(() => {});
         isLoginModalOpen.value = true;
       }
     } catch {
-      isAuthenticated.value = false;
-      resetUrlToRoot();
-      isLoginModalOpen.value = true;
+      const offlineMeta = loadOfflineSessionMeta();
+      if (offlineMeta) {
+        isAuthenticated.value = true;
+        username.value = offlineMeta.username;
+        enabledModules.value = offlineMeta.enabledModules;
+        mailcowReachable.value = false;
+        isLoginModalOpen.value = false;
+        startConnectionHeartbeat();
+        await Promise.all([
+          enabledModules.value.includes('mail')
+            ? mailStore.hydrateSession(offlineMeta.username, [])
+            : Promise.resolve(),
+          enabledModules.value.includes('calendar')
+            ? calendarStore.hydrateSession(offlineMeta.username)
+            : Promise.resolve(),
+          enabledModules.value.includes('contacts') || enabledModules.value.includes('mail')
+            ? contactsStore.hydrateSession()
+            : Promise.resolve()
+        ]);
+      } else {
+        isAuthenticated.value = false;
+        resetUrlToRoot();
+        isLoginModalOpen.value = true;
+      }
     }
   }
 
@@ -204,7 +405,15 @@ export const useSuiteStore = defineStore('suite', () => {
       isPublicShareMode.value = false;
       username.value = res.username;
       isLoginModalOpen.value = false;
-      isOnline.value = true;
+      browserOnline.value = typeof navigator !== 'undefined' ? navigator.onLine : true;
+      mailcowReachable.value = true;
+      saveOfflineSessionMeta({
+        username: res.username,
+        enabledModules: enabledModules.value,
+        sogoUrl: sogoUrl.value,
+        hasDefaultServer: hasDefaultServer.value
+      });
+      startConnectionHeartbeat();
 
       const mailStore = useMailStore();
       const calendarStore = useCalendarStore();
@@ -229,10 +438,13 @@ export const useSuiteStore = defineStore('suite', () => {
   }
 
   async function logout() {
+    stopConnectionHeartbeat();
+    clearOfflineSessionMeta();
     await apiLogoutSuite();
     isAuthenticated.value = false;
     isPublicShareMode.value = false;
     username.value = '';
+    mailcowReachable.value = true;
 
     const mailStore = useMailStore();
     const calendarStore = useCalendarStore();
@@ -327,7 +539,13 @@ export const useSuiteStore = defineStore('suite', () => {
     username,
     isLoginModalOpen,
     isLoggingIn,
+    browserOnline,
+    mailcowReachable,
+    isCheckingConnection,
+    connectionStatus,
     isOnline,
+    reportMailcowStatus,
+    checkMailcowReachability,
     activeModule,
     visitedModules,
     toasts,

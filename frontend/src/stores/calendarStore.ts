@@ -718,7 +718,7 @@ export const useCalendarStore = defineStore('calendar', () => {
       return;
     }
 
-    if (!isOnline.value) {
+    if (!suiteStore.browserOnline) {
       if (!silent) {
         notify('Ingen internetforbindelse', 'Synkronisering venter til du er online igen.', 'warning');
       }
@@ -810,11 +810,13 @@ export const useCalendarStore = defineStore('calendar', () => {
       }
 
       void loadUserShares();
+      suiteStore.reportMailcowStatus(true);
 
       if (!silent) {
         notify('Kalendere synkroniseret', `Hentede ${plainEvents.length} begivenheder fra serveren.`, 'success');
       }
     } catch (err: any) {
+      suiteStore.reportMailcowStatus(false);
       if (!silent) {
         notify('Synkroniseringsfejl', err?.message || 'Kunne ikke kontakte CalDAV-serveren.', 'error');
       }

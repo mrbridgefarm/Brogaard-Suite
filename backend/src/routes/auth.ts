@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import net from 'node:net';
 import { fetchMailFolders } from '../services/mailClient.js';
 import {
   fetchCalendars,
@@ -41,6 +42,30 @@ const loginLimiter = createRateLimiter(
   'For mange loginforsøg. Vent venligst et par minutter og prøv igen.'
 );
 
+function checkTcpReachable(host: string, port: number, timeoutMs = 2500): Promise<boolean> {
+  return new Promise((resolve) => {
+    const cleanHost = host.trim();
+    if (!cleanHost) {
+      resolve(false);
+      return;
+    }
+    const socket = net.createConnection({ host: cleanHost, port });
+    let settled = false;
+
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(ok);
+    };
+
+    socket.setTimeout(timeoutMs);
+    socket.once('connect', () => finish(true));
+    socket.once('timeout', () => finish(false));
+    socket.once('error', () => finish(false));
+  });
+}
+
 /**
  * GET /api/auth/config
  * Returnerer ikke-følsom konfiguration (afslører ALDRIG DEFAULT_MAIL_HOST / serveradresser).
@@ -52,6 +77,50 @@ authRouter.get('/config', (_req: Request, res: Response) => {
     enabledModules: getEnabledModules(),
     sogoUrl: getConfiguredSogoUrl()
   });
+});
+
+/**
+ * GET /api/auth/mailcow-status
+ * Hurtigt TCP-tjek mod Mailcow IMAP-porten for at se, om mailserveren faktisk svarer.
+ */
+authRouter.get('/mailcow-status', async (req: Request, res: Response) => {
+  try {
+    const session = getSessionFromCookie(req);
+    let host = session?.imapHost || '';
+    let port = session?.imapPort || 993;
+
+    if (!host && hasDefaultServerConfigured()) {
+      try {
+        const cfg = resolveSuiteServerConfig({});
+        host = cfg.imapHost;
+        port = cfg.imapPort || 993;
+      } catch {
+        host = '';
+      }
+    }
+
+    if (!host) {
+      res.json({
+        ok: true,
+        reachable: true,
+        checkedAt: new Date().toISOString()
+      });
+      return;
+    }
+
+    const reachable = await checkTcpReachable(host, port, 2500);
+    res.json({
+      ok: true,
+      reachable,
+      checkedAt: new Date().toISOString()
+    });
+  } catch {
+    res.json({
+      ok: true,
+      reachable: false,
+      checkedAt: new Date().toISOString()
+    });
+  }
 });
 
 /**

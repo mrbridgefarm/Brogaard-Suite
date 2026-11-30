@@ -7,6 +7,7 @@ export interface SuiteSessionResponse {
   authenticated: boolean;
   username?: string;
   aliases?: SenderAlias[];
+  networkError?: boolean;
 }
 
 export interface SuiteLoginResponse {
@@ -21,9 +22,17 @@ export interface SuiteLoginResponse {
   error?: string;
 }
 
-export async function apiGetSuiteConfig(): Promise<SuiteConfig> {
+export async function apiGetSuiteConfig(): Promise<SuiteConfig & { networkError?: boolean }> {
   try {
-    const res = await fetch('/api/auth/config', { credentials: 'include' });
+    const res = await fetch('/api/auth/config', { credentials: 'include', cache: 'no-store' });
+    if (!res.ok) {
+      return {
+        hasDefaultServer: true,
+        enabledModules: ['mail', 'calendar', 'contacts'],
+        sogoUrl: null,
+        networkError: true
+      };
+    }
     const data = await res.json();
     const modules = Array.isArray(data?.enabledModules)
       ? (data.enabledModules as SuiteModule[])
@@ -35,16 +44,20 @@ export async function apiGetSuiteConfig(): Promise<SuiteConfig> {
     };
   } catch {
     return {
-      hasDefaultServer: false,
+      hasDefaultServer: true,
       enabledModules: ['mail', 'calendar', 'contacts'],
-      sogoUrl: null
+      sogoUrl: null,
+      networkError: true
     };
   }
 }
 
 export async function apiGetSuiteSession(): Promise<SuiteSessionResponse> {
   try {
-    const res = await fetch('/api/auth/session', { credentials: 'include' });
+    const res = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
+    if (res.status === 502 || res.status === 503 || res.status === 504) {
+      return { ok: false, authenticated: false, networkError: true };
+    }
     const data = await res.json();
     return {
       ok: Boolean(data?.ok),
@@ -53,7 +66,28 @@ export async function apiGetSuiteSession(): Promise<SuiteSessionResponse> {
       aliases: Array.isArray(data?.aliases) ? data.aliases : []
     };
   } catch {
-    return { ok: false, authenticated: false };
+    return { ok: false, authenticated: false, networkError: true };
+  }
+}
+
+export async function apiCheckMailcowStatus(): Promise<{
+  reachable: boolean;
+  serverUnreachable?: boolean;
+}> {
+  try {
+    const res = await fetch('/api/auth/mailcow-status', {
+      credentials: 'include',
+      cache: 'no-store'
+    });
+    if (!res.ok) {
+      return { reachable: false, serverUnreachable: true };
+    }
+    const data = await res.json();
+    return {
+      reachable: Boolean(data?.reachable)
+    };
+  } catch {
+    return { reachable: false, serverUnreachable: true };
   }
 }
 

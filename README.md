@@ -1,217 +1,224 @@
-# 🧩 Brogaard Suite
+# Brogaard Suite
 
-**En lynhurtig, moderne og samlet Mailcow-suite med Webmail (`IMAP/SMTP/ManageSieve`), Webkalender (`CalDAV`) og Adressebog (`CardDAV`) — bygget med fælles Single Sign-On, 11 røgfarvede glas-temaer, tastaturvenlige Copy/Paste-workflows, offline PWA-understøttelse og enterprise-grade sikkerhed.**
+[![Docker Image](https://img.shields.io/badge/ghcr.io-brogaard--suite-2496ED?style=flat-square&logo=docker&logoColor=white)](https://ghcr.io/mrbridgefarm/brogaard-suite)
+[![Multi-Arch](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-334155?style=flat-square)](compose.example.yaml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 
-![Vue 3](https://img.shields.io/badge/Frontend-Vue_3_%2B_TypeScript_%2B_Vite_8-42b883?style=flat-square&logo=vue.js&logoColor=white)
-![Node.js 26 LTS](https://img.shields.io/badge/Backend-Node.js_26_LTS_%2B_Express_5-339933?style=flat-square&logo=node.js&logoColor=white)
-![Docker Multi-Arch](https://img.shields.io/badge/Docker-amd64_%2F_arm64-2496ed?style=flat-square&logo=docker&logoColor=white)
-![Mailcow Compatible](https://img.shields.io/badge/Mailcow-IMAP_%C2%B7_SMTP_%C2%B7_Sieve_%C2%B7_CalDAV_%C2%B7_CardDAV-0f172a?style=flat-square)
+**A unified, frosted-glass Webmail, Calendar, and Contacts client built for Mailcow / SOGo — designed for Desktop, Tablet, and Mobile PWA with true offline support.**
 
----
-
-## 🎯 Vision & Filosofi
-
-**Brogaard Suite** erstatter den tunge klassiske SOGo-brugerflade ved at samle alle tre søjler fra Mailcow i én hurtig, sammenhængende og brugervenlig Vue 3 web-applikation — helt uden ekstern server-database. Alle data læses og skrives direkte mod din Mailcow-server over standardprotokollerne (`IMAP`, `SMTP`, `ManageSieve`, `CalDAV` og `CardDAV`), så mobiltelefoner, desktop-klienter og klassisk SOGo altid er i fuld synk.
+One login. One glass-morphism interface. Deep cross-module integration between IMAP/SMTP/ManageSieve Mail, CalDAV Calendar, and CardDAV Contacts — packaged into a single lightweight Docker container with encrypted `HttpOnly` sessions and local `IndexedDB` offline caching.
 
 ---
 
-## 📸 Skærmbilleder
+## Screenshots
 
-> **Bemærk:** Alle skærmbilleder herunder er genereret udelukkende med fiktive demo-data (`eksempel.dk`).
+> All screenshots below use purely fictional demo data (`@example.com`).
 
-### ✉️ Mail — Indbakke & 1-kliks `.ics` Konflikttjek *(Nordisk Blå Time)*
-![Brogaard Suite Webmail med 1-kliks mødeinvitation og konflikttjek](docs/screenshots/mail-overview.png)
+### Desktop Experience
 
-### 📅 Kalender — Månedsvisning, Delte Kalendere & Fødselsdage *(Vesterhavet i Skumring)*
-![Brogaard Suite Webkalender med ugenumre, delte kalendere og fødselsdagskalender](docs/screenshots/calendar-month.png)
+#### Mail — 3-Column Overview, Inline Calendar Invitation & Contact Merge
+![Brogaard Suite Mail](docs/screenshots/mail-overview.png)
 
-### 👥 Kontakter — Flermarkering & Bulk-redigering *(Arktisk Nat)*
-![Brogaard Suite Kontakter med flermarkering og bulk-redigering af tags, firma og BCC-mail](docs/screenshots/contacts-bulk.png)
+#### Calendar — Month View with Danish Week Numbers, Subscriptions & Birthdays
+![Brogaard Suite Calendar](docs/screenshots/calendar-month.png)
 
-### 🔐 Samlet Single Sign-On Login *(Nordisk Blå Time)*
-![Brogaard Suite SSO-login med røgfarvet glaskort](docs/screenshots/login-screen.png)
+#### Contacts — Multi-Select, Bulk Tagging, Duplicate Merging & Auto Birthdays
+![Brogaard Suite Contacts Bulk Editing](docs/screenshots/contacts-bulk.png)
 
----
+#### Unified Frosted-Glass Login & Theme Picker
+![Brogaard Suite Login](docs/screenshots/login-screen.png)
 
-## ✨ Moduler & Funktioner
+### Mobile & Tablet PWA Experience
 
-### ✉️ Mail (`IMAP` / `SMTP` / `ManageSieve`)
-* **Fleksibelt layout & læsning:** Skift med ét klik mellem klassisk **3-kolonne** og **vandret split-visning**. Indbygget **Smart Dark-Mode** (læsbar kontrast i mørkt UI) samt hurtig **Lys visning** (hvidt papir-tema til komplekse nyhedsbreve).
-* **Hurtig navigation & uendelig indlæsning:** Dato-sorteret indlæsning selv i meget store mapper (Sendt, Arkiv, Papirkurv op til 10.000 beskeder), ægte ulæst-tæller, uendelig scroll ved bunden og **`Indlæs alle`**-knap med fuld status (`X af Y beskeder`).
-* **Filtre & global søgning:** Filtrér på *Alle*, *Ulæste*, *Stjerner* eller *Vedhæftninger*, og søg på tværs af alle IMAP-mapper fra toppanelet.
-* **Automatiske Mailcow-aliaser & identiteter:** Henter automatisk dine send-as aliaser via SOGo DAV — og valgfri Read-Only `MAILCOW_API_KEY` for også at inkludere skjulte aliaser og domæne-aliaser.
-* **ManageSieve Filterregler:** Opret, redigér og aktivér server-side e-mailregler direkte mod Dovecot port `4190`.
-* **Produktivitet & oprydning:** `Ctrl+C`/`Ctrl+X`/`Ctrl+V` mellem mapper, 30 sekunders fortryd (`Ctrl+Z`), Rspamd spam/ham-træning, samt 1-kliks **`Tøm papirkurv`** / **`Tøm spam`** (via værktøjslinje og højreklik).
-* **Konfigurerbar auto-synk:** Vælg automatisk opdatering hvert *1., 2. (standard), 5. eller 10. minut* eller *Kun manuelt* — inklusiv øjeblikkelig synkronisering når browservinduet kommer i fokus igen.
-
-### 📅 Kalender (`CalDAV`)
-* **5 visninger & danske ugenumre:** **År**, **Måned**, **Uge**, **Dag** og **Liste** med danske ugenumre (`Uge 1–53`) og drag-and-drop flytning/skalering af aftaler.
-* **Ryddeligt sidepanel:** Diskret **`Skriv i:`**-vælger øverst til hurtigt valg af standardkalender ved nye aftaler; egne og delte kalendere samlet under **KALENDERE**; eksterne og specielle kalendere samlet under **ABONNEMENTER** nederst.
-* **Direkte SOGo-kalenderdeling & offentlige links:** Del egne kalendere med andre Mailcow-brugere (**Kun læsning** eller **Læs & Skriv**), søg og abonnér på delte kollegakalendere, eller opret tidsbegrænsede offentlige Read-Only delingslinks (`?share=<token>`).
-* **Tovejs farvesynk med Mailcow/SOGo:** Ændringer af kalenderfarver gemmes både i Brogaard Suite og synkroniseres direkte tilbage til Mailcow/SOGo via CalDAV `PROPPATCH`, så farverne også stemmer i SOGo og på mobilen.
-* **Fødselsdage & Mærkedage (Auto-synk til Mailcow):** Kontakter med fødselsdag eller mærkedag vises nederst under **ABONNEMENTER** med alder pr. år (f.eks. `🎂 Freja (31 år)`) og kan synkroniseres tovejs ind i en dedikeret CalDAV-kalender på Mailcow, så påmindelser også virker på iOS/Android.
-* **Danske Helligdage & `.ics`/`webcal://`-abonnementer:** 1-kliks indbyggede danske helligdage samt abonnement på vilkårlige `.ics` / `webcal://`-feeds.
-* **Sikkerhed & oprydning:** Konfigurerbar auto-synk (`1m/2m/5m/10m/Manuel`), lokal **Papirkurv** med gendannelse, **Bulk-slet gamle aftaler**, `.ics` import/eksport, samt `Ctrl+C`/`Ctrl+X`/`Ctrl+V` og 30 sek. `Ctrl+Z` mellem dage.
-
-### 👥 Kontakter (`CardDAV`)
-* **Tovejs Mailcow CardDAV-synkronisering:** Håndterer både personlige skrivbare adressebøger og skrivebeskyttede/globale firma-adressebøger (`🔒`).
-* **Detaljeret kontaktkort:** Navn, kaldenavn, stilling/firma, flere e-mails og telefonnumre, adresser med OpenStreetMap-link, hjemmeside, noter, grupper/tags, fødselsdage og mærkedage.
-* **Kontaktbilleder & Favoritter:** Hurtig upload/beskæring af kontaktfotos med automatisk Gravatar-fallback samt favoritmarkering (synkroniseres på tværs af enheder selv på skrivebeskyttede adressebøger).
-* **Flermarkering & Bulk-redigering:** Markér flere kontakter via afkrydsningsfelter, `Ctrl+Klik`, `Shift+Klik`, `Shift+↑/↓` eller `Ctrl+A`, og brug højre **Bulk-redigering**-panel til at:
-  * **Tilføje eller fjerne tags/grupper** på op til 500 kontakter på én gang (eksekveres parallelt mod CardDAV uden duplikater).
-  * **Opdatere eller rydde Firma/Organisation** samlet.
-  * **Tilføje/fjerne favoritter** i én handling.
-  * **Sende fælles e-mail (BCC)** til alle markerede kontakter med e-mailadresse.
-  * **Eksportére (.vcf) eller slette valgte kontakter** samlet (med automatisk beskyttelse af skrivebeskyttede adressebøger).
-* **vCard 3.0 Import/Eksport:** Fuld import og eksport af `.vcf`-filer inkl. hentning af eksterne profilbilleder fra f.eks. Google Kontakter-eksport.
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <strong>Mail (Mobile / PWA)</strong><br />
+      <img src="docs/screenshots/mobile-mail.png" alt="Mobile Mail" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Calendar (Mobile / PWA)</strong><br />
+      <img src="docs/screenshots/mobile-calendar.png" alt="Mobile Calendar" width="240" />
+    </td>
+    <td align="center" width="33%">
+      <strong>Contacts (Mobile / PWA)</strong><br />
+      <img src="docs/screenshots/mobile-contacts.png" alt="Mobile Contacts" width="240" />
+    </td>
+  </tr>
+</table>
 
 ---
 
-## ⚡ Kryds-Integration ("Suite-Superkræfter")
+## Key Features
 
-Når Mail, Kalender og Kontakter bor under samme tag med ét fælles login, arbejder modulerne sømløst sammen:
+### Mail (IMAP · SMTP · ManageSieve · Rspamd)
+- **Flexible Layout:** Switch between 3-column desktop view and horizontal split view; automatic compact mobile view with bottom navigation and slide-over drawers.
+- **Smart Paper Reader:** Safe `DOMPurify`-sanitized HTML rendering with instant **Light / Dark Paper** toggle for readable newsletters and HTML emails.
+- **Instant Filtering & Global Search:** Filter by *All*, *Unread*, *Starred*, or *Has Attachments*, or search across all folders (`INBOX`, `Sent`, `Archive`, custom folders) with date-sorted results.
+- **Infinite Scroll & Load All:** Smoothly loads additional messages or loads up to 10,000 messages in a folder on demand, plus 1-click *Empty Trash* and *Empty Spam*.
+- **Configurable Auto-Sync:** Background polling at `1m`, `2m`, `5m`, `10m`, or `Manual`, plus automatic sync on window focus.
+- **Identity & Aliases:** Sends with Mailcow/SOGo identities and optional Mailcow API aliases (`MAILCOW_API_KEY`).
+- **ManageSieve Server Rules:** Create, toggle, reorder, and delete server-side mail filters directly on port `4190`.
+- **Spam/Ham Learning & Undo Actions:** Report spam/ham to Rspamd-backed Junk folders, drag-and-drop or Copy/Cut/Paste emails between folders, and undo deletes/moves within 30 seconds.
+- **Offline Folder Prefetch:** Click **Save latest 50 in folder for offline** inside the sync menu to cache full message bodies and attachments to local `IndexedDB` without marking unread mail as read.
 
-1. **Én samlet Single Sign-On session:** Log ind én gang med din Mailcow e-mail og adgangskode — øjeblikkelig adgang til Mail, Kalender og Kontakter. Skift modul på 0,1 sekund via modulskifteren eller `Alt+1`, `Alt+2`, `Alt+3`. Ved log ud nulstilles adresselinjen automatisk tilbage til hovedsiden (`/`).
-2. **1-Kliks `.ics` Mødeinvitation & Konflikttjek i Mail:** Når du åbner en e-mail med en kalenderinvitation (`.ics`), tjekker suiten straks alle dine aktive CalDAV-kalendere for overlap (*"✓ Tidspunktet er ledigt"* eller *"⚠️ Konflikt med ..."*) og tilføjer aftalen med ét klik.
-3. **Auto-Complete på Kontakter:** Når du skriver en e-mail (`Til`, `CC`, `BCC`) eller inviterer deltagere til et kalendermøde, foreslås dine Mailcow CardDAV-kontakter automatisk mens du taster.
-4. **"Gem afsender i kontakter" & "Opret aftale fra e-mail":** Tilføj nye afsendere direkte til adressebogen eller konvertér en e-mail til en kalenderaftale via værktøjslinjen eller højrekliksmenuen.
-5. **Automatisk Fødselsdags- & Mærkedagskalender:** Fødselsdage og bryllups-/mærkedage fra dine kontakter vises med aktuel alder i kalenderen og kan auto-synkroniseres til Mailcow CalDAV.
-6. **"Send e-mail" & "Send e-mail (BCC)" fra Kontakter:** Send direkte til én kontakt fra kontaktkortet, eller markér 20+ kontakter i bulk-visningen og åbn én ny e-mail med alle adresser samlet i `BCC`.
+### Calendar (CalDAV)
+- **5 Views:** Year, Month, Week, Day, and List views powered by FullCalendar, including ISO/Danish week numbers (`Uge 45`, `Uge 46`, ...).
+- **Discreet Active Target Selector:** Choose your default target calendar via the compact `Write in:` dropdown without cluttering mobile headers.
+- **Subscriptions, Holidays & Auto Birthdays:** Separate `SUBSCRIPTIONS` sidebar section supporting `.ics` / `webcal://` URLs, 1-click Danish Holidays, and automatic **Birthdays & Anniversaries** synced from CardDAV contacts with calculated age per year.
+- **Bidirectional SOGo Colors & Sharing:** Calendar color changes persist directly to Mailcow/SOGo via CalDAV `PROPPATCH`; manage native SOGo user permissions (`Read` / `Read & Write`) or generate public read-only `?share=<token>` links.
+- **30-Day Trash, Bulk Cleanup & Copy/Cut/Paste:** Soft-deleted events remain recoverable for 30 days alongside bulk deletion of older events and keyboard Copy/Cut/Paste with Undo.
 
----
-
-## 🎨 11 Indbyggede Røgfarvede Glas-Temaer
-
-Temaet vælges direkte fra toppanelet og deles mellem login-skærmen og alle 3 moduler:
-
-| Tema | Stemning / Baggrund |
-| :--- | :--- |
-| **Nordisk Blå Time** *(Standard)* | Fjord i blå time |
-| **Vesterhavet i Skumring** | Klitter & varm horisont |
-| **Nordisk Skov** | Granskov i morgentåge |
-| **Arktisk Nat** | Fjeldsø & diskret nordlys |
-| **80'er Neon** | Synthwave & retro-gitter |
-| **3D Cyberpunk-by** | Neonlys & fremtidsby |
-| **Vice City Skumring** | 3D palmer & neon-solnedgang |
-| **Mørkt 3D-glas** | Abstrakt 3D-glas & lys |
-| **Retro 3D-sportsvogn** | 80'er superbil i neonnat |
-| **3D Rummet** | Planeter & kosmisk tåge |
-| **Klassisk Mørk** | Ren mørk uden baggrundsbillede |
+### Contacts (CardDAV)
+- **Bidirectional Sync:** Supports personal writable address books as well as read-only / shared global directory books.
+- **Favorites, Tags, Companies & Important Dates:** Star favorite contacts, organize with tags/groups, track organizations, and store birthdays & anniversaries.
+- **Multi-Select & Bulk Editing:** Select up to 500 contacts at once to bulk-add/remove tags, update organization/company, favorite/unfavorite, start a BCC email to everyone selected, export `.vcf`, or delete.
+- **Duplicate Contact Merging:** Select 2 or more contacts and merge emails, phones, addresses, tags, and photos into one unified card without losing data.
+- **Save / Merge Email Senders from Mail:** When an incoming email sender does not yet have complete contact info, save them directly to a new contact or **merge into an existing contact** (optionally saving their email/Gravatar photo to CardDAV). Once saved, the action cleanly hides.
+- **Photo Cropper & vCard 3.0 Import/Export:** Built-in avatar upload/cropping, automatic Gravatar preview fallback, and standard `.vcf` vCard import/export.
 
 ---
 
-## 🔒 Sikkerhed & Hærdning (Security)
+## Cross-Module Integration
 
-* **Fælles AES-256-GCM HttpOnly Session Cookie:** Legitimationsoplysninger gemmes aldrig i browserens `localStorage`. De krypteres med AES-256-GCM på serveren og opbevares i én sikker `HttpOnly`, `SameSite=Lax` cookie på `/api`.
-* **DOMPurify HTML-Sanitering & Tracking-kontrol:** Indgående HTML-mails renses strengt mod XSS (`<script>`, `<iframe>`, `<object>`, `<form>` fjernes) før visning, og eksterne billeder kan skjules/vises med ét klik.
-* **SSRF- & Origin-validering:** Mail-, CalDAV-, CardDAV- og abonnementskald valideres mod lokale loopback-, link-local- og cloud-metadata-adresser. Offentlige kalenderdelingslinks (`?share=<token>`) er låst til udelukkende at læse fra ejerens autentificerede server.
-* **Rate Limiting & OWASP Headers:** Brute-force-beskyttelse på login, mail-afsendelse og offentlige delingslinks, samt streng Content Security Policy (`CSP`), `X-Frame-Options: DENY` og `Referrer-Policy: no-referrer`.
-* **Hærdet Container (`USER node`):** Minimal Alpine Linux (`node:26-alpine`) med opdaterede OS-pakker, uden `npm`/`yarn`/`corepack` i runtime-imaget, afviklet under uprivilegeret bruger.
-
----
-
-## ⌨️ Genvejstaster
-
-### Globale Suite-genveje
-| Handling | Genvej |
-| :--- | :--- |
-| **Skift til Mail / Kalender / Kontakter** | `Alt + 1` / `Alt + 2` / `Alt + 3` |
-| **Luk aktiv modal / kontekstmenu / ryd markering** | `Esc` |
-
-### Mail
-| Handling | Genvej |
-| :--- | :--- |
-| **Skriv ny e-mail / Send e-mail (i editor)** | `Ctrl + N` / `Ctrl + Enter` |
-| **Næste / Forrige e-mail (med Shift: udvid markering)** | `↓` / `↑` (`Shift + ↓/↑`) |
-| **Kopiér / Klip / Indsæt i mappe** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` |
-| **Markér alle / Fortryd (30 sek.)** | `Ctrl + A` / `Ctrl + Z` |
-| **Flyt til papirkurv / Permanent slet** | `Delete` / `Shift + Delete` |
-
-### Kalender
-| Handling | Genvej |
-| :--- | :--- |
-| **Kopiér / Klip / Indsæt på valgt dag** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` |
-| **Fortryd seneste handling (30 sek.)** | `Ctrl + Z` |
-| **Slet valgt(e) begivenhed(er)** | `Delete` / `Backspace` |
-
-### Kontakter
-| Handling | Genvej |
-| :--- | :--- |
-| **Opret ny kontakt** | `Ctrl + N` |
-| **Markér alle viste kontakter / Ryd markering** | `Ctrl + A` / `Esc` |
-| **Næste / Forrige kontakt (med Shift: udvid markering)** | `↓` / `↑` (`Shift + ↓/↑`) |
-| **Til-/fravælg enkeltkontakt eller område med musen** | `Ctrl + Klik` / `Shift + Klik` |
+1. **Mail → Calendar:** Inline `.ics` meeting invitations detect your live free/busy schedule and add to your calendar in 1 click; or click **Create event** on any email to pre-fill title, participants, and body.
+2. **Mail → Contacts:** Autocomplete recipients from CardDAV when composing, merge unknown sender addresses into existing contacts, and save sender photos to CardDAV.
+3. **Contacts → Calendar:** Contact birthdays and anniversaries automatically appear in your calendar with age labels.
+4. **Calendar → Mail:** One click opens a pre-addressed email to event attendees.
 
 ---
 
-## 🐳 Kørsel i Docker (Multi-Arch: `x86_64` & `ARM64`)
+## Responsive Desktop, Tablet & Mobile PWA + Offline Mode
 
-Projektet bygges automatisk via GitHub Actions til både **x86 (`linux/amd64`)** og **ARM (`linux/arm64`)** og udgives på GitHub Container Registry:
-**`ghcr.io/mrbridgefarm/brogaard-suite:latest`**
+Brogaard Suite detects both viewport size (`< 1024px`) and mobile/tablet browser user agents / standalone PWA display mode to deliver an adaptive touch-friendly interface across desktops, tablets, iOS, and Android:
 
-### Hurtig start med `compose.yaml` (og `pangolin` netværk)
+- **Installable Desktop & Mobile PWA:** Install straight from Chrome/Edge on Windows/macOS/Linux using the **Install app** button in the top bar (or *Add to Home Screen* on iOS/Android).
+- **True Mailcow Reachability Detection:** Unlike naive `navigator.onLine` checks, the backend actively probes the Mailcow IMAP host (`GET /api/auth/mailcow-status`) every 45 seconds and on tab focus, distinguishing 3 states:
+  - 🟢 **Online:** Browser online and Mailcow reachable.
+  - 🟡 **Mailcow unreachable:** Local server/app reachable, but the upstream Mailcow server is down or restarting — shows a warning banner with a **Check connection** retry button.
+  - 🔴 **Offline:** Browser has no network connectivity.
+- **True Offline Startup:** When starting the installed PWA without network access or while Mailcow is down, Brogaard Suite boots cleanly from cached non-sensitive session metadata and loads all cached Mail folders, message headers/bodies (`IndexedDB` via Dexie.js), Calendars, Events, and Contacts. Write actions queue safely until connectivity returns. No passwords are ever stored in `localStorage` or `IndexedDB`.
+
+---
+
+## 11 Built-In Frosted-Glass Themes
+
+Every theme uses high-resolution backdrop photography paired with tuned frosted-glass contrast and accent colors:
+
+| Theme | Style & Palette |
+| --- | --- |
+| **Nordisk Blå Time** *(Default)* | Deep Nordic dusk fjord with cool steel-blue glass |
+| **Klit & Sand** | Warm coastal sand dunes with amber/gold accents |
+| **Nordlys** | Arctic aurora borealis over night peaks with teal highlights |
+| **Morgenlys i Fjeldet** | Soft alpine sunrise glow with crisp slate glass |
+| **Regnvåd Kaj** | Moody harbor dusk with indigo-violet reflections |
+| **Solvarm Granit** | Warm golden cliffside light with terracotta accents |
+| **Stille Skovsø** | Calm emerald forest lake with natural green tones |
+| **Efterår ved Søen** | Autumn foliage reflections with warm copper highlights |
+| **Vintertåge over Eng** | Minimalist misty winter meadow with soft silver glass |
+| **Vinterfjeld** | Crisp snow-covered mountain ridge with icy blue contrast |
+| **Mørk Minimal** | Pure distraction-free dark surface without photographic wallpaper |
+
+---
+
+## Security & Hardening
+
+- **AES-256-GCM Encrypted Sessions:** Credentials are encrypted server-side into `HttpOnly`, `SameSite=Lax` cookies; passwords are never stored in browser storage (`localStorage` / `IndexedDB`).
+- **Sanitized HTML Emails:** Incoming email HTML is sanitized strictly with `DOMPurify` before rendering; external tracking images and unsafe schemes are guarded.
+- **SSRF & Header Hardening:** CalDAV subscription fetches enforce public HTTP(S) validation against private/loopback targets, strict OWASP security headers & CSP, and Express rate limiting on auth/API routes.
+- **Minimal Hardened Container:** Multi-stage Docker build running on `node:26-alpine` as unprivileged `USER node` without `npm` present in the final runtime image.
+
+---
+
+## Keyboard Shortcuts
+
+| Context | Shortcut | Action |
+| --- | --- | --- |
+| **Global** | `Ctrl+Alt+1` / `2` / `3` | Switch to Mail / Calendar / Contacts |
+| **Global** | `/` | Focus search bar |
+| **Global** | `Esc` | Close open modal or dropdown |
+| **Mail** | `c` | Compose new email |
+| **Mail** | `r` / `a` / `f` | Reply / Reply All / Forward |
+| **Mail** | `Delete` / `Backspace` | Move selected email(s) to Trash |
+| **Mail** | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste selected emails between folders |
+| **Mail** | `Ctrl+Z` | Undo last email move/delete (within 30s) |
+| **Calendar** | `n` | New event |
+| **Calendar** | `Ctrl+C` / `Ctrl+X` / `Ctrl+V` | Copy / Cut / Paste active event to clicked date |
+| **Calendar** | `Ctrl+Z` | Undo last calendar move/delete |
+| **Contacts** | `n` | New contact |
+
+---
+
+## Quick Start with Docker
+
+Ready-to-run multi-arch images (`linux/amd64`, `linux/arm64`) are published to GitHub Container Registry:
+
+```yaml
+services:
+  brogaard-suite:
+    image: ghcr.io/mrbridgefarm/brogaard-suite:latest
+    container_name: brogaard-suite
+    restart: unless-stopped
+    ports:
+      - "3080:3000"
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+```
+
+See [compose.example.yaml](compose.example.yaml) and [.env.example](.env.example) for a complete setup:
 
 ```bash
-# 1. Sørg for at dit "pangolin" Docker-netværk findes:
-docker network inspect pangolin >/dev/null 2>&1 || docker network create pangolin
-
-# 2. Kopiér .env.example til .env og udfyld DEFAULT_MAIL_HOST
+cp compose.example.yaml compose.yaml
 cp .env.example .env
-
-# 3. Hent det seneste multi-arch image og start containeren:
-docker compose pull
+# Edit .env with your Mailcow host and a strong SESSION_SECRET
 docker compose up -d
 ```
 
-I **Pangolin** kan du pege direkte på **`http://brogaard-suite:3000`**. Se også [`compose.yaml`](compose.yaml) og [`compose.example.yaml`](compose.example.yaml).
+---
 
-### Miljøvariabler (`.env`)
+## Environment Variables
 
-| Variabel | Standard | Beskrivelse |
-| :--- | :--- | :--- |
-| `PORT` | `3000` | Porten som webserveren og API-proxyen lytter på |
-| `DEFAULT_MAIL_HOST` | *(tom)* | Din Mailcow-vært (f.eks. `mail.eksempel.dk`). Konfigurerer automatisk IMAP, SMTP, ManageSieve, CalDAV (`/SOGo/dav/`) og CardDAV (`/SOGo/dav/`) og skjules i login-skærmen |
-| `DEFAULT_IMAP_HOST` | `DEFAULT_MAIL_HOST` | Valgfri separat IMAP-vært |
-| `DEFAULT_IMAP_PORT` | `993` | Standard IMAP port (`DEFAULT_IMAP_SECURE=true` som standard) |
-| `DEFAULT_SMTP_HOST` | `DEFAULT_MAIL_HOST` | Valgfri separat SMTP-vært |
-| `DEFAULT_SMTP_PORT` | `465` | Standard SMTP port (`DEFAULT_SMTP_SECURE=true` som standard) |
-| `DEFAULT_SIEVE_PORT` | `4190` | ManageSieve port |
-| `DEFAULT_CALDAV_URL` | `https://<DEFAULT_MAIL_HOST>/SOGo/dav/` | Valgfri eksplicit CalDAV/CardDAV URL |
-| `APP_MODULES` | `mail,calendar,contacts` | Styrer hvilke moduler der er aktiveret i suiten |
-| `SOGO_URL` | *(tom)* | Valgfrit link til klassisk SOGo (f.eks. `https://mail.eksempel.dk/SOGo`), som giver brugere en genvej i toppanelet og på login-skærmen |
-| `MAILCOW_API_KEY` | *(tom)* | Valgfri Read-Only Mailcow API-nøgle for også at hente skjulte Mailcow-aliaser og domæne-aliaser (SOGo-synlige aliaser hentes automatisk uden nøgle) |
-| `MAILCOW_API_URL` | `https://<DEFAULT_MAIL_HOST>` | Valgfri eksplicit URL til Mailcow API, hvis denne adskiller sig fra DAV-værten |
-| `ALLOW_INSECURE_TLS` | `false` | Sæt til `true` ved selv-signerede certifikater på lokalt LAN |
-| `SESSION_SECRET` | *(auto-genereret)* | Valgfri fast krypteringsnøgle til session-cookies og delingslinks |
-| `DATA_DIR` | `/app/data` | Persistent mappe til krypteringsnøgle, aliaser, abonnementer og delingslinks |
+| Variable | Default | Description |
+| --- | --- | --- |
+| `PORT` | `3000` | Internal HTTP port the server listens on |
+| `DEFAULT_MAIL_HOST` | *(empty)* | Shared Mailcow hostname pre-filled for IMAP/SMTP/CalDAV/CardDAV (e.g. `mail.example.com`) |
+| `DEFAULT_IMAP_HOST` | *(uses `DEFAULT_MAIL_HOST`)* | Optional IMAP server override |
+| `DEFAULT_IMAP_PORT` | `993` | IMAP port |
+| `DEFAULT_IMAP_SECURE` | `true` | Use implicit TLS (`true` for 993, `false` for STARTTLS 143) |
+| `DEFAULT_SMTP_HOST` | *(uses `DEFAULT_MAIL_HOST`)* | Optional SMTP server override |
+| `DEFAULT_SMTP_PORT` | `465` | SMTP port (`465` SMTPS or `587` STARTTLS) |
+| `DEFAULT_SMTP_SECURE` | `true` | Use implicit TLS for SMTP (`true` for 465, `false` for 587) |
+| `DEFAULT_SIEVE_PORT` | `4190` | ManageSieve port for server-side mail filters |
+| `DEFAULT_CALDAV_URL` | `https://<DEFAULT_MAIL_HOST>/SOGo/dav/` | Optional CalDAV/CardDAV base URL override |
+| `APP_MODULES` | `mail,calendar,contacts` | Comma-separated enabled modules |
+| `SOGO_URL` | *(empty)* | Optional URL for the "Classic SOGo" link (e.g. `https://mail.example.com/SOGo`) |
+| `MAILCOW_API_KEY` | *(empty)* | Optional read-only Mailcow API key to fetch user email aliases |
+| `MAILCOW_API_URL` | *(uses `DEFAULT_MAIL_HOST`)* | Optional Mailcow API base URL override |
+| `ALLOW_INSECURE_TLS` | `false` | Set `true` only if Mailcow uses a self-signed certificate on an internal network |
+| `SESSION_SECRET` | *(generated if unset)* | Random 32+ character secret used for AES-256-GCM session encryption (`openssl rand -hex 32`) |
+| `DATA_DIR` | `/app/data` | Persistent directory for public share tokens and app state |
 
 ---
 
-## 🔗 Integration med Mailcow (Frit valg mellem Brogaard Suite & SOGo)
+## Running Side-by-Side with Mailcow / SOGo
 
-SOGo skal **fortsat køre** på din Mailcow-server (den leverer CalDAV/CardDAV-protokollerne i baggrunden), så dine brugere bevarer fuld frihed:
+Brogaard Suite works cleanly alongside existing Mailcow / SOGo installations:
 
-1. **I Brogaard Suite (`.env`):** Sæt f.eks. `SOGO_URL=https://mail.eksempel.dk/SOGo`. Så vises et diskret **"SOGo"**-link både på loginskærmen og øverst til højre i toppanelet, hvis nogen vil skifte til klassisk SOGo.
-2. **I Mailcow UI (`data/web/inc/vars.local.inc.php`):** Tilføj en genvej direkte i Mailcow's brugerpanel, så man kan vælge mellem **Brogaard Suite** og **SOGo**:
-
-```php
-<?php
-$CUSTOM_APPS[] = array(
-  'name' => 'Brogaard Suite',
-  'link' => 'https://suite.eksempel.dk',
-  'description' => 'Moderne Webmail, Kalender & Kontakter',
-  'blank' => true
-);
-```
-
-Genstart derefter `php-fpm-mailcow`:
-```bash
-docker compose restart php-fpm-mailcow
-```
+- Place it behind your reverse proxy (e.g. `https://suite.example.com`) pointing to port `3080`.
+- Set `SOGO_URL=https://mail.example.com/SOGo` so users can still jump to Classic SOGo when desired (such as managing advanced SOGo delegation or shared folders).
+- Optionally add a link inside Mailcow UI via `data/conf/rspamd` / `data/web/inc/vars.local.inc.php` to offer Brogaard Suite as an alternative webmail portal alongside SOGo.
 
 ---
 
-## 🛠️ Teknologisk Stack
+## Tech Stack
 
-* **Frontend:** Vue 3 (Composition API) + TypeScript + Vite 8 + Tailwind CSS + Pinia 4 + Dexie.js (IndexedDB) + VitePWA + FullCalendar (`dayGrid`, `timeGrid`, `list`, `interaction`) + specialbygget `YearView` + DOMPurify + Lucide Icons.
-* **Backend:** Node.js 26 LTS + Express 5 + TypeScript + `imapflow` + `mailparser` + `nodemailer` + ManageSieve (`node:net`/`node:tls`) + `tsdav` + `ical.js` + direkte CalDAV/CardDAV XML (`PROPFIND`/`PROPPATCH`) & vCard 3.0 engine.
+- **Frontend:** Vue 3, TypeScript, Vite 8, Tailwind CSS, Pinia 4, Dexie.js (`IndexedDB`), VitePWA, FullCalendar, DOMPurify, Lucide Icons
+- **Backend:** Node.js 26 LTS, Express 5, `imapflow`, `mailparser`, `nodemailer`, `tsdav`, `ical.js`
+
+---
+
+## License
+
+MIT — see [LICENSE](LICENSE).

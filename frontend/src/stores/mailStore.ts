@@ -59,6 +59,9 @@ export const useMailStore = defineStore('mail', () => {
   const isSyncing = ref(false);
   const isLoadingMessage = ref(false);
   const isSendingMail = ref(false);
+  const isCachingOffline = ref(false);
+  const offlineCachedCount = ref(0);
+  const offlineCacheProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 });
   const lastSyncedAt = ref<string | null>(null);
 
   const savedInterval = Number(localStorage.getItem(AUTO_REFRESH_KEY));
@@ -314,6 +317,14 @@ export const useMailStore = defineStore('mail', () => {
     }
   }
 
+  async function refreshOfflineCachedCount() {
+    try {
+      offlineCachedCount.value = await db.mailDetails.count();
+    } catch {
+      // Ignorér IndexedDB fejl
+    }
+  }
+
   async function hydrateSession(user: string, serverAliases: SenderAlias[]) {
     setupAutoRefreshTimer();
     syncLocalAliasesCache(user, serverAliases);
@@ -327,7 +338,16 @@ export const useMailStore = defineStore('mail', () => {
       // Ignorér IndexedDB fejl
     }
 
-    await syncWithServer(true);
+    await refreshOfflineCachedCount();
+    if (folders.value.length > 0) {
+      const inbox = folders.value.find((f) => f.specialUse === 'inbox') || folders.value[0];
+      activeFolderPath.value = inbox ? inbox.path : 'INBOX';
+      await loadFolderMessages(activeFolderPath.value, true);
+    }
+
+    if (suiteStore.browserOnline) {
+      await syncWithServer(true);
+    }
   }
 
   async function hydrateAfterLogin(res: {
@@ -348,6 +368,7 @@ export const useMailStore = defineStore('mail', () => {
       // Ignorér IndexedDB fejl
     }
 
+    await refreshOfflineCachedCount();
     const inbox = res.folders.find((f) => f.specialUse === 'inbox') || res.folders[0];
     activeFolderPath.value = inbox ? inbox.path : 'INBOX';
     await loadFolderMessages(activeFolderPath.value, true);
@@ -364,6 +385,9 @@ export const useMailStore = defineStore('mail', () => {
     isLoadingMore.value = false;
     isLoadingAll.value = false;
     isEmptyingFolder.value = false;
+    isCachingOffline.value = false;
+    offlineCachedCount.value = 0;
+    offlineCacheProgress.value = { done: 0, total: 0 };
     selectedMessageIds.value = [];
     selectionAnchorId.value = null;
     selectionFocusId.value = null;
@@ -399,6 +423,7 @@ export const useMailStore = defineStore('mail', () => {
         hour: '2-digit',
         minute: '2-digit'
       });
+      suiteStore.reportMailcowStatus(true);
 
       if (isAutoBackground && prevIds.size > 0) {
         const newArrivals = messages.value.filter((m) => !prevIds.has(m.id) && !m.seen);
@@ -409,6 +434,7 @@ export const useMailStore = defineStore('mail', () => {
         notify('Synkroniseret', 'Mapper og e-mails er opdateret fra IMAP-serveren.', 'success');
       }
     } catch (err: any) {
+      suiteStore.reportMailcowStatus(false);
       if (!silent) {
         notify('Synkroniseringsfejl', err?.message || 'Kunne ikke kontakte IMAP-serveren.', 'error');
       }
@@ -448,14 +474,27 @@ export const useMailStore = defineStore('mail', () => {
     if (!isAuthenticated.value) return;
     isSyncing.value = true;
 
+    let loadedFromCache = false;
     try {
       const cached = await db.mailHeaders.where('folder').equals(folderPath).toArray();
-      if (cached.length > 0 && activeFolderPath.value === folderPath) {
-        cached.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-        messages.value = cached;
+      if (activeFolderPath.value === folderPath) {
+        if (cached.length > 0) {
+          cached.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+          messages.value = cached;
+          totalFolderMessages.value = Math.max(totalFolderMessages.value, cached.length);
+          loadedFromCache = true;
+        } else if (!suiteStore.isOnline) {
+          messages.value = [];
+          totalFolderMessages.value = 0;
+        }
       }
     } catch {
       // Ignorér
+    }
+
+    if (!suiteStore.browserOnline) {
+      isSyncing.value = false;
+      return;
     }
 
     try {
@@ -471,6 +510,7 @@ export const useMailStore = defineStore('mail', () => {
 
       messages.value = res.messages;
       totalFolderMessages.value = res.total;
+      suiteStore.reportMailcowStatus(true);
 
       try {
         await db.mailHeaders.where('folder').equals(folderPath).delete();
@@ -487,7 +527,8 @@ export const useMailStore = defineStore('mail', () => {
         folderObj.unreadMessages = res.unread;
       }
     } catch (err: any) {
-      if (!silent) {
+      suiteStore.reportMailcowStatus(false);
+      if (!silent && !loadedFromCache) {
         notify('Kunne ikke hente mappe', err?.message || 'Fejl ved læsning af IMAP-mappe.', 'error');
       }
     } finally {
@@ -675,19 +716,35 @@ export const useMailStore = defineStore('mail', () => {
     selectionFocusId.value = msg.id;
     activeMessageId.value = msg.id;
 
+    let hasCachedDetail = false;
     try {
       const cachedDetail = await db.mailDetails.get(msg.id);
       if (cachedDetail) {
         activeMessageDetail.value = cachedDetail;
+        hasCachedDetail = true;
+      } else {
+        activeMessageDetail.value = null;
       }
     } catch {
       // Ignorér
+    }
+
+    if (!suiteStore.isOnline) {
+      if (!hasCachedDetail) {
+        notify(
+          'Ikke gemt til offline',
+          'Denne e-mail er endnu ikke hentet til lokal offline-visning.',
+          'warning'
+        );
+      }
+      return;
     }
 
     isLoadingMessage.value = true;
     try {
       const detail = await fetchMessageDetailApi(msg.folder, msg.uid, true);
       activeMessageDetail.value = detail;
+      suiteStore.reportMailcowStatus(true);
 
       const idx = messages.value.findIndex((m) => m.id === msg.id);
       if (idx >= 0 && !messages.value[idx].seen) {
@@ -703,13 +760,78 @@ export const useMailStore = defineStore('mail', () => {
         if (idx >= 0) {
           await db.mailHeaders.put(toPlainObject(messages.value[idx]));
         }
+        await refreshOfflineCachedCount();
       } catch {
         // Ignorér
       }
     } catch (err: any) {
-      notify('Fejl ved åbning af mail', err?.message || 'Kunne ikke hente beskedens indhold.', 'error');
+      suiteStore.reportMailcowStatus(false);
+      if (!hasCachedDetail) {
+        notify('Fejl ved åbning af mail', err?.message || 'Kunne ikke hente beskedens indhold.', 'error');
+      }
     } finally {
       isLoadingMessage.value = false;
+    }
+  }
+
+  async function prefetchFolderForOffline(limit = 50): Promise<number> {
+    if (!isAuthenticated.value || !suiteStore.isOnline || isCachingOffline.value) return 0;
+    const candidates = messages.value.slice(0, Math.max(1, limit));
+    if (candidates.length === 0) return 0;
+
+    isCachingOffline.value = true;
+    try {
+      const existingKeys = new Set<string>();
+      const existingList = await db.mailDetails.bulkGet(candidates.map((m) => m.id));
+      for (const item of existingList) {
+        if (item?.id) existingKeys.add(item.id);
+      }
+
+      const missing = candidates.filter((m) => !existingKeys.has(m.id));
+      if (missing.length === 0) {
+        await refreshOfflineCachedCount();
+        notify(
+          'Allerede klar til offline',
+          `De seneste ${candidates.length} e-mail(s) i denne mappe er allerede gemt lokalt.`,
+          'info'
+        );
+        return 0;
+      }
+
+      offlineCacheProgress.value = { done: 0, total: missing.length };
+      let nextIndex = 0;
+      let savedCount = 0;
+      const concurrency = Math.min(3, missing.length);
+
+      const worker = async () => {
+        while (nextIndex < missing.length) {
+          const item = missing[nextIndex++];
+          try {
+            // markSeen=false så ulæste e-mails ikke markeres som læst under offline-caching
+            const detail = await fetchMessageDetailApi(item.folder, item.uid, false);
+            await db.mailDetails.put(toPlainObject(detail));
+            savedCount++;
+          } catch {
+            // Ignorér enkelte fejlede beskeder og fortsæt
+          } finally {
+            offlineCacheProgress.value = {
+              done: offlineCacheProgress.value.done + 1,
+              total: missing.length
+            };
+          }
+        }
+      };
+
+      await Promise.all(Array.from({ length: concurrency }, () => worker()));
+      await refreshOfflineCachedCount();
+      notify(
+        'Offline-cache opdateret',
+        `Gemte ${savedCount} e-mail(s) lokalt på denne enhed (i alt ${offlineCachedCount.value} cached).`,
+        'success'
+      );
+      return savedCount;
+    } finally {
+      isCachingOffline.value = false;
     }
   }
 
@@ -1588,6 +1710,9 @@ export const useMailStore = defineStore('mail', () => {
     isSyncing,
     isLoadingMessage,
     isSendingMail,
+    isCachingOffline,
+    offlineCachedCount,
+    offlineCacheProgress,
     lastSyncedAt,
     autoRefreshMinutes,
     setAutoRefreshMinutes,
@@ -1643,6 +1768,8 @@ export const useMailStore = defineStore('mail', () => {
     emptyFolder,
     runServerSearch,
     openMessage,
+    refreshOfflineCachedCount,
+    prefetchFolderForOffline,
     selectMessageRange,
     selectAllInCurrentList,
     navigateSelection,

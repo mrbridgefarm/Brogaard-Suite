@@ -226,6 +226,7 @@ export const useContactsStore = defineStore('contacts', () => {
       } else if (!selectedContactId.value && plainContacts.length > 0) {
         selectedContactId.value = plainContacts[0].id;
       }
+      suiteStore.reportMailcowStatus(true);
 
       if (!silent) {
         suiteStore.notify(
@@ -235,6 +236,8 @@ export const useContactsStore = defineStore('contacts', () => {
         );
       }
     } catch (err: any) {
+      suiteStore.reportMailcowStatus(false);
+      if (!silent) {
       if (!silent) {
         suiteStore.notify(
           'CardDAV synkroniseringsfejl',

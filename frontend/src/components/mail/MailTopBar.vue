@@ -19,9 +19,11 @@ import {
   Columns,
   Rows,
   Clock,
-  Check
+  Check,
+  Download
 } from 'lucide-vue-next';
 import { useMailStore, type AutoRefreshMinutes } from '../../stores/mailStore';
+import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
 import { useViewport } from '../../composables/useViewport';
 import ThemePicker from '../shared/ThemePicker.vue';
@@ -38,6 +40,7 @@ const emit = defineEmits<{
 }>();
 
 const store = useMailStore();
+const suiteStore = useSuiteStore();
 const { currentTheme } = useTheme();
 const { isMobile } = useViewport();
 const isSearchFocused = ref(false);
@@ -349,12 +352,22 @@ function toggleLayout() {
         <button
           type="button"
           class="px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition flex items-center gap-1.5 text-xs"
-          :title="store.isOnline ? 'Online — Klik for synkronisering og auto-opdatering' : 'Offline — Viser cachede e-mails fra IndexedDB'"
+          :title="
+            suiteStore.connectionStatus === 'online'
+              ? 'Forbundet til Mailcow — Klik for synkronisering og offline-cache'
+              : suiteStore.connectionStatus === 'mailcow_offline'
+                ? 'Mailcow svarer ikke — Viser offline-cachede e-mails'
+                : 'Offline — Viser cachede e-mails fra IndexedDB'
+          "
           @click="isSyncMenuOpen = !isSyncMenuOpen"
         >
           <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
-          <Wifi v-if="store.isOnline && !isMobile" class="w-3.5 h-3.5 text-emerald-400" />
-          <WifiOff v-else-if="!store.isOnline" class="w-3.5 h-3.5 text-amber-400" />
+          <Wifi v-if="suiteStore.connectionStatus === 'online' && !isMobile" class="w-3.5 h-3.5 text-emerald-400" />
+          <WifiOff
+            v-else-if="suiteStore.connectionStatus !== 'online'"
+            class="w-3.5 h-3.5"
+            :class="suiteStore.connectionStatus === 'offline' ? 'text-rose-400' : 'text-amber-400'"
+          />
           <span
             v-if="store.autoRefreshMinutes > 0"
             class="px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-300 text-[10px] font-semibold"
@@ -415,6 +428,28 @@ function toggleLayout() {
             >
               <span>{{ opt.label }}</span>
               <Check v-if="store.autoRefreshMinutes === opt.value" class="w-3.5 h-3.5 text-blue-400" />
+            </button>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-1">
+              <span>Offline-cache på enheden</span>
+              <strong class="text-slate-200">{{ store.offlineCachedCount }} gemt</strong>
+            </div>
+            <button
+              type="button"
+              :disabled="store.isCachingOffline || !store.isOnline || store.messages.length === 0"
+              class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+              @click="store.prefetchFolderForOffline(50)"
+            >
+              <Download class="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                {{
+                  store.isCachingOffline
+                    ? `Gemmer ${store.offlineCacheProgress.done}/${store.offlineCacheProgress.total}...`
+                    : 'Gem seneste 50 i mappen til offline'
+                }}
+              </span>
             </button>
           </div>
         </div>

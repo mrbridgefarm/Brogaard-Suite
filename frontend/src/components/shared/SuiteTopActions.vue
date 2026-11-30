@@ -1,14 +1,25 @@
 <script setup lang="ts">
-import { ExternalLink, LogOut } from 'lucide-vue-next';
+import { ExternalLink, LogOut, Download } from 'lucide-vue-next';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useViewport } from '../../composables/useViewport';
 
 const suiteStore = useSuiteStore();
-const { isMobile } = useViewport();
+const { isMobile, isStandalonePwa, canPromptPwaInstall, triggerPwaInstall } = useViewport();
 </script>
 
 <template>
   <div class="flex items-center gap-1.5 shrink-0">
+    <button
+      v-if="canPromptPwaInstall && !isStandalonePwa && !isMobile"
+      type="button"
+      class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-500/15 hover:bg-blue-500/25 text-blue-200 text-xs font-semibold transition"
+      title="Installér Brogaard Suite som offline-klar PC-app (PWA)"
+      @click="triggerPwaInstall()"
+    >
+      <Download class="w-3.5 h-3.5" />
+      <span class="hidden xl:inline">Installér app</span>
+    </button>
+
     <a
       v-if="suiteStore.sogoUrl && !isMobile"
       :href="suiteStore.sogoUrl"
