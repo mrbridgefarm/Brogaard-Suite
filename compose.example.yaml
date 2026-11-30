@@ -10,8 +10,8 @@ services:
     environment:
       - NODE_ENV=production
       - PORT=3000
-      # Indstil din Mailcow-vært her (eller via .env), f.eks. mail.ditdomæne.dk
-      - DEFAULT_MAIL_HOST=${DEFAULT_MAIL_HOST:-mail.ditdomæne.dk}
+      # Set your Mailcow host here (or via .env), e.g. mail.example.com
+      - DEFAULT_MAIL_HOST=${DEFAULT_MAIL_HOST:-mail.example.com}
       - DEFAULT_IMAP_HOST=${DEFAULT_IMAP_HOST:-}
       - DEFAULT_IMAP_PORT=${DEFAULT_IMAP_PORT:-993}
       - DEFAULT_IMAP_SECURE=${DEFAULT_IMAP_SECURE:-true}
@@ -22,9 +22,9 @@ services:
       - DEFAULT_CALDAV_URL=${DEFAULT_CALDAV_URL:-}
       - APP_MODULES=${APP_MODULES:-mail,calendar,contacts}
       - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-da}
-      # Valgfrit: Offentligt link til klassisk SOGo så brugere frit kan vælge mellem frontend og SOGo
+      # Optional: Public URL to classic SOGo so users can freely switch between this frontend and SOGo
       - SOGO_URL=${SOGO_URL:-}
-      # Valgfri Read-Only Mailcow API-nøgle for også at hente skjulte/domæne-aliaser automatisk
+      # Optional read-only Mailcow API key to also fetch hidden/domain aliases automatically
       - MAILCOW_API_KEY=${MAILCOW_API_KEY:-}
       - MAILCOW_API_URL=${MAILCOW_API_URL:-}
       - ALLOW_INSECURE_TLS=${ALLOW_INSECURE_TLS:-false}

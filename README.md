@@ -140,18 +140,18 @@ Every theme uses high-resolution backdrop photography paired with tuned frosted-
 | --- | --- | --- |
 | **Global** | `Alt + 1` / `2` / `3` | Switch to Mail / Calendar / Contacts |
 | **Global** | `Esc` | Close open modal/menu or clear contact selection |
-| **Mail** | `Alt + N` *(or `Ctrl + Alt + N`)* | Compose new email |
+| **Mail** | `Alt + N` | Compose new email |
 | **Mail** | `Ctrl + Enter` | Send email (while composing) |
 | **Mail** | `↑` / `↓` | Previous / Next email *(hold `Shift` for range)* |
 | **Mail** | `Ctrl + A` | Select all emails in active folder |
 | **Mail** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste selected emails between folders |
 | **Mail** | `Ctrl + Z` | Undo last email move/delete (within 30s) |
 | **Mail** | `Delete` / `Backspace` | Move selected email(s) to Trash *(hold `Shift` for permanent delete)* |
-| **Calendar** | `Alt + N` *(or `Ctrl + Alt + N`)* | New event |
+| **Calendar** | `Alt + N` | New event |
 | **Calendar** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste active event to clicked date |
 | **Calendar** | `Ctrl + Z` | Undo last calendar action |
 | **Calendar** | `Delete` / `Backspace` | Move selected event(s) to 30-day Trash |
-| **Contacts** | `Alt + N` *(or `Ctrl + Alt + N`)* | New contact |
+| **Contacts** | `Alt + N` | New contact |
 | **Contacts** | `Ctrl + A` | Select all visible contacts |
 | **Contacts** | `↑` / `↓` | Previous / Next contact *(hold `Shift` for range)* |
 
