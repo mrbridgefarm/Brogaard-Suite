@@ -1206,6 +1206,43 @@ export const useMailStore = defineStore('mail', () => {
     }
   }
 
+  function removeMessagesFromActiveList(idSet: Set<string>) {
+    const beforeLen = messages.value.length;
+    messages.value = messages.value.filter((m) => !idSet.has(m.id));
+    const removedCount = beforeLen - messages.value.length;
+    if (removedCount > 0 && !searchQuery.value.trim() && !isGlobalSearchActive.value) {
+      totalFolderMessages.value = Math.max(
+        messages.value.length,
+        totalFolderMessages.value - removedCount
+      );
+    }
+    if (activeMessageId.value && idSet.has(activeMessageId.value)) {
+      activeMessageId.value = null;
+      activeMessageDetail.value = null;
+    }
+    if (selectionAnchorId.value && idSet.has(selectionAnchorId.value)) {
+      selectionAnchorId.value = null;
+    }
+    if (selectionFocusId.value && idSet.has(selectionFocusId.value)) {
+      selectionFocusId.value = null;
+    }
+    selectedMessageIds.value = selectedMessageIds.value.filter((id) => !idSet.has(id));
+  }
+
+  function refreshFoldersAndSyncTotal() {
+    void fetchFoldersApi()
+      .then((f) => {
+        folders.value = f;
+        if (!searchQuery.value.trim() && !isGlobalSearchActive.value) {
+          const active = f.find((item) => item.path === activeFolderPath.value);
+          if (active) {
+            totalFolderMessages.value = Math.max(messages.value.length, active.totalMessages);
+          }
+        }
+      })
+      .catch(() => {});
+  }
+
   async function moveMessagesToFolder(msgs: MailHeader[], targetFolderPath: string) {
     if (msgs.length === 0) return;
     const sourceFolder = msgs[0].folder;
@@ -1222,18 +1259,8 @@ export const useMailStore = defineStore('mail', () => {
       });
 
       const idSet = new Set(msgs.map((m) => m.id));
-      messages.value = messages.value.filter((m) => !idSet.has(m.id));
-      if (activeMessageId.value && idSet.has(activeMessageId.value)) {
-        activeMessageId.value = null;
-        activeMessageDetail.value = null;
-      }
-      if (selectionAnchorId.value && idSet.has(selectionAnchorId.value)) {
-        selectionAnchorId.value = null;
-      }
-      if (selectionFocusId.value && idSet.has(selectionFocusId.value)) {
-        selectionFocusId.value = null;
-      }
-      selectedMessageIds.value = selectedMessageIds.value.filter((id) => !idSet.has(id));
+      removeMessagesFromActiveList(idSet);
+      void db.mailHeaders.bulkDelete(Array.from(idSet)).catch(() => {});
 
       const targetName = getFolderDisplayName(targetFolderPath);
       pushUndoAction({
@@ -1249,7 +1276,7 @@ export const useMailStore = defineStore('mail', () => {
         L(`${uids.length} e-mail(s) flyttet til "${targetName}".`, `${uids.length} email(s) moved to "${targetName}".`),
         'success'
       );
-      void fetchFoldersApi().then((f) => (folders.value = f));
+      refreshFoldersAndSyncTotal();
     } catch (err: any) {
       notify(
         L('Fejl ved flytning', 'Move error'),
@@ -1331,18 +1358,7 @@ export const useMailStore = defineStore('mail', () => {
 
       const ids = targets.map((m) => m.id);
       const idSet = new Set(ids);
-      messages.value = messages.value.filter((m) => !idSet.has(m.id));
-      if (activeMessageId.value && idSet.has(activeMessageId.value)) {
-        activeMessageId.value = null;
-        activeMessageDetail.value = null;
-      }
-      if (selectionAnchorId.value && idSet.has(selectionAnchorId.value)) {
-        selectionAnchorId.value = null;
-      }
-      if (selectionFocusId.value && idSet.has(selectionFocusId.value)) {
-        selectionFocusId.value = null;
-      }
-      selectedMessageIds.value = selectedMessageIds.value.filter((id) => !idSet.has(id));
+      removeMessagesFromActiveList(idSet);
 
       try {
         await db.mailHeaders.bulkDelete(ids);
@@ -1380,7 +1396,7 @@ export const useMailStore = defineStore('mail', () => {
         );
       }
 
-      void fetchFoldersApi().then((f) => (folders.value = f));
+      refreshFoldersAndSyncTotal();
     } catch (err: any) {
       notify(
         L('Sletning mislykkedes', 'Delete failed'),
@@ -1411,18 +1427,8 @@ export const useMailStore = defineStore('mail', () => {
       });
 
       const idSet = new Set(targets.map((m) => m.id));
-      messages.value = messages.value.filter((m) => !idSet.has(m.id));
-      if (activeMessageId.value && idSet.has(activeMessageId.value)) {
-        activeMessageId.value = null;
-        activeMessageDetail.value = null;
-      }
-      if (selectionAnchorId.value && idSet.has(selectionAnchorId.value)) {
-        selectionAnchorId.value = null;
-      }
-      if (selectionFocusId.value && idSet.has(selectionFocusId.value)) {
-        selectionFocusId.value = null;
-      }
-      selectedMessageIds.value = selectedMessageIds.value.filter((id) => !idSet.has(id));
+      removeMessagesFromActiveList(idSet);
+      void db.mailHeaders.bulkDelete(Array.from(idSet)).catch(() => {});
 
       pushUndoAction({
         label: isSpam
@@ -1448,7 +1454,7 @@ export const useMailStore = defineStore('mail', () => {
         );
       }
 
-      void fetchFoldersApi().then((f) => (folders.value = f));
+      refreshFoldersAndSyncTotal();
     } catch (err: any) {
       notify(
         L('Fejl ved spam-markering', 'Spam marking error'),
@@ -1638,12 +1644,7 @@ export const useMailStore = defineStore('mail', () => {
   async function purgeReplacedDraftLocally(replaceDraft?: { folder: string; uid: number }) {
     if (!replaceDraft?.folder || !replaceDraft?.uid) return;
     const oldId = `${replaceDraft.folder}::${replaceDraft.uid}`;
-    messages.value = messages.value.filter((m) => m.id !== oldId);
-    selectedMessageIds.value = selectedMessageIds.value.filter((id) => id !== oldId);
-    if (activeMessageId.value === oldId) {
-      activeMessageId.value = null;
-      activeMessageDetail.value = null;
-    }
+    removeMessagesFromActiveList(new Set([oldId]));
     await db.mailHeaders.delete(oldId).catch(() => {});
     await db.mailDetails.delete(oldId).catch(() => {});
   }
