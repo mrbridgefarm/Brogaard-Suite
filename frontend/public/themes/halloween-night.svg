@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="spookySky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#060410" />
+      <stop offset="35%" stop-color="#140b29" />
+      <stop offset="68%" stop-color="#2c1445" />
+      <stop offset="86%" stop-color="#431a52" />
+    </linearGradient>
+    <radialGradient id="harvestMoonGlow" cx="70%" cy="32%" r="34%">
+      <stop offset="0%" stop-color="#fb923c" stop-opacity="0.48" />
+      <stop offset="40%" stop-color="#9333ea" stop-opacity="0.18" />
+      <stop offset="100%" stop-color="#060410" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="moonDisc" cx="45%" cy="42%" r="55%">
+      <stop offset="0%" stop-color="#fef3c7" />
+      <stop offset="55%" stop-color="#fdba74" />
+      <stop offset="100%" stop-color="#ea580c" />
+    </radialGradient>
+    <filter id="spookyBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="20" />
+    </filter>
+    <filter id="pumpkinGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="8" />
+    </filter>
+  </defs>
+
+  <!-- Gothic Indigo-Violet Sky -->
+  <rect width="1920" height="1080" fill="url(#spookySky)" />
+  <rect width="1920" height="1080" fill="url(#harvestMoonGlow)" />
+
+  <!-- Harvest Full Moon -->
+  <circle cx="1340" cy="340" r="170" fill="#fb923c" opacity="0.22" filter="url(#spookyBlur)" />
+  <circle cx="1340" cy="340" r="102" fill="url(#moonDisc)" opacity="0.92" />
+
+  <!-- Cloud Wisps across Moon -->
+  <ellipse cx="1220" cy="380" rx="220" ry="22" fill="#1e1035" opacity="0.65" filter="url(#spookyBlur)" />
+  <ellipse cx="1450" cy="315" rx="190" ry="18" fill="#180c2e" opacity="0.55" filter="url(#spookyBlur)" />
+
+  <!-- Distant gothic hills & spooky manor silhouette -->
+  <path d="M0 840 L0 680 Q320 620 690 690 T1400 660 T1920 710 L1920 840 Z" fill="#120922" />
+  <g fill="#0c0618">
+    <rect x="920" y="615" width="76" height="70" />
+    <polygon points="914,615 958,568 1002,615" />
+    <rect x="984" y="590" width="26" height="95" />
+    <polygon points="980,590 997,548 1014,590" />
+    <rect x="945" y="635" width="12" height="20" fill="#fb923c" opacity="0.85" />
+    <rect x="992" y="608" width="9" height="14" fill="#fb923c" opacity="0.85" />
+  </g>
+
+  <!-- Swirling violet valley mist -->
+  <ellipse cx="960" cy="825" rx="920" ry="90" fill="#7e22ce" opacity="0.20" filter="url(#spookyBlur)" />
+
+  <!-- Foreground Hill & Twisted Oak Tree Silhouette -->
+  <path d="M0 1080 L0 800 Q340 770 720 885 T1920 840 L1920 1080 Z" fill="#07040e" />
+  <path d="M180 1080 C210 850 230 680 215 520 C165 445 100 390 45 340 C125 365 185 410 225 465 C220 360 250 280 315 215 C280 285 268 355 275 430 C335 370 420 335 510 325 C415 365 345 415 295 495 C275 640 280 830 295 1080 Z" fill="#05030a" />
+
+  <!-- Glowing Carved Jack-o'-Lantern Silhouettes -->
+  <g>
+    <ellipse cx="525" cy="915" rx="34" ry="20" fill="#ea580c" opacity="0.32" filter="url(#pumpkinGlow)" />
+    <ellipse cx="525" cy="900" rx="22" ry="17" fill="#0f0714" />
+    <polygon points="514,897 520,891 522,897" fill="#fbbf24" />
+    <polygon points="528,897 534,891 536,897" fill="#fbbf24" />
+    <path d="M514 904 Q525 911 536 904" stroke="#fbbf24" stroke-width="2.2" fill="none" />
+
+    <ellipse cx="620" cy="935" rx="28" ry="16" fill="#ea580c" opacity="0.28" filter="url(#pumpkinGlow)" />
+    <ellipse cx="620" cy="924" rx="17" ry="13" fill="#0f0714" />
+    <polygon points="612,922 616,917 618,922" fill="#fbbf24" />
+    <polygon points="622,922 626,917 628,922" fill="#fbbf24" />
+    <path d="M612 927 Q620 932 628 927" stroke="#fbbf24" stroke-width="2" fill="none" />
+  </g>
+</svg>

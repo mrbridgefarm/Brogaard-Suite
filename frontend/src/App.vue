@@ -11,6 +11,7 @@ import { useMailStore } from './stores/mailStore';
 import { useCalendarStore } from './stores/calendarStore';
 import { useContactsStore } from './stores/contactsStore';
 import { useTheme } from './composables/useTheme';
+import ThemeAmbientEffects from './components/shared/ThemeAmbientEffects.vue';
 import { useViewport } from './composables/useViewport';
 import { useI18n } from './i18n';
 import {
@@ -257,6 +258,7 @@ onUnmounted(() => {
       class="absolute inset-0 pointer-events-none transition-all duration-500 z-0"
       :style="{ background: currentTheme.appOverlay }"
     />
+    <ThemeAmbientEffects layer="backdrop" class="absolute inset-0 z-0" />
 
     <!-- Hvis et offentligt kalender-delingslink er ugyldigt eller tilbagekaldt -->
     <div
@@ -373,5 +375,8 @@ onUnmounted(() => {
         </button>
       </div>
     </div>
+
+    <!-- Diskret animeret forgrundslag (snefnug, blade, kronblade, ildfluer, flagermus) -->
+    <ThemeAmbientEffects layer="overlay" class="fixed inset-0 z-[15]" />
   </div>
 </template>

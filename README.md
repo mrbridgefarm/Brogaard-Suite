@@ -105,23 +105,29 @@ Brogaard Suite detects both viewport size (`< 1024px`) and mobile/tablet browser
 
 ---
 
-## 11 Built-In Frosted-Glass Themes
+## 17 Built-In Frosted-Glass Themes (Including Animated Seasons & Holidays)
 
-Every theme uses high-resolution backdrop photography paired with tuned frosted-glass contrast and accent colors:
+Every theme uses high-resolution backdrop artwork paired with tuned frosted-glass contrast and accent colors. Seasonal & holiday themes include GPU-accelerated ambient background animations (can be toggled inside the **Theme** picker and automatically honor `prefers-reduced-motion`):
 
-| Theme | Style & Palette |
-| --- | --- |
-| **Nordic Blue Hour** *(Default)* | Nordic fjord at blue hour with cool steel-blue glass |
-| **North Sea Dusk** | Warm coastal sand dunes with amber horizon accents |
-| **Nordic Forest** | Pine woods in morning mist with emerald-teal accents |
-| **Arctic Night** | Mountain lake & subtle aurora over dark slate glass |
-| **80s Neon** | Synthwave & retro grid with cyan/magenta neon glass |
-| **3D Cyberpunk City** | Neon lights & futuristic skyline with electric cyan accents |
-| **Vice City Dusk** | 3D palms & neon sunset with rose-coral contrast |
-| **Dark 3D Glass** | Abstract 3D glass & light with indigo accents |
-| **Retro 3D Supercar** | 80s supercar in neon night with crimson highlights |
-| **3D Deep Space** | Planets & cosmic nebula with warm orange accents |
-| **Classic Dark** | Clean distraction-free dark surface without wallpaper |
+| Theme | Style & Palette | Ambient Effect |
+| --- | --- | --- |
+| **Spring** | Cherry blossoms by a calm twilight lake with rose-pink accents | Falling sakura petals |
+| **Summer** | Nordic lakeside meadow at golden-indigo twilight with amber accents | Glowing floating fireflies |
+| **Autumn** | Misty autumn forest path with burnt-orange & copper accents | Falling autumn leaves |
+| **Winter** | Snowy Nordic pines & moonlight fjord with crisp ice-blue accents | Falling snowflakes |
+| **Christmas** | Snowy winter cabin & warm fairy lights with crimson/gold glass | Gentle snow & twinkling lights |
+| **Halloween** | Harvest full moon, twisted oak & valley fog with pumpkin-orange glow | Gliding bats, mist & rising embers |
+| **Nordic Blue Hour** *(Default)* | Nordic fjord at blue hour with cool steel-blue glass | — |
+| **North Sea Dusk** | Warm coastal sand dunes with amber horizon accents | — |
+| **Nordic Forest** | Pine woods in morning mist with emerald-teal accents | — |
+| **Arctic Night** | Mountain lake & subtle aurora over dark slate glass | — |
+| **80s Neon** | Synthwave & retro grid with cyan/magenta neon glass | — |
+| **3D Cyberpunk City** | Neon lights & futuristic skyline with electric cyan accents | — |
+| **Vice City Dusk** | 3D palms & neon sunset with rose-coral contrast | — |
+| **Dark 3D Glass** | Abstract 3D glass & light with indigo accents | — |
+| **Retro 3D Supercar** | 80s supercar in neon night with crimson highlights | — |
+| **3D Deep Space** | Planets & cosmic nebula with warm orange accents | — |
+| **Classic Dark** | Clean distraction-free dark surface without wallpaper | — |
 
 ---
 

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="summerSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#070a1b" />
+      <stop offset="34%" stop-color="#111a3a" />
+      <stop offset="56%" stop-color="#2e294e" />
+      <stop offset="68%" stop-color="#8a4b2a" />
+      <stop offset="73%" stop-color="#d97706" />
+    </linearGradient>
+    <radialGradient id="summerGlow" cx="52%" cy="71%" r="48%">
+      <stop offset="0%" stop-color="#fde047" stop-opacity="0.52" />
+      <stop offset="35%" stop-color="#f59e0b" stop-opacity="0.28" />
+      <stop offset="70%" stop-color="#7c2d12" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#070a1b" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="summerLake" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#4d2c22" />
+      <stop offset="28%" stop-color="#1b1c34" />
+      <stop offset="100%" stop-color="#080a14" />
+    </linearGradient>
+    <radialGradient id="fireflyHalo" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#fef08a" stop-opacity="0.95" />
+      <stop offset="40%" stop-color="#fbbf24" stop-opacity="0.4" />
+      <stop offset="100%" stop-color="#fbbf24" stop-opacity="0" />
+    </radialGradient>
+    <filter id="warmBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="20" />
+    </filter>
+  </defs>
+
+  <!-- Evening Sky -->
+  <rect width="1920" height="740" fill="url(#summerSky)" />
+  <rect width="1920" height="740" fill="url(#summerGlow)" />
+
+  <!-- Dusk clouds -->
+  <ellipse cx="420" cy="480" rx="280" ry="26" fill="#fb923c" opacity="0.14" filter="url(#warmBlur)" />
+  <ellipse cx="1460" cy="445" rx="340" ry="30" fill="#fbbf24" opacity="0.12" filter="url(#warmBlur)" />
+
+  <!-- Distant hills -->
+  <path d="M0 735 L0 645 Q310 595 620 630 T1290 615 T1920 640 L1920 735 Z" fill="#17192d" />
+  <path d="M0 735 L0 672 Q450 645 920 668 T1920 658 L1920 735 Z" fill="#101222" />
+
+  <!-- Glassy lake -->
+  <rect x="0" y="725" width="1920" height="355" fill="url(#summerLake)" />
+  <ellipse cx="1000" cy="742" rx="460" ry="42" fill="#f59e0b" opacity="0.28" filter="url(#warmBlur)" />
+  <g stroke="#fde68a" stroke-linecap="round" opacity="0.24">
+    <line x1="880" y1="752" x2="1120" y2="752" stroke-width="2.2" />
+    <line x1="910" y1="774" x2="1095" y2="774" stroke-width="1.8" />
+    <line x1="940" y1="798" x2="1065" y2="798" stroke-width="1.4" />
+    <line x1="960" y1="825" x2="1040" y2="825" stroke-width="1.1" />
+  </g>
+
+  <!-- Birch tree silhouettes on left & right banks -->
+  <g fill="#080a12">
+    <path d="M0 1080 L0 855 Q420 825 940 935 T1920 870 L1920 1080 Z" />
+    <path d="M95 1080 L118 320 L132 320 L125 1080 Z" />
+    <path d="M122 520 L240 390 L248 398 L124 532 Z" />
+    <path d="M124 620 L35 495 L43 488 L125 606 Z" />
+    <path d="M210 1080 L224 440 L234 440 L228 1080 Z" />
+    <path d="M1740 1080 L1752 360 L1768 360 L1762 1080 Z" />
+    <path d="M1758 510 L1645 385 L1653 378 L1760 496 Z" />
+    <path d="M1840 1080 L1855 430 L1868 430 L1860 1080 Z" />
+  </g>
+
+  <!-- Tall grass meadow blades in foreground -->
+  <g stroke="#06070d" fill="none" stroke-linecap="round">
+    <path d="M180 1080 Q195 930 220 860" stroke-width="4" />
+    <path d="M225 1080 Q210 950 185 885" stroke-width="3" />
+    <path d="M310 1080 Q335 920 365 855" stroke-width="3.5" />
+    <path d="M470 1080 Q460 955 438 900" stroke-width="3" />
+    <path d="M1420 1080 Q1445 935 1472 885" stroke-width="3.5" />
+    <path d="M1565 1080 Q1545 925 1515 865" stroke-width="3.5" />
+    <path d="M1685 1080 Q1705 910 1735 845" stroke-width="4" />
+  </g>
+
+  <!-- Glowing meadow fireflies -->
+  <g>
+    <circle cx="290" cy="870" r="22" fill="url(#fireflyHalo)" />
+    <circle cx="430" cy="910" r="16" fill="url(#fireflyHalo)" />
+    <circle cx="585" cy="890" r="18" fill="url(#fireflyHalo)" />
+    <circle cx="1325" cy="905" r="20" fill="url(#fireflyHalo)" />
+    <circle cx="1480" cy="860" r="24" fill="url(#fireflyHalo)" />
+    <circle cx="1635" cy="895" r="18" fill="url(#fireflyHalo)" />
+    <circle cx="1790" cy="850" r="20" fill="url(#fireflyHalo)" />
+  </g>
+</svg>

@@ -14,6 +14,7 @@ import {
 } from 'lucide-vue-next';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
+import ThemeAmbientEffects from './ThemeAmbientEffects.vue';
 import { useI18n } from '../../i18n';
 
 const suiteStore = useSuiteStore();
@@ -188,6 +189,7 @@ async function handleLogin() {
         :class="isLoginBoxOpen ? 'opacity-100' : 'opacity-65'"
         :style="{ background: currentTheme.loginOverlay }"
       ></div>
+      <ThemeAmbientEffects layer="backdrop" class="fixed inset-0 z-[1]" />
 
       <!-- Frostet Log ind-glasknap i øverste højre hjørne -->
       <div class="fixed top-5 right-6 z-30 flex items-center gap-2">

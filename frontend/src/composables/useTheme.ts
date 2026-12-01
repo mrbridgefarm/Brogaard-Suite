@@ -2,6 +2,12 @@ import { ref, computed } from 'vue';
 import { L } from '../i18n';
 
 export type ThemeId =
+  | 'spring-blossom'
+  | 'summer-evening'
+  | 'autumn-forest'
+  | 'winter-snowfall'
+  | 'christmas-cozy'
+  | 'halloween-night'
   | 'nordic-blue-hour'
   | 'vesterhavet'
   | 'nordic-forest'
@@ -14,6 +20,17 @@ export type ThemeId =
   | 'deep-space-3d'
   | 'classic-dark';
 
+export type ThemeEffect =
+  | 'none'
+  | 'petals'
+  | 'fireflies'
+  | 'leaves'
+  | 'snow'
+  | 'christmas'
+  | 'halloween';
+
+export type ThemeCategory = 'seasonal' | 'classic';
+
 export interface AppTheme {
   id: ThemeId;
   name: string;
@@ -21,6 +38,8 @@ export interface AppTheme {
   subtitle: string;
   subtitleEn: string;
   wallpaper: string | null;
+  category?: ThemeCategory;
+  effect?: ThemeEffect;
   swatch: string;
   accent: string;
   accentHover: string;
@@ -35,6 +54,132 @@ export interface AppTheme {
 }
 
 export const THEMES: AppTheme[] = [
+  {
+    id: 'spring-blossom',
+    name: 'Forår',
+    nameEn: 'Spring',
+    subtitle: 'Kirsebærblomster i skumring',
+    subtitleEn: 'Cherry blossoms at twilight',
+    wallpaper: '/themes/spring-blossom.svg',
+    category: 'seasonal',
+    effect: 'petals',
+    swatch: '#f472b6',
+    accent: '#db2777',
+    accentHover: '#ec4899',
+    accentText: '#ffffff',
+    accentSoft: 'rgba(236, 72, 153, 0.22)',
+    surface: 'rgba(18, 12, 24, 0.72)',
+    gridBg: 'rgba(14, 9, 20, 0.76)',
+    loginCard: 'rgba(20, 13, 28, 0.30)',
+    border: 'rgba(249, 168, 212, 0.20)',
+    loginOverlay: 'linear-gradient(180deg, rgba(14, 8, 22, 0.18) 0%, rgba(14, 8, 22, 0.42) 100%)',
+    appOverlay: 'rgba(12, 8, 20, 0.40)'
+  },
+  {
+    id: 'summer-evening',
+    name: 'Sommer',
+    nameEn: 'Summer',
+    subtitle: 'Lun sommeraften & ildfluer',
+    subtitleEn: 'Warm summer night & fireflies',
+    wallpaper: '/themes/summer-evening.svg',
+    category: 'seasonal',
+    effect: 'fireflies',
+    swatch: '#fbbf24',
+    accent: '#d97706',
+    accentHover: '#f59e0b',
+    accentText: '#ffffff',
+    accentSoft: 'rgba(245, 158, 11, 0.22)',
+    surface: 'rgba(16, 15, 22, 0.72)',
+    gridBg: 'rgba(12, 12, 18, 0.76)',
+    loginCard: 'rgba(18, 16, 24, 0.30)',
+    border: 'rgba(253, 224, 71, 0.18)',
+    loginOverlay: 'linear-gradient(180deg, rgba(10, 10, 20, 0.18) 0%, rgba(10, 10, 20, 0.42) 100%)',
+    appOverlay: 'rgba(10, 10, 18, 0.42)'
+  },
+  {
+    id: 'autumn-forest',
+    name: 'Efterår',
+    nameEn: 'Autumn',
+    subtitle: 'Gylden efterårsskov & blade',
+    subtitleEn: 'Golden autumn woods & leaves',
+    wallpaper: '/themes/autumn-forest.svg',
+    category: 'seasonal',
+    effect: 'leaves',
+    swatch: '#f97316',
+    accent: '#ea580c',
+    accentHover: '#f97316',
+    accentText: '#ffffff',
+    accentSoft: 'rgba(234, 88, 12, 0.24)',
+    surface: 'rgba(20, 13, 11, 0.74)',
+    gridBg: 'rgba(15, 10, 9, 0.78)',
+    loginCard: 'rgba(22, 14, 12, 0.32)',
+    border: 'rgba(251, 146, 60, 0.22)',
+    loginOverlay: 'linear-gradient(180deg, rgba(14, 9, 7, 0.20) 0%, rgba(14, 9, 7, 0.44) 100%)',
+    appOverlay: 'rgba(14, 9, 7, 0.44)'
+  },
+  {
+    id: 'winter-snowfall',
+    name: 'Vinter',
+    nameEn: 'Winter',
+    subtitle: 'Nordisk vinternat & snevejr',
+    subtitleEn: 'Nordic winter night & snowfall',
+    wallpaper: '/themes/winter-snowfall.svg',
+    category: 'seasonal',
+    effect: 'snow',
+    swatch: '#38bdf8',
+    accent: '#0284c7',
+    accentHover: '#0ea5e9',
+    accentText: '#ffffff',
+    accentSoft: 'rgba(56, 189, 248, 0.22)',
+    surface: 'rgba(9, 16, 28, 0.72)',
+    gridBg: 'rgba(7, 13, 24, 0.76)',
+    loginCard: 'rgba(10, 18, 32, 0.30)',
+    border: 'rgba(186, 230, 253, 0.20)',
+    loginOverlay: 'linear-gradient(180deg, rgba(6, 12, 24, 0.16) 0%, rgba(6, 12, 24, 0.38) 100%)',
+    appOverlay: 'rgba(6, 12, 24, 0.38)'
+  },
+  {
+    id: 'christmas-cozy',
+    name: 'Jul',
+    nameEn: 'Christmas',
+    subtitle: 'Hyggelig julenat, sne & lys',
+    subtitleEn: 'Cozy Christmas night, snow & lights',
+    wallpaper: '/themes/christmas-cozy.svg',
+    category: 'seasonal',
+    effect: 'christmas',
+    swatch: '#ef4444',
+    accent: '#dc2626',
+    accentHover: '#ef4444',
+    accentText: '#ffffff',
+    accentSoft: 'rgba(220, 38, 38, 0.24)',
+    surface: 'rgba(16, 13, 18, 0.74)',
+    gridBg: 'rgba(12, 10, 14, 0.78)',
+    loginCard: 'rgba(18, 14, 20, 0.32)',
+    border: 'rgba(251, 191, 36, 0.24)',
+    loginOverlay: 'linear-gradient(180deg, rgba(10, 8, 14, 0.18) 0%, rgba(10, 8, 14, 0.42) 100%)',
+    appOverlay: 'rgba(10, 8, 14, 0.42)'
+  },
+  {
+    id: 'halloween-night',
+    name: 'Halloween',
+    nameEn: 'Halloween',
+    subtitle: 'Fuldmåne, flagermus & tåge',
+    subtitleEn: 'Full moon, bats & mist',
+    wallpaper: '/themes/halloween-night.svg',
+    category: 'seasonal',
+    effect: 'halloween',
+    swatch: '#fb923c',
+    accent: '#ea580c',
+    accentHover: '#f97316',
+    accentText: '#ffffff',
+    accentSoft: 'rgba(249, 115, 22, 0.24)',
+    surface: 'rgba(14, 10, 22, 0.76)',
+    gridBg: 'rgba(10, 7, 18, 0.80)',
+    loginCard: 'rgba(16, 11, 26, 0.34)',
+    border: 'rgba(251, 146, 60, 0.26)',
+    loginOverlay: 'linear-gradient(180deg, rgba(10, 6, 20, 0.18) 0%, rgba(10, 6, 20, 0.44) 100%)',
+    appOverlay: 'rgba(10, 6, 18, 0.44)'
+  },
   {
     id: 'nordic-blue-hour',
     name: 'Nordisk Blå Time',
@@ -247,6 +392,7 @@ export const THEMES: AppTheme[] = [
 ];
 
 const THEME_STORAGE_KEY = 'brogaard_suite_theme_v1';
+const THEME_ANIMATIONS_KEY = 'brogaard_suite_theme_animations_v1';
 
 function loadInitialThemeId(): ThemeId {
   if (typeof localStorage === 'undefined') return 'nordic-blue-hour';
@@ -257,7 +403,13 @@ function loadInitialThemeId(): ThemeId {
   return 'nordic-blue-hour';
 }
 
+function loadInitialAnimationsEnabled(): boolean {
+  if (typeof localStorage === 'undefined') return true;
+  return localStorage.getItem(THEME_ANIMATIONS_KEY) !== 'false';
+}
+
 const activeThemeId = ref<ThemeId>(loadInitialThemeId());
+const animationsEnabled = ref<boolean>(loadInitialAnimationsEnabled());
 
 function applyThemeToDocument(theme: AppTheme) {
   if (typeof document === 'undefined') return;
@@ -294,6 +446,17 @@ export function useTheme() {
     applyThemeToDocument(target);
   }
 
+  function setAnimationsEnabled(enabled: boolean) {
+    animationsEnabled.value = enabled;
+    if (typeof localStorage !== 'undefined') {
+      localStorage.setItem(THEME_ANIMATIONS_KEY, enabled ? 'true' : 'false');
+    }
+  }
+
+  function toggleAnimations() {
+    setAnimationsEnabled(!animationsEnabled.value);
+  }
+
   function getThemeName(theme: AppTheme): string {
     return L(theme.name, theme.nameEn);
   }
@@ -306,7 +469,10 @@ export function useTheme() {
     themes: THEMES,
     activeThemeId,
     currentTheme,
+    animationsEnabled,
     setTheme,
+    setAnimationsEnabled,
+    toggleAnimations,
     getThemeName,
     getThemeSubtitle
   };

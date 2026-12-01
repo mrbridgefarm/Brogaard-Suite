@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="xmasSky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#050814" />
+      <stop offset="40%" stop-color="#0d152b" />
+      <stop offset="75%" stop-color="#192342" />
+    </linearGradient>
+    <radialGradient id="hearthGlow" cx="63%" cy="72%" r="32%">
+      <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.34" />
+      <stop offset="45%" stop-color="#dc2626" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#050814" stop-opacity="0" />
+    </radialGradient>
+    <filter id="xmasGlow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="smokeBlur" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="16" />
+    </filter>
+  </defs>
+
+  <!-- Starry Winter Sky -->
+  <rect width="1920" height="1080" fill="url(#xmasSky)" />
+  <rect width="1920" height="1080" fill="url(#hearthGlow)" />
+
+  <g fill="#fef9c3" opacity="0.72">
+    <circle cx="190" cy="110" r="1.5" />
+    <circle cx="380" cy="165" r="1.1" />
+    <circle cx="570" cy="88" r="1.4" />
+    <circle cx="810" cy="140" r="1.2" />
+    <circle cx="960" cy="64" r="2.0" />
+    <circle cx="1140" cy="122" r="1.3" />
+    <circle cx="1410" cy="82" r="1.6" />
+    <circle cx="1680" cy="150" r="1.2" />
+  </g>
+
+  <!-- Distant snowy hills -->
+  <path d="M0 780 L0 640 Q420 570 840 625 T1600 600 T1920 630 L1920 780 Z" fill="#101a32" />
+
+  <!-- Chimney smoke -->
+  <ellipse cx="1292" cy="545" rx="22" ry="38" fill="#cbd5e1" opacity="0.16" filter="url(#smokeBlur)" />
+  <ellipse cx="1312" cy="480" rx="34" ry="48" fill="#cbd5e1" opacity="0.12" filter="url(#smokeBlur)" />
+
+  <!-- Cozy Nordic Cabin in right midground -->
+  <g>
+    <rect x="1272" y="595" width="24" height="58" fill="#090d18" />
+    <polygon points="1075,675 1210,585 1345,675" fill="#070a14" />
+    <path d="M1070 676 L1210 582 L1350 676" stroke="#e2e8f0" stroke-width="6" fill="none" stroke-linecap="round" stroke-linejoin="round" opacity="0.6" />
+    <rect x="1095" y="675" width="230" height="135" fill="#090d18" />
+    <!-- Glowing warm cabin windows -->
+    <rect x="1125" y="705" width="46" height="44" rx="3" fill="#fbbf24" opacity="0.92" />
+    <rect x="1125" y="705" width="46" height="44" rx="3" fill="#f59e0b" filter="url(#xmasGlow)" opacity="0.7" />
+    <rect x="1245" y="705" width="46" height="44" rx="3" fill="#fbbf24" opacity="0.92" />
+    <rect x="1245" y="705" width="46" height="44" rx="3" fill="#f59e0b" filter="url(#xmasGlow)" opacity="0.7" />
+    <rect x="1192" y="722" width="32" height="88" rx="2" fill="#451a03" />
+    <rect x="1200" y="732" width="16" height="22" rx="1" fill="#fde047" opacity="0.85" />
+    <!-- Warm snow reflection under cabin -->
+    <ellipse cx="1210" cy="832" rx="135" ry="26" fill="#f59e0b" opacity="0.22" filter="url(#xmasGlow)" />
+  </g>
+
+  <!-- Rolling snowdrifts -->
+  <path d="M0 1080 L0 795 Q460 755 980 825 T1920 790 L1920 1080 Z" fill="#0b1222" />
+  <path d="M0 808 Q460 768 980 838 T1920 802 L1920 825 Q1450 858 980 858 T0 832 Z" fill="#bae6fd" opacity="0.2" />
+
+  <!-- Evergreen Spruce Forest Silhouette -->
+  <g fill="#060912">
+    <polygon points="75,930 155,460 235,930" />
+    <polygon points="195,950 285,390 375,950" />
+    <polygon points="335,960 410,540 485,960" />
+    <polygon points="1450,960 1530,520 1610,960" />
+    <polygon points="1575,975 1665,430 1755,975" />
+    <polygon points="1715,960 1800,500 1885,960" />
+  </g>
+
+  <!-- Subtle Fairy Lights on Foreground Spruce -->
+  <g filter="url(#xmasGlow)" opacity="0.88">
+    <circle cx="285" cy="410" r="8" fill="#fef08a" />
+    <circle cx="265" cy="510" r="7" fill="#ef4444" />
+    <circle cx="305" cy="555" r="7" fill="#fbbf24" />
+    <circle cx="245" cy="635" r="8" fill="#22c55e" />
+    <circle cx="295" cy="680" r="7" fill="#ef4444" />
+    <circle cx="330" cy="735" r="8" fill="#fde047" />
+    <circle cx="1665" cy="450" r="8" fill="#fef08a" />
+    <circle cx="1640" cy="555" r="7" fill="#ef4444" />
+    <circle cx="1690" cy="605" r="7" fill="#fde047" />
+    <circle cx="1620" cy="685" r="8" fill="#22c55e" />
+    <circle cx="1700" cy="740" r="7" fill="#ef4444" />
+  </g>
+</svg>

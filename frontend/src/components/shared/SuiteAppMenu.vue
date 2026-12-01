@@ -9,7 +9,8 @@ import {
   ChevronDown,
   ShieldCheck,
   Clock,
-  Download
+  Download,
+  Sparkles
 } from 'lucide-vue-next';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
 import { useMailStore } from '../../stores/mailStore';
@@ -31,7 +32,30 @@ const suiteStore = useSuiteStore();
 const mailStore = useMailStore();
 const calendarStore = useCalendarStore();
 const contactsStore = useContactsStore();
-const { themes, activeThemeId, currentTheme, setTheme, getThemeName, getThemeSubtitle } = useTheme();
+const {
+  themes,
+  activeThemeId,
+  currentTheme,
+  animationsEnabled,
+  setTheme,
+  toggleAnimations,
+  getThemeName,
+  getThemeSubtitle
+} = useTheme();
+const seasonalThemes = computed(() => themes.filter((t) => t.category === 'seasonal'));
+const classicThemes = computed(() => themes.filter((t) => t.category !== 'seasonal'));
+const themeGroups = computed(() => [
+  {
+    key: 'seasonal',
+    title: L('Årstider & Højtider', 'Seasons & Holidays'),
+    items: seasonalThemes.value
+  },
+  {
+    key: 'classic',
+    title: L('Klassiske & 3D Temaer', 'Classic & 3D Themes'),
+    items: classicThemes.value
+  }
+]);
 const { locale, dateLocale, setLocale, L } = useI18n();
 
 const isOpen = ref(false);
@@ -283,45 +307,78 @@ onBeforeUnmount(() => {
           </span>
         </button>
 
-        <div v-if="isThemesOpen" class="p-2 pt-1.5 border-t border-white/10">
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-            <button
-              v-for="t in themes"
-              :key="t.id"
-              type="button"
-              class="w-full px-2 py-2 rounded-xl flex items-center justify-between gap-2 text-left transition"
+        <div v-if="isThemesOpen" class="p-2 pt-1.5 border-t border-white/10 space-y-2">
+          <!-- Slå animerede baggrundseffekter til/fra -->
+          <button
+            type="button"
+            class="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] transition"
+            @click="toggleAnimations()"
+          >
+            <span class="flex items-center gap-1.5 text-slate-200 font-medium">
+              <Sparkles class="w-3.5 h-3.5 text-amber-300 shrink-0" />
+              <span>{{ L('Baggrundsanimationer (sne, blade m.m.)', 'Background animations (snow, leaves, etc.)') }}</span>
+            </span>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border transition"
               :class="
-                t.id === activeThemeId
-                  ? 'bg-white/10 border border-white/15 text-white'
-                  : 'hover:bg-white/5 border border-transparent text-slate-300'
+                animationsEnabled
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
               "
-              @click="chooseTheme(t.id)"
             >
-              <div class="flex items-center gap-2.5 min-w-0">
-                <div
-                  class="w-10 h-7 rounded-md shrink-0 border border-white/15 bg-cover bg-center relative overflow-hidden flex items-center justify-center"
-                  :style="
-                    t.wallpaper
-                      ? { backgroundImage: `url(${t.wallpaper})` }
-                      : { backgroundColor: '#0f172a' }
-                  "
-                >
-                  <span
-                    class="w-2.5 h-2.5 rounded-full border border-white/40 shadow"
-                    :style="{ backgroundColor: t.swatch }"
-                  ></span>
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-semibold truncate">{{ getThemeName(t) }}</div>
-                  <div class="text-[10px] text-slate-400 truncate">{{ getThemeSubtitle(t) }}</div>
-                </div>
-              </div>
+              {{ animationsEnabled ? L('Til', 'On') : L('Fra', 'Off') }}
+            </span>
+          </button>
 
-              <Check
-                v-if="t.id === activeThemeId"
-                class="w-4 h-4 shrink-0 text-white"
-              />
-            </button>
+          <div class="max-h-80 overflow-y-auto pr-0.5 space-y-2.5">
+            <div v-for="group in themeGroups" :key="group.key" class="space-y-1.5">
+              <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {{ group.title }}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                <button
+                  v-for="t in group.items"
+                  :key="t.id"
+                  type="button"
+                  class="w-full px-2 py-2 rounded-xl flex items-center justify-between gap-2 text-left transition"
+                  :class="
+                    t.id === activeThemeId
+                      ? 'bg-white/10 border border-white/15 text-white'
+                      : 'hover:bg-white/5 border border-transparent text-slate-300'
+                  "
+                  @click="chooseTheme(t.id)"
+                >
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <div
+                      class="w-10 h-7 rounded-md shrink-0 border border-white/15 bg-cover bg-center relative overflow-hidden flex items-center justify-center"
+                      :style="
+                        t.wallpaper
+                          ? { backgroundImage: `url(${t.wallpaper})` }
+                          : { backgroundColor: '#0f172a' }
+                      "
+                    >
+                      <span
+                        class="w-2.5 h-2.5 rounded-full border border-white/40 shadow"
+                        :style="{ backgroundColor: t.swatch }"
+                      ></span>
+                      <Sparkles
+                        v-if="t.effect && t.effect !== 'none'"
+                        class="w-2.5 h-2.5 text-amber-200 absolute top-0.5 right-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                      />
+                    </div>
+                    <div class="min-w-0">
+                      <div class="text-xs font-semibold truncate">{{ getThemeName(t) }}</div>
+                      <div class="text-[10px] text-slate-400 truncate">{{ getThemeSubtitle(t) }}</div>
+                    </div>
+                  </div>
+
+                  <Check
+                    v-if="t.id === activeThemeId"
+                    class="w-4 h-4 shrink-0 text-white"
+                  />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </div>

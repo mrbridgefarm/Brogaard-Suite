@@ -322,6 +322,79 @@ html[data-theme="deep-space-3d"] .dav-login-card {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(125, 211, 252, 0.24), 0 0 26px rgba(249, 115, 22, 0.14);
 }
 
+/* Årstids- og højtids-temaer */
+html[data-theme="spring-blossom"] .dav-theme-btn {
+  box-shadow: 0 0 14px rgba(219, 39, 119, 0.34);
+}
+
+html[data-theme="spring-blossom"] .dav-theme-btn:hover {
+  box-shadow: 0 0 20px rgba(236, 72, 153, 0.52);
+}
+
+html[data-theme="spring-blossom"] .dav-login-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(249, 168, 212, 0.22), 0 0 24px rgba(236, 72, 153, 0.14);
+}
+
+html[data-theme="summer-evening"] .dav-theme-btn {
+  box-shadow: 0 0 14px rgba(217, 119, 6, 0.34);
+}
+
+html[data-theme="summer-evening"] .dav-theme-btn:hover {
+  box-shadow: 0 0 20px rgba(245, 158, 11, 0.52);
+}
+
+html[data-theme="summer-evening"] .dav-login-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(253, 224, 71, 0.20), 0 0 24px rgba(245, 158, 11, 0.14);
+}
+
+html[data-theme="autumn-forest"] .dav-theme-btn {
+  box-shadow: 0 0 14px rgba(234, 88, 12, 0.36);
+}
+
+html[data-theme="autumn-forest"] .dav-theme-btn:hover {
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.54);
+}
+
+html[data-theme="autumn-forest"] .dav-login-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 0 1px rgba(251, 146, 60, 0.22), 0 0 24px rgba(234, 88, 12, 0.15);
+}
+
+html[data-theme="winter-snowfall"] .dav-theme-btn {
+  box-shadow: 0 0 14px rgba(2, 132, 199, 0.34);
+}
+
+html[data-theme="winter-snowfall"] .dav-theme-btn:hover {
+  box-shadow: 0 0 20px rgba(56, 189, 248, 0.52);
+}
+
+html[data-theme="winter-snowfall"] .dav-login-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(186, 230, 253, 0.24), 0 0 26px rgba(56, 189, 248, 0.14);
+}
+
+html[data-theme="christmas-cozy"] .dav-theme-btn {
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.36);
+}
+
+html[data-theme="christmas-cozy"] .dav-theme-btn:hover {
+  box-shadow: 0 0 20px rgba(239, 68, 68, 0.54);
+}
+
+html[data-theme="christmas-cozy"] .dav-login-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 0 1px rgba(251, 191, 36, 0.26), 0 0 26px rgba(220, 38, 38, 0.14);
+}
+
+html[data-theme="halloween-night"] .dav-theme-btn {
+  box-shadow: 0 0 14px rgba(234, 88, 12, 0.38);
+}
+
+html[data-theme="halloween-night"] .dav-theme-btn:hover {
+  box-shadow: 0 0 20px rgba(249, 115, 22, 0.56);
+}
+
+html[data-theme="halloween-night"] .dav-login-card {
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.52), inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 0 1px rgba(251, 146, 60, 0.28), 0 0 28px rgba(147, 51, 234, 0.18);
+}
+
 .fc .fc-daygrid-body-natural .fc-daygrid-day-events,
 .fc .fc-daygrid-day-events {
   margin-bottom: 1px !important;
