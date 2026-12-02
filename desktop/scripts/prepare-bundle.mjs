@@ -32,6 +32,7 @@ fs.copyFileSync(backendPkg, path.join(bundleBackendDir, 'package.json'));
 fs.cpSync(backendDist, path.join(bundleBackendDir, 'dist'), { recursive: true });
 fs.cpSync(backendNodeModules, path.join(bundleBackendDir, 'node_modules'), {
   recursive: true,
+  dereference: true,
   filter: (src) => !src.split(path.sep).includes('.bin')
 });
 fs.cpSync(frontendDist, path.join(bundleBackendDir, 'public'), { recursive: true });
