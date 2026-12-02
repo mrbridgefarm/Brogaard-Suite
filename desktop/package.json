@@ -4,7 +4,8 @@
   "version": "1.0.0",
   "private": true,
   "description": "Brogaard Suite — Unified Mail, Calendar & Contacts desktop client for Mailcow / SOGo",
-  "author": "mrbridgefarm",
+  "author": "mrbridgefarm <mrbridgefarm@users.noreply.github.com>",
+  "homepage": "https://github.com/mrbridgefarm/Brogaard-Suite",
   "license": "MIT",
   "main": "main.cjs",
   "scripts": {
@@ -15,11 +16,11 @@
     "dist": "npm run prepare:bundle && electron-builder"
   },
   "dependencies": {
-    "electron-updater": "^6.8.12"
+    "electron-updater": "^6.8.11"
   },
   "devDependencies": {
     "electron": "^35.2.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.18.0"
   },
   "build": {
     "appId": "dk.brogaard.suite",
@@ -85,9 +86,11 @@
       "icon": "build/icon.png",
       "category": "Network;Email;Office;",
       "desktop": {
-        "Name": "Brogaard Suite",
-        "Comment": "Unified Mail, Calendar & Contacts for Mailcow / SOGo",
-        "StartupWMClass": "Brogaard Suite"
+        "entry": {
+          "Name": "Brogaard Suite",
+          "Comment": "Unified Mail, Calendar & Contacts for Mailcow / SOGo",
+          "StartupWMClass": "Brogaard Suite"
+        }
       },
       "target": [
         {
