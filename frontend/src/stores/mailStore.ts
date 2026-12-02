@@ -81,6 +81,7 @@ export const useMailStore = defineStore('mail', () => {
   const isLoadingMessage = ref(false);
   const isSendingMail = ref(false);
   const isCachingOffline = ref(false);
+  const isClearingOfflineCache = ref(false);
   const autoOfflineCacheEnabled = ref<boolean>(loadAutoOfflineCachePref());
   const offlineCachedCount = ref(0);
   const offlineCachedHeadersCount = ref(0);
@@ -488,6 +489,7 @@ export const useMailStore = defineStore('mail', () => {
     isLoadingAll.value = false;
     isEmptyingFolder.value = false;
     isCachingOffline.value = false;
+    isClearingOfflineCache.value = false;
     offlineCachedCount.value = 0;
     offlineCachedHeadersCount.value = 0;
     offlineCacheProgress.value = { done: 0, total: 0 };
@@ -1172,6 +1174,65 @@ export const useMailStore = defineStore('mail', () => {
     } finally {
       isCachingOffline.value = false;
       offlineCacheFolderLabel.value = '';
+    }
+  }
+
+  async function clearOfflineMailCache(options?: {
+    disableAutoCache?: boolean;
+    keepLatestCount?: number;
+  }): Promise<void> {
+    if (isClearingOfflineCache.value) return;
+    const disableAutoCache = options?.disableAutoCache !== false;
+    const keepLatestCount = Math.max(0, options?.keepLatestCount ?? 50);
+
+    offlineSyncAbortFlag = true;
+    if (autoOfflineCacheTimer) {
+      clearTimeout(autoOfflineCacheTimer);
+      autoOfflineCacheTimer = null;
+    }
+    if (disableAutoCache && isDesktopInstallation()) {
+      setAutoOfflineCacheEnabled(false);
+    }
+
+    isClearingOfflineCache.value = true;
+    try {
+      const keptHeaders =
+        keepLatestCount > 0 ? toPlainObject(messages.value.slice(0, keepLatestCount)) : [];
+
+      await db.transaction('rw', [db.mailDetails, db.mailHeaders], async () => {
+        await db.mailDetails.clear();
+        await db.mailHeaders.clear();
+        if (keptHeaders.length > 0) {
+          await db.mailHeaders.bulkPut(keptHeaders);
+        }
+      });
+
+      offlineCacheProgress.value = { done: 0, total: 0 };
+      offlineCacheFolderLabel.value = '';
+      lastFullOfflineSyncAt.value = null;
+      await refreshOfflineCachedCount();
+
+      notify(
+        L('Offline-mailcache ryddet', 'Offline mail cache cleared'),
+        keepLatestCount > 0
+          ? L(
+              `Alle lokalt gemte e-mailtekster blev slettet (beholder maks. ${keepLatestCount} overskrifter i aktiv mappe).`,
+              `All locally saved email bodies were deleted (keeping max ${keepLatestCount} headers in the active folder).`
+            )
+          : L(
+              'Al lokal offline-mailcache er nu slettet fra enheden.',
+              'All local offline mail cache has been deleted from this device.'
+            ),
+        'success'
+      );
+    } catch (err: any) {
+      notify(
+        L('Kunne ikke rydde offline-cache', 'Could not clear offline cache'),
+        err?.message || L('Fejl ved rydning af lokal database.', 'Error clearing local database.'),
+        'error'
+      );
+    } finally {
+      isClearingOfflineCache.value = false;
     }
   }
 
@@ -2178,6 +2239,7 @@ export const useMailStore = defineStore('mail', () => {
     isLoadingMessage,
     isSendingMail,
     isCachingOffline,
+    isClearingOfflineCache,
     autoOfflineCacheEnabled,
     offlineCachedCount,
     offlineCachedHeadersCount,
@@ -2242,6 +2304,7 @@ export const useMailStore = defineStore('mail', () => {
     refreshOfflineCachedCount,
     prefetchFolderForOffline,
     syncAllMailForOffline,
+    clearOfflineMailCache,
     setAutoOfflineCacheEnabled,
     toggleAutoOfflineCache,
     selectMessageRange,

@@ -12,7 +12,8 @@ import {
   Download,
   Sparkles,
   RefreshCw,
-  ExternalLink
+  ExternalLink,
+  Trash2
 } from 'lucide-vue-next';
 import type { DesktopAppInfo, DesktopUpdateState } from '../../vite-env';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
@@ -436,8 +437,9 @@ onBeforeUnmount(() => {
           </div>
 
           <button
+            v-if="mailStore.autoOfflineCacheEnabled"
             type="button"
-            :disabled="mailStore.isCachingOffline || isSyncingAllOffline || !suiteStore.isOnline"
+            :disabled="mailStore.isCachingOffline || mailStore.isClearingOfflineCache || isSyncingAllOffline || !suiteStore.isOnline"
             class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
             @click="syncAllOfflineNow()"
           >
@@ -455,6 +457,40 @@ onBeforeUnmount(() => {
               }}
             </span>
           </button>
+
+          <button
+            v-else
+            type="button"
+            :disabled="mailStore.isCachingOffline || mailStore.isClearingOfflineCache || !suiteStore.isOnline || mailStore.messages.length === 0"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+            @click="mailStore.prefetchFolderForOffline(50)"
+          >
+            <Download class="w-3.5 h-3.5 text-emerald-400" />
+            <span>
+              {{
+                mailStore.isCachingOffline
+                  ? L(`Gemmer ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`, `Saving ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`)
+                  : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
+              }}
+            </span>
+          </button>
+
+          <button
+            v-if="mailStore.offlineCachedCount > 0 || mailStore.offlineCachedHeadersCount > 50 || mailStore.isCachingOffline"
+            type="button"
+            :disabled="mailStore.isClearingOfflineCache"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-rose-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+            @click="mailStore.clearOfflineMailCache({ disableAutoCache: true, keepLatestCount: 50 })"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>
+              {{
+                mailStore.isClearingOfflineCache
+                  ? L('Rydder offline-mailcache...', 'Clearing offline mail cache...')
+                  : L('Ryd offline-mailcache (behold maks. 50)', 'Clear offline mail cache (keep max 50)')
+              }}
+            </span>
+          </button>
         </div>
 
         <!-- I web/browser-udgave: kun valgfri manuel caching af de seneste 50 mails i aktiv mappe -->
@@ -468,7 +504,7 @@ onBeforeUnmount(() => {
           </div>
           <button
             type="button"
-            :disabled="mailStore.isCachingOffline || !mailStore.isOnline || mailStore.messages.length === 0"
+            :disabled="mailStore.isCachingOffline || mailStore.isClearingOfflineCache || !suiteStore.isOnline || mailStore.messages.length === 0"
             class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
             @click="mailStore.prefetchFolderForOffline(50)"
           >
@@ -478,6 +514,22 @@ onBeforeUnmount(() => {
                 mailStore.isCachingOffline
                   ? L(`Gemmer ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`, `Saving ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`)
                   : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
+              }}
+            </span>
+          </button>
+          <button
+            v-if="mailStore.offlineCachedCount > 0"
+            type="button"
+            :disabled="mailStore.isClearingOfflineCache"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-rose-950/50 hover:bg-rose-900/60 border border-rose-500/30 text-rose-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+            @click="mailStore.clearOfflineMailCache({ disableAutoCache: false, keepLatestCount: 50 })"
+          >
+            <Trash2 class="w-3.5 h-3.5 text-rose-400" />
+            <span>
+              {{
+                mailStore.isClearingOfflineCache
+                  ? L('Rydder offline-mailcache...', 'Clearing offline mail cache...')
+                  : L('Ryd offline-mailcache', 'Clear offline mail cache')
               }}
             </span>
           </button>
