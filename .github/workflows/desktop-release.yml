@@ -1,4 +1,4 @@
-name: Build Desktop Installers (Windows & Linux)
+name: Build Desktop Installers (Linux)
 
 on:
   push:
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       release_version:
-        description: 'Version number without v (e.g. 1.0.0). Leave blank to auto-increment.'
+        description: 'Version number without v (e.g. 1.0.1). Leave blank to auto-increment.'
         required: false
         default: ''
       publish_release:
@@ -32,12 +32,8 @@ permissions:
   contents: write
 
 jobs:
-  prepare-release:
+  build-linux:
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.meta.outputs.version }}
-      tag: ${{ steps.meta.outputs.tag }}
-      should_publish: ${{ steps.meta.outputs.should_publish }}
 
     steps:
       - name: Checkout repository
@@ -105,7 +101,7 @@ jobs:
           echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
           echo "Resolved desktop version=${VERSION}, tag=${TAG}, publish=${SHOULD_PUBLISH}"
 
-      - name: Ensure draft GitHub Release exists when publishing
+      - name: Ensure fresh draft GitHub Release when publishing
         if: steps.meta.outputs.should_publish == 'true'
         shell: bash
         env:
@@ -128,62 +124,10 @@ jobs:
               --generate-notes
           fi
 
-      - name: Build Shared Frontend
-        shell: bash
-        working-directory: frontend
-        run: |
-          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
-          npm run build
-
-      - name: Build Shared Backend
-        shell: bash
-        working-directory: backend
-        run: |
-          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
-          npm run build
-          npm prune --omit=dev
-
-      - name: Prepare Shared Desktop Bundle
-        shell: bash
-        run: |
-          node desktop/scripts/prepare-bundle.mjs
-          tar -czf suite-bundle.tar.gz -C desktop/bundle backend
-
-      - name: Upload shared bundle artifact
-        uses: actions/upload-artifact@v7
-        with:
-          name: suite-bundle
-          path: suite-bundle.tar.gz
-          retention-days: 1
-          if-no-files-found: error
-
-  build:
-    needs: prepare-release
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            platform: win
-            label: Windows (NSIS + Portable)
-          - os: ubuntu-latest
-            platform: linux
-            label: Linux (AppImage + deb)
-    runs-on: ${{ matrix.os }}
-
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
-      - name: Setup Node.js 22 LTS
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-
       - name: Sync desktop package version
         shell: bash
         env:
-          RELEASE_VERSION: ${{ needs.prepare-release.outputs.version }}
+          RELEASE_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           node -e "
             const fs = require('node:fs');
@@ -193,53 +137,50 @@ jobs:
             fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
           "
 
-      - name: Download shared bundle artifact
-        uses: actions/download-artifact@v8
-        with:
-          name: suite-bundle
-          path: desktop/bundle-archive
-
-      - name: Extract shared bundle
+      - name: Build Frontend
         shell: bash
+        working-directory: frontend
         run: |
-          mkdir -p desktop/bundle
-          tar -xzf desktop/bundle-archive/suite-bundle.tar.gz -C desktop/bundle
+          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+          npm run build
 
-      - name: Build ${{ matrix.label }}
+      - name: Build Backend
+        shell: bash
+        working-directory: backend
+        run: |
+          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+          npm run build
+          npm prune --omit=dev
+
+      - name: Build Linux (AppImage + deb)
         shell: bash
         working-directory: desktop
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-          PUBLISH_MODE: ${{ needs.prepare-release.outputs.should_publish == 'true' && 'always' || 'never' }}
-          TARGET_PLATFORM: ${{ matrix.platform }}
+          PUBLISH_MODE: ${{ steps.meta.outputs.should_publish == 'true' && 'always' || 'never' }}
         run: |
           npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
-          npx electron-builder "--${TARGET_PLATFORM}" --x64 --publish "${PUBLISH_MODE}"
+          npm run prepare:bundle
+          npx electron-builder --linux --x64 --publish "${PUBLISH_MODE}"
 
-      - name: Upload installer artifacts
+      - name: Upload Linux installer artifacts
         uses: actions/upload-artifact@v7
         with:
-          name: brogaard-suite-${{ matrix.platform }}-x64
+          name: brogaard-suite-linux-x64
           path: |
-            desktop/dist/*.exe
             desktop/dist/*.AppImage
             desktop/dist/*.deb
             desktop/dist/*.yml
           retention-days: 14
           if-no-files-found: error
 
-  finalize-release:
-    needs: [prepare-release, build]
-    if: needs.prepare-release.outputs.should_publish == 'true'
-    runs-on: ubuntu-latest
-
-    steps:
       - name: Publish GitHub Release
+        if: steps.meta.outputs.should_publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
+          RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
           gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
