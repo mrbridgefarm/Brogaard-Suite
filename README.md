@@ -247,8 +247,8 @@ Brogaard Suite can also be compiled into native **Windows** and **Linux** deskto
 - **System Tray & Window Persistence:** Remembers window size/position, supports optional minimize-to-tray on close, and clears legacy service-worker caches automatically on desktop updates.
 
 ### Building & Releasing Desktop Installers
-1. Push a Git version tag such as `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`), **or** run `.github/workflows/desktop-release.yml` manually from GitHub Actions (`workflow_dispatch`, optionally checking **Publish as a GitHub Release**).
-2. GitHub Actions builds both **Windows** (`windows-latest`) and **Linux** (`ubuntu-latest`) installers automatically, uploads them as workflow artifacts, and (when tagged/published) creates a GitHub Release with `latest.yml` and `latest-linux.yml` for the auto-updater.
+1. Every code push to `main` automatically triggers [`.github/workflows/desktop-release.yml`](.github/workflows/desktop-release.yml) on GitHub Actions to build both **Windows** (`windows-latest`) and **Linux** (`ubuntu-latest`) installers and publish an auto-versioned GitHub Release (`v<major>.<minor>.<run_number>`) with `latest.yml` and `latest-linux.yml` for the built-in auto-updater (documentation-only commits are skipped automatically).
+2. You can still push an explicit Git version tag (such as `git tag v1.0.0 && git push origin v1.0.0`) or trigger the workflow manually via **Actions → Build Desktop Installers (Windows & Linux) → Run workflow** whenever needed.
 
 ---
 

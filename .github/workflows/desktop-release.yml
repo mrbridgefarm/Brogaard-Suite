@@ -2,19 +2,31 @@ name: Build Desktop Installers (Windows & Linux)
 
 on:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.env.example'
+      - 'compose.example.yaml'
   workflow_dispatch:
     inputs:
       release_version:
-        description: 'Version number without v (e.g. 1.0.0). Leave blank to use desktop/package.json.'
+        description: 'Version number without v (e.g. 1.0.0). Leave blank to auto-increment.'
         required: false
         default: ''
       publish_release:
         description: 'Publish as a GitHub Release (enables auto-updater download for users)'
         required: false
         type: boolean
-        default: false
+        default: true
+
+concurrency:
+  group: desktop-release-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 permissions:
   contents: write
@@ -37,18 +49,24 @@ jobs:
         env:
           INPUT_VERSION: ${{ inputs.release_version }}
           INPUT_PUBLISH: ${{ inputs.publish_release }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_REF_TYPE: ${{ github.ref_type }}
         run: |
+          BASE_MINOR="$(node -p "require('./desktop/package.json').version.split('.').slice(0, 2).join('.')")"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
+            SHOULD_PUBLISH="true"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            VERSION="${BASE_MINOR}.${GITHUB_RUN_NUMBER}"
             SHOULD_PUBLISH="true"
           else
             CLEAN_INPUT="${INPUT_VERSION#v}"
             if [ -n "$CLEAN_INPUT" ]; then
               VERSION="$CLEAN_INPUT"
             else
-              VERSION="$(node -p "require('./desktop/package.json').version")"
+              VERSION="${BASE_MINOR}.${GITHUB_RUN_NUMBER}"
             fi
             SHOULD_PUBLISH="$INPUT_PUBLISH"
           fi
@@ -161,4 +179,4 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: |
-          gh release edit "$RELEASE_TAG" --draft=false
+          gh release edit "$RELEASE_TAG" --draft=false --latest
