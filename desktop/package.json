@@ -25,6 +25,7 @@
   "build": {
     "appId": "dk.brogaard.suite",
     "productName": "Brogaard Suite",
+    "afterPack": "scripts/after-pack.cjs",
     "directories": {
       "buildResources": "build",
       "output": "dist"
@@ -42,7 +43,8 @@
         "from": "bundle/backend",
         "to": "backend",
         "filter": [
-          "**/*"
+          "**/*",
+          "!node_modules/**"
         ]
       }
     ],
