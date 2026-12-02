@@ -114,7 +114,7 @@ Brogaard Suite detects both viewport size (`< 1024px`) and mobile/tablet browser
 
 ## 17 Built-In Frosted-Glass Themes (Including Automatic Seasons & Holidays)
 
-By default (**Automatic** mode), the login screen and every signed-in account follow the current season or holiday automatically based on the date (with **GPU-accelerated ambient background animations**). Whenever a user manually picks another theme or toggles animations, that preference is saved server-side per user and syncs across all their devices (`PC`, `mobile`, `PWA`). Ambient animations can also be toggled in the **Theme** picker and automatically honor `prefers-reduced-motion`.
+By default (**Automatic** mode), a new/unknown browser shows the current season or holiday automatically based on the date (with **GPU-accelerated ambient background animations**). Whenever a user manually picks another theme or toggles animations, that preference is saved server-side per user and synced across all their devices (`PC`, `mobile`, `PWA`), while each browser/PWA also remembers the last signed-in user's active theme for **30 days** (including on the login screen after logout) until another user logs in with their own or Automatic preference. Ambient animations can also be toggled in the **Theme** picker and automatically honor `prefers-reduced-motion`.
 
 | Theme | Automatic Schedule | Style & Palette | Ambient Effect |
 | --- | --- | --- | --- |

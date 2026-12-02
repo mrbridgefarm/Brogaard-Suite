@@ -428,10 +428,18 @@ export const THEMES: AppTheme[] = [
 ];
 
 const USER_THEME_CACHE_KEY = 'brogaard_suite_user_prefs_cache_v1';
+const LAST_BROWSER_THEME_KEY = 'brogaard_suite_last_browser_theme_v1';
+const LAST_BROWSER_THEME_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dage
 
 interface CachedUserThemePrefs {
   themeId: ThemePreference;
   animationsEnabled?: boolean;
+}
+
+interface LastBrowserThemeRecord {
+  themeId: ThemePreference;
+  animationsEnabled: boolean;
+  savedAt: number;
 }
 
 function normalizeThemePref(raw: unknown): ThemePreference {
@@ -440,6 +448,44 @@ function normalizeThemePref(raw: unknown): ThemePreference {
     return raw as ThemeId;
   }
   return 'auto';
+}
+
+function readLastBrowserTheme(): { themeId: ThemePreference; animationsEnabled: boolean } | null {
+  if (typeof localStorage === 'undefined') return null;
+  try {
+    const raw = localStorage.getItem(LAST_BROWSER_THEME_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<LastBrowserThemeRecord> | null;
+    if (!parsed || typeof parsed !== 'object' || typeof parsed.savedAt !== 'number') {
+      localStorage.removeItem(LAST_BROWSER_THEME_KEY);
+      return null;
+    }
+    if (Date.now() - parsed.savedAt > LAST_BROWSER_THEME_TTL_MS) {
+      localStorage.removeItem(LAST_BROWSER_THEME_KEY);
+      return null;
+    }
+    return {
+      themeId: normalizeThemePref(parsed.themeId),
+      animationsEnabled:
+        typeof parsed.animationsEnabled === 'boolean' ? parsed.animationsEnabled : true
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeLastBrowserTheme(prefs: { themeId: ThemePreference; animationsEnabled: boolean }): void {
+  if (typeof localStorage === 'undefined') return;
+  try {
+    const record: LastBrowserThemeRecord = {
+      themeId: normalizeThemePref(prefs.themeId),
+      animationsEnabled: Boolean(prefs.animationsEnabled),
+      savedAt: Date.now()
+    };
+    localStorage.setItem(LAST_BROWSER_THEME_KEY, JSON.stringify(record));
+  } catch {
+    // Ignorér storage-fejl
+  }
 }
 
 function readCachedUserPrefs(username: string): CachedUserThemePrefs | null {
@@ -483,13 +529,18 @@ function writeCachedUserPrefs(username: string, prefs: CachedUserThemePrefs) {
   }
 }
 
+const initialBrowserTheme = readLastBrowserTheme();
 const seasonalThemeId = ref<ThemeId>(resolveSeasonalThemeId());
 const authenticatedUsername = ref<string | null>(null);
-const userThemePreference = ref<ThemePreference>('auto');
-const animationsEnabled = ref<boolean>(true);
+const userThemePreference = ref<ThemePreference>(
+  initialBrowserTheme ? initialBrowserTheme.themeId : 'auto'
+);
+const animationsEnabled = ref<boolean>(
+  initialBrowserTheme ? initialBrowserTheme.animationsEnabled : true
+);
 
 const activeThemeId = computed<ThemeId>(() => {
-  if (!authenticatedUsername.value || userThemePreference.value === 'auto') {
+  if (userThemePreference.value === 'auto') {
     return seasonalThemeId.value;
   }
   return userThemePreference.value;
@@ -507,6 +558,13 @@ function refreshSeasonalTheme() {
   const next = resolveSeasonalThemeId();
   if (seasonalThemeId.value !== next) {
     seasonalThemeId.value = next;
+  }
+  if (!authenticatedUsername.value) {
+    const remembered = readLastBrowserTheme();
+    if (!remembered) {
+      userThemePreference.value = 'auto';
+      animationsEnabled.value = true;
+    }
   }
 }
 
@@ -560,6 +618,10 @@ export function syncUserThemeOnLogin(
     themeId: resolvedPref,
     animationsEnabled: resolvedAnim
   });
+  writeLastBrowserTheme({
+    themeId: resolvedPref,
+    animationsEnabled: resolvedAnim
+  });
 }
 
 export function syncUserThemeOffline(username: string): void {
@@ -567,15 +629,22 @@ export function syncUserThemeOffline(username: string): void {
   if (!userKey) return;
   authenticatedUsername.value = userKey;
   const cached = readCachedUserPrefs(userKey);
-  userThemePreference.value = cached ? normalizeThemePref(cached.themeId) : 'auto';
-  animationsEnabled.value =
+  const resolvedPref = cached ? normalizeThemePref(cached.themeId) : 'auto';
+  const resolvedAnim =
     cached && typeof cached.animationsEnabled === 'boolean' ? cached.animationsEnabled : true;
+  userThemePreference.value = resolvedPref;
+  animationsEnabled.value = resolvedAnim;
+  writeLastBrowserTheme({
+    themeId: resolvedPref,
+    animationsEnabled: resolvedAnim
+  });
 }
 
 export function clearActiveUserTheme(): void {
   authenticatedUsername.value = null;
-  userThemePreference.value = 'auto';
-  animationsEnabled.value = true;
+  const remembered = readLastBrowserTheme();
+  userThemePreference.value = remembered ? remembered.themeId : 'auto';
+  animationsEnabled.value = remembered ? remembered.animationsEnabled : true;
 }
 
 export function useTheme() {
@@ -587,6 +656,10 @@ export function useTheme() {
         themeId: pref,
         animationsEnabled: animationsEnabled.value
       });
+      writeLastBrowserTheme({
+        themeId: pref,
+        animationsEnabled: animationsEnabled.value
+      });
       void apiUpdateUserPreferences({ themeId: pref });
     }
   }
@@ -595,6 +668,10 @@ export function useTheme() {
     animationsEnabled.value = enabled;
     if (authenticatedUsername.value) {
       writeCachedUserPrefs(authenticatedUsername.value, {
+        themeId: userThemePreference.value,
+        animationsEnabled: enabled
+      });
+      writeLastBrowserTheme({
         themeId: userThemePreference.value,
         animationsEnabled: enabled
       });
