@@ -10,8 +10,11 @@ import {
   ShieldCheck,
   Clock,
   Download,
-  Sparkles
+  Sparkles,
+  RefreshCw,
+  ExternalLink
 } from 'lucide-vue-next';
+import type { DesktopAppInfo, DesktopUpdateState } from '../../vite-env';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
 import { useMailStore } from '../../stores/mailStore';
 import { useCalendarStore } from '../../stores/calendarStore';
@@ -62,6 +65,15 @@ const { locale, dateLocale, setLocale, L } = useI18n();
 
 const isOpen = ref(false);
 const isThemesOpen = ref(false);
+const isDesktopSettingsOpen = ref(false);
+const desktopBridge = typeof window !== 'undefined' ? window.brogaardDesktop : undefined;
+const desktopInfo = ref<DesktopAppInfo | null>(null);
+const desktopUpdateState = ref<DesktopUpdateState | null>(null);
+const desktopModeInput = ref<'standalone' | 'remote'>('standalone');
+const desktopRemoteUrlInput = ref('');
+const desktopModeError = ref('');
+const isSwitchingDesktopMode = ref(false);
+let stopDesktopListener: (() => void) | null = null;
 
 const syncIntervalOptions = computed<Array<{ value: SuiteAutoRefreshMinutes; label: string }>>(() => [
   { value: 1, label: '1m' },
@@ -94,12 +106,94 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+async function refreshDesktopInfo() {
+  if (!desktopBridge) return;
+  try {
+    const info = await desktopBridge.getInfo();
+    desktopInfo.value = info;
+    desktopUpdateState.value = info.update;
+    desktopModeInput.value = info.mode;
+    desktopRemoteUrlInput.value = info.remoteUrl || '';
+  } catch {
+    // Ignorér fejl hvis broen ikke er klar
+  }
+}
+
+async function handleCheckForUpdates() {
+  if (!desktopBridge) return;
+  try {
+    desktopUpdateState.value = await desktopBridge.checkForUpdates();
+  } catch {
+    // Håndteres i main-process dialog
+  }
+}
+
+async function handleDownloadUpdate() {
+  if (!desktopBridge) return;
+  desktopUpdateState.value = await desktopBridge.downloadUpdate();
+}
+
+async function handleInstallUpdate() {
+  if (!desktopBridge) return;
+  await desktopBridge.installUpdate();
+}
+
+async function handleOpenReleasesPage() {
+  if (!desktopBridge) return;
+  await desktopBridge.openReleasesPage();
+}
+
+async function toggleDesktopPreference(key: 'autoCheckUpdates' | 'minimizeToTray') {
+  if (!desktopBridge || !desktopInfo.value) return;
+  const updated = await desktopBridge.setPreferences({
+    [key]: !desktopInfo.value[key]
+  });
+  desktopInfo.value = {
+    ...desktopInfo.value,
+    ...updated
+  };
+}
+
+async function applyDesktopServerMode() {
+  if (!desktopBridge) return;
+  desktopModeError.value = '';
+  isSwitchingDesktopMode.value = true;
+  try {
+    const res = await desktopBridge.setServerMode({
+      mode: desktopModeInput.value,
+      remoteUrl: desktopModeInput.value === 'remote' ? desktopRemoteUrlInput.value.trim() : undefined
+    });
+    if (desktopInfo.value) {
+      desktopInfo.value = {
+        ...desktopInfo.value,
+        mode: res.mode,
+        remoteUrl: res.remoteUrl
+      };
+    }
+  } catch (err: any) {
+    desktopModeError.value =
+      err?.message || L('Kunne ikke skifte forbindelsestilstand.', 'Could not switch connection mode.');
+  } finally {
+    isSwitchingDesktopMode.value = false;
+  }
+}
+
 onMounted(() => {
   window.addEventListener('keydown', handleKeydown);
+  if (desktopBridge) {
+    void refreshDesktopInfo();
+    stopDesktopListener = desktopBridge.onUpdateStatus((upd) => {
+      desktopUpdateState.value = upd;
+    });
+  }
 });
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
+  if (stopDesktopListener) {
+    stopDesktopListener();
+    stopDesktopListener = null;
+  }
 });
 </script>
 
@@ -441,6 +535,204 @@ onBeforeUnmount(() => {
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <!-- Desktop App & Opdateringer (vises kun i Windows/Linux Desktop-appen) -->
+      <div
+        v-if="desktopBridge && desktopInfo"
+        class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="font-semibold text-slate-200 flex items-center gap-1.5">
+              <span>{{ L('Desktop App', 'Desktop App') }}</span>
+              <span class="px-1.5 py-0.5 rounded bg-white/10 text-[10px] font-mono text-slate-200">
+                v{{ desktopInfo.version }}
+              </span>
+            </div>
+            <div class="text-[10px] text-slate-400 truncate mt-0.5">
+              <template v-if="desktopUpdateState?.status === 'checking'">
+                {{ L('Tjekker for opdateringer...', 'Checking for updates...') }}
+              </template>
+              <template v-else-if="desktopUpdateState?.status === 'downloading'">
+                {{ L(`Henter opdatering (${desktopUpdateState.progress}%)...`, `Downloading update (${desktopUpdateState.progress}%)...`) }}
+              </template>
+              <template v-else-if="desktopUpdateState?.status === 'downloaded'">
+                {{ L(`v${desktopUpdateState.latestVersion || ''} er hentet og klar`, `v${desktopUpdateState.latestVersion || ''} downloaded and ready`) }}
+              </template>
+              <template v-else-if="desktopUpdateState?.status === 'available'">
+                {{ L(`Ny version v${desktopUpdateState.latestVersion || ''} tilgængelig!`, `New version v${desktopUpdateState.latestVersion || ''} available!`) }}
+              </template>
+              <template v-else-if="desktopUpdateState?.status === 'not-available'">
+                {{ L('Du har den nyeste version', 'You are up to date') }}
+              </template>
+              <template v-else>
+                {{
+                  desktopInfo.mode === 'remote'
+                    ? L(`Forbundet til ${desktopInfo.remoteUrl}`, `Connected to ${desktopInfo.remoteUrl}`)
+                    : L('Lokal standalone-motor aktiv', 'Local standalone engine active')
+                }}
+              </template>
+            </div>
+          </div>
+
+          <button
+            v-if="desktopUpdateState?.status === 'downloaded'"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 text-[11px] font-semibold shrink-0 transition"
+            @click="handleInstallUpdate()"
+          >
+            {{ L('Genstart & installér', 'Restart & install') }}
+          </button>
+          <button
+            v-else-if="desktopUpdateState?.status === 'available' && desktopUpdateState.canAutoInstall"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg dav-theme-btn text-[11px] font-semibold flex items-center gap-1 shrink-0 transition"
+            @click="handleDownloadUpdate()"
+          >
+            <Download class="w-3 h-3" />
+            <span>{{ L('Hent', 'Download') }}</span>
+          </button>
+          <button
+            v-else-if="desktopUpdateState?.status === 'available'"
+            type="button"
+            class="px-2.5 py-1.5 rounded-lg dav-theme-btn text-[11px] font-semibold flex items-center gap-1 shrink-0 transition"
+            @click="handleOpenReleasesPage()"
+          >
+            <ExternalLink class="w-3 h-3" />
+            <span>{{ L('Hent på GitHub', 'Open GitHub') }}</span>
+          </button>
+          <button
+            v-else
+            type="button"
+            :disabled="desktopUpdateState?.status === 'checking' || desktopUpdateState?.status === 'downloading'"
+            class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[11px] font-medium flex items-center gap-1.5 shrink-0 disabled:opacity-50 transition"
+            @click="handleCheckForUpdates()"
+          >
+            <RefreshCw
+              class="w-3 h-3 text-sky-400"
+              :class="{ 'animate-spin': desktopUpdateState?.status === 'checking' }"
+            />
+            <span>{{ L('Tjek opdatering', 'Check updates') }}</span>
+          </button>
+        </div>
+
+        <div
+          v-if="desktopUpdateState?.status === 'downloading'"
+          class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden"
+        >
+          <div
+            class="h-full bg-sky-400 transition-all duration-200"
+            :style="{ width: `${desktopUpdateState.progress}%` }"
+          ></div>
+        </div>
+
+        <button
+          type="button"
+          class="w-full pt-1.5 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-300 hover:text-white transition"
+          @click="isDesktopSettingsOpen = !isDesktopSettingsOpen"
+        >
+          <span>{{ L('Desktop-indstillinger & servertilstand', 'Desktop settings & server mode') }}</span>
+          <ChevronDown
+            class="w-3.5 h-3.5 transition-transform duration-200"
+            :class="{ 'rotate-180': isDesktopSettingsOpen }"
+          />
+        </button>
+
+        <div v-if="isDesktopSettingsOpen" class="pt-1.5 space-y-2 border-t border-white/10">
+          <div class="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-medium border transition"
+              :class="
+                desktopModeInput === 'standalone'
+                  ? 'dav-theme-btn border-transparent'
+                  : 'bg-slate-950/70 border-white/10 text-slate-300 hover:bg-white/10'
+              "
+              @click="desktopModeInput = 'standalone'"
+            >
+              {{ L('Standalone (lokal)', 'Standalone (local)') }}
+            </button>
+            <button
+              type="button"
+              class="py-1.5 px-2 rounded-lg text-[11px] font-medium border transition"
+              :class="
+                desktopModeInput === 'remote'
+                  ? 'dav-theme-btn border-transparent'
+                  : 'bg-slate-950/70 border-white/10 text-slate-300 hover:bg-white/10'
+              "
+              @click="desktopModeInput = 'remote'"
+            >
+              {{ L('Remote server', 'Remote server') }}
+            </button>
+          </div>
+
+          <div v-if="desktopModeInput === 'remote'" class="space-y-1">
+            <input
+              v-model="desktopRemoteUrlInput"
+              type="url"
+              placeholder="https://suite.example.com"
+              class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950/80 border border-white/15 text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-400/60"
+            />
+          </div>
+
+          <div v-if="desktopModeError" class="text-[10.5px] text-rose-300">
+            {{ desktopModeError }}
+          </div>
+
+          <button
+            v-if="
+              desktopModeInput !== desktopInfo.mode ||
+              (desktopModeInput === 'remote' && desktopRemoteUrlInput.trim() !== desktopInfo.remoteUrl)
+            "
+            type="button"
+            :disabled="isSwitchingDesktopMode"
+            class="w-full py-1.5 rounded-lg dav-theme-btn text-[11px] font-semibold disabled:opacity-50 transition"
+            @click="applyDesktopServerMode()"
+          >
+            {{
+              isSwitchingDesktopMode
+                ? L('Skifter...', 'Switching...')
+                : L('Gem & genindlæs', 'Save & reload')
+            }}
+          </button>
+
+          <button
+            type="button"
+            class="w-full px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between text-[11px] transition"
+            @click="toggleDesktopPreference('autoCheckUpdates')"
+          >
+            <span class="text-slate-200">{{ L('Auto-tjek for opdateringer', 'Auto-check for updates') }}</span>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+              :class="
+                desktopInfo.autoCheckUpdates
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              "
+            >
+              {{ desktopInfo.autoCheckUpdates ? L('Til', 'On') : L('Fra', 'Off') }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="w-full px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between text-[11px] transition"
+            @click="toggleDesktopPreference('minimizeToTray')"
+          >
+            <span class="text-slate-200">{{ L('Minimer til systembakke', 'Minimize to tray on close') }}</span>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+              :class="
+                desktopInfo.minimizeToTray
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              "
+            >
+              {{ desktopInfo.minimizeToTray ? L('Til', 'On') : L('Fra', 'Off') }}
+            </span>
+          </button>
         </div>
       </div>
 

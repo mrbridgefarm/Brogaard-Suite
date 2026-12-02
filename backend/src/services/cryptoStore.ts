@@ -3,18 +3,26 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
-const PREFERRED_DATA_DIR = process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
+function getPreferredDataDir(): string {
+  return (process.env.DATA_DIR || '').trim() || path.resolve(process.cwd(), 'data');
+}
+
 const FALLBACK_DATA_DIR = path.join(os.tmpdir(), 'brogaard-suite-data');
 
 let resolvedDataDir: string | null = null;
 let cachedSecretKey: Buffer | null = null;
+
+export function resetDataDirCache(): void {
+  resolvedDataDir = null;
+  cachedSecretKey = null;
+}
 
 /**
  * Finder en skrivbar datamappe (primært DATA_DIR, med fallback til OS temp hvis volume har begrænsede rettigheder).
  */
 export function getWritableDataDir(): string {
   if (resolvedDataDir) return resolvedDataDir;
-  for (const dir of [PREFERRED_DATA_DIR, FALLBACK_DATA_DIR]) {
+  for (const dir of [getPreferredDataDir(), FALLBACK_DATA_DIR]) {
     try {
       if (!fs.existsSync(dir)) {
         fs.mkdirSync(dir, { recursive: true });
@@ -33,7 +41,7 @@ export function getWritableDataDir(): string {
 }
 
 export function getCandidateDataDirs(): string[] {
-  return Array.from(new Set([getWritableDataDir(), PREFERRED_DATA_DIR, FALLBACK_DATA_DIR]));
+  return Array.from(new Set([getWritableDataDir(), getPreferredDataDir(), FALLBACK_DATA_DIR]));
 }
 
 function getSecretKey(): Buffer {

@@ -2,6 +2,7 @@
 
 [![Docker Image](https://img.shields.io/badge/ghcr.io-brogaard--suite-2496ED?style=flat-square&logo=docker&logoColor=white)](https://ghcr.io/mrbridgefarm/brogaard-suite)
 [![Multi-Arch](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-334155?style=flat-square)](compose.example.yaml)
+[![Desktop Installers](https://img.shields.io/badge/Desktop-Windows%20%7C%20Linux-0f766e?style=flat-square)](https://github.com/mrbridgefarm/Brogaard-Suite/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-10b981?style=flat-square)](LICENSE)
 
 **A unified, frosted-glass Webmail, Calendar, and Contacts client built for Mailcow / SOGo — designed for Desktop, Tablet, and Mobile PWA with true offline support.**
@@ -233,10 +234,29 @@ Brogaard Suite works cleanly alongside existing Mailcow / SOGo installations:
 
 ---
 
+## Desktop App (Windows & Linux Installers + Auto-Updater)
+
+Brogaard Suite can also be compiled into native **Windows** and **Linux** desktop applications powered by Electron with the full backend & frontend bundled inside:
+
+- **Windows:** `Brogaard-Suite-Setup-<version>-x64.exe` (NSIS installer with Start Menu & Desktop shortcuts + automatic updates) and `Brogaard-Suite-Portable-<version>-x64.exe`
+- **Linux:** `Brogaard-Suite-<version>-x64.AppImage` (supports automatic updates) and `Brogaard-Suite-<version>-x64.deb` (Debian/Ubuntu package)
+
+### Desktop Features
+- **Standalone or Remote Server Mode:** Runs out of the box in **Standalone Mode** with an embedded local backend connecting directly to your Mailcow host (no Docker server required), or switch anytime from the **Brogaard Suite app menu** to **Remote Server Mode** pointing to a self-hosted Brogaard Suite URL.
+- **Built-in Periodic Auto-Updater:** Automatically checks GitHub Releases 15 seconds after launch and every **4 hours** in the background (with on-demand **Check updates** in both the Suite app menu and system tray). Windows NSIS & Linux AppImage downloads install directly in-app; `.deb` & Portable builds notify and link straight to the GitHub Release asset.
+- **System Tray & Window Persistence:** Remembers window size/position, supports optional minimize-to-tray on close, and clears legacy service-worker caches automatically on desktop updates.
+
+### Building & Releasing Desktop Installers
+1. Push a Git version tag such as `v1.0.0` (`git tag v1.0.0 && git push origin v1.0.0`), **or** run `.github/workflows/desktop-release.yml` manually from GitHub Actions (`workflow_dispatch`, optionally checking **Publish as a GitHub Release**).
+2. GitHub Actions builds both **Windows** (`windows-latest`) and **Linux** (`ubuntu-latest`) installers automatically, uploads them as workflow artifacts, and (when tagged/published) creates a GitHub Release with `latest.yml` and `latest-linux.yml` for the auto-updater.
+
+---
+
 ## Tech Stack
 
 - **Frontend:** Vue 3, TypeScript, Vite 8, Tailwind CSS, Pinia 4, Dexie.js (`IndexedDB`), VitePWA, FullCalendar, DOMPurify, Lucide Icons
 - **Backend:** Node.js 26 LTS, Express 5, `imapflow`, `mailparser`, `nodemailer`, `tsdav`, `ical.js`
+- **Desktop:** Electron 35, `electron-builder`, `electron-updater`
 
 ---
 

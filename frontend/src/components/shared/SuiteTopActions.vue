@@ -7,12 +7,13 @@ import { useI18n } from '../../i18n';
 const suiteStore = useSuiteStore();
 const { isMobile, isStandalonePwa, canPromptPwaInstall, triggerPwaInstall } = useViewport();
 const { L } = useI18n();
+const isDesktopApp = typeof window !== 'undefined' && Boolean(window.brogaardDesktop?.isDesktop);
 </script>
 
 <template>
   <div class="flex items-center gap-1.5 shrink-0">
     <button
-      v-if="canPromptPwaInstall && !isStandalonePwa && !isMobile"
+      v-if="canPromptPwaInstall && !isStandalonePwa && !isMobile && !isDesktopApp"
       type="button"
       class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-blue-500/40 bg-blue-500/15 hover:bg-blue-500/25 text-blue-200 text-xs font-semibold transition"
       :title="L('Installér Brogaard Suite som offline-klar PC-app (PWA)', 'Install Brogaard Suite as an offline-ready desktop app (PWA)')"

@@ -21,12 +21,15 @@ const suiteStore = useSuiteStore();
 const { currentTheme } = useTheme();
 const { locale, dateLocale, L, toggleLocale } = useI18n();
 
+const LAST_SERVER_HOST_STORAGE_KEY = 'brogaard_suite_last_server_host';
 const username = ref('');
 const password = ref('');
 const showPassword = ref(false);
 const isLoginBoxOpen = ref(false);
 const emailInputRef = ref<HTMLInputElement | null>(null);
-const customServerHost = ref('');
+const customServerHost = ref(
+  typeof window !== 'undefined' ? window.localStorage.getItem(LAST_SERVER_HOST_STORAGE_KEY) || '' : ''
+);
 const showCustomServerField = ref(false);
 const errorMsg = ref('');
 const now = ref(new Date());
@@ -158,6 +161,13 @@ async function handleLogin() {
       password: password.value,
       serverHost: effectiveCustomHost || undefined
     });
+    if (effectiveCustomHost && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(LAST_SERVER_HOST_STORAGE_KEY, effectiveCustomHost);
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
     password.value = '';
     showPassword.value = false;
     isLoginBoxOpen.value = false;

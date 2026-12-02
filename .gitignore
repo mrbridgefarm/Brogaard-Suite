@@ -2,11 +2,14 @@
 node_modules/
 frontend/node_modules/
 backend/node_modules/
+desktop/node_modules/
 
 # Build outputs
 dist/
 frontend/dist/
 backend/dist/
+desktop/dist/
+desktop/bundle/
 frontend/dev-dist/
 
 # Environment variables

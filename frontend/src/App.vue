@@ -233,13 +233,52 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
   }
 }
 
+let stopDesktopUpdateListener: (() => void) | null = null;
+let lastNotifiedUpdateVersion: string | null = null;
+let lastNotifiedDownloadedVersion: string | null = null;
+
 onMounted(async () => {
   window.addEventListener('keydown', handleGlobalKeyDown);
+  if (window.brogaardDesktop?.onUpdateStatus) {
+    stopDesktopUpdateListener = window.brogaardDesktop.onUpdateStatus((upd) => {
+      if (upd.status === 'available' && upd.latestVersion && upd.latestVersion !== lastNotifiedUpdateVersion) {
+        lastNotifiedUpdateVersion = upd.latestVersion;
+        suiteStore.notify(
+          L(`Ny opdatering tilgængelig (v${upd.latestVersion})`, `Update available (v${upd.latestVersion})`),
+          L(
+            'Åbn Brogaard Suite-menuen eller systembakken for at hente den.',
+            'Open the Brogaard Suite menu or system tray to download it.'
+          ),
+          'info',
+          7000
+        );
+      } else if (
+        upd.status === 'downloaded' &&
+        upd.latestVersion &&
+        upd.latestVersion !== lastNotifiedDownloadedVersion
+      ) {
+        lastNotifiedDownloadedVersion = upd.latestVersion;
+        suiteStore.notify(
+          L(`Opdatering v${upd.latestVersion} er klar`, `Update v${upd.latestVersion} ready to install`),
+          L(
+            'Klik "Genstart & installér" i Brogaard Suite-menuen.',
+            'Click "Restart & install" in the Brogaard Suite menu.'
+          ),
+          'success',
+          8000
+        );
+      }
+    });
+  }
   await suiteStore.initSuite();
 });
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeyDown);
+  if (stopDesktopUpdateListener) {
+    stopDesktopUpdateListener();
+    stopDesktopUpdateListener = null;
+  }
 });
 </script>
 
