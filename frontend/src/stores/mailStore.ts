@@ -45,7 +45,12 @@ const MAIL_PAGE_SIZE = 120;
 const LOCAL_ALIASES_PREFIX = 'imap_sync_mail_aliases_';
 const AUTO_OFFLINE_CACHE_KEY = 'brogaard_suite_auto_offline_cache_v1';
 
+function isDesktopInstallation(): boolean {
+  return typeof window !== 'undefined' && Boolean(window.brogaardDesktop?.isDesktop);
+}
+
 function loadAutoOfflineCachePref(): boolean {
+  if (!isDesktopInstallation()) return false;
   if (typeof localStorage === 'undefined') return true;
   try {
     return localStorage.getItem(AUTO_OFFLINE_CACHE_KEY) !== 'false';
@@ -361,10 +366,11 @@ export const useMailStore = defineStore('mail', () => {
       clearTimeout(autoOfflineCacheTimer);
       autoOfflineCacheTimer = null;
     }
-    if (!autoOfflineCacheEnabled.value || !isAuthenticated.value) return;
+    if (!isDesktopInstallation() || !autoOfflineCacheEnabled.value || !isAuthenticated.value) return;
     autoOfflineCacheTimer = setTimeout(() => {
       autoOfflineCacheTimer = null;
       if (
+        isDesktopInstallation() &&
         autoOfflineCacheEnabled.value &&
         isAuthenticated.value &&
         suiteStore.isOnline &&
@@ -376,6 +382,10 @@ export const useMailStore = defineStore('mail', () => {
   }
 
   function setAutoOfflineCacheEnabled(enabled: boolean) {
+    if (!isDesktopInstallation()) {
+      autoOfflineCacheEnabled.value = false;
+      return;
+    }
     autoOfflineCacheEnabled.value = enabled;
     if (typeof localStorage !== 'undefined') {
       try {
@@ -403,7 +413,7 @@ export const useMailStore = defineStore('mail', () => {
   async function hydrateSession(user: string, serverAliases: SenderAlias[]) {
     setupAutoRefreshTimer();
     syncLocalAliasesCache(user, serverAliases);
-    if (autoOfflineCacheEnabled.value) {
+    if (isDesktopInstallation() && autoOfflineCacheEnabled.value) {
       requestPersistentStorage();
     }
 
@@ -425,7 +435,9 @@ export const useMailStore = defineStore('mail', () => {
 
     if (suiteStore.browserOnline) {
       await syncWithServer(true);
-      scheduleAutoOfflineCache(4000);
+      if (isDesktopInstallation() && autoOfflineCacheEnabled.value) {
+        scheduleAutoOfflineCache(4000);
+      }
     }
   }
 
@@ -437,7 +449,7 @@ export const useMailStore = defineStore('mail', () => {
     setupAutoRefreshTimer();
     folders.value = res.folders;
     syncLocalAliasesCache(res.username, res.aliases || []);
-    if (autoOfflineCacheEnabled.value) {
+    if (isDesktopInstallation() && autoOfflineCacheEnabled.value) {
       requestPersistentStorage();
     }
 
@@ -454,7 +466,9 @@ export const useMailStore = defineStore('mail', () => {
     const inbox = res.folders.find((f) => f.specialUse === 'inbox') || res.folders[0];
     activeFolderPath.value = inbox ? inbox.path : 'INBOX';
     await loadFolderMessages(activeFolderPath.value, true);
-    scheduleAutoOfflineCache(4000);
+    if (isDesktopInstallation() && autoOfflineCacheEnabled.value) {
+      scheduleAutoOfflineCache(4000);
+    }
   }
 
   function resetState() {
@@ -529,7 +543,7 @@ export const useMailStore = defineStore('mail', () => {
         );
       }
 
-      if (isAutoBackground && autoOfflineCacheEnabled.value && suiteStore.isOnline) {
+      if (isAutoBackground && isDesktopInstallation() && autoOfflineCacheEnabled.value && suiteStore.isOnline) {
         scheduleAutoOfflineCache(3000);
       }
     } catch (err: any) {
@@ -985,6 +999,7 @@ export const useMailStore = defineStore('mail', () => {
     silent?: boolean;
     forceFullHeaders?: boolean;
   }): Promise<number> {
+    if (!isDesktopInstallation()) return 0;
     const silent = Boolean(options?.silent);
     const forceFullHeaders = Boolean(options?.forceFullHeaders);
     if (!isAuthenticated.value || !suiteStore.isOnline || isCachingOffline.value) return 0;

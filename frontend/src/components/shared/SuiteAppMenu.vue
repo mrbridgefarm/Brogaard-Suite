@@ -372,7 +372,11 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div class="pt-2 border-t border-white/10 space-y-2">
+        <!-- I installeret Desktop-app: automatisk fuld offline-cache for Mail, Kalender & Kontakter -->
+        <div
+          v-if="desktopBridge"
+          class="pt-2 border-t border-white/10 space-y-2"
+        >
           <button
             type="button"
             class="w-full px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] transition"
@@ -448,6 +452,32 @@ onBeforeUnmount(() => {
                   : isSyncingAllOffline
                     ? L('Synkroniserer kalender & kontakter...', 'Syncing calendar & contacts...')
                     : L('Synkronisér alt til offline nu', 'Sync all for offline now')
+              }}
+            </span>
+          </button>
+        </div>
+
+        <!-- I web/browser-udgave: kun valgfri manuel caching af de seneste 50 mails i aktiv mappe -->
+        <div
+          v-else-if="suiteStore.activeModule === 'mail'"
+          class="pt-2 border-t border-white/10 space-y-1.5"
+        >
+          <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-0.5">
+            <span>{{ L('Offline-cache på enheden', 'Device offline cache') }}</span>
+            <strong class="text-slate-200">{{ L(`${mailStore.offlineCachedCount} gemt`, `${mailStore.offlineCachedCount} saved`) }}</strong>
+          </div>
+          <button
+            type="button"
+            :disabled="mailStore.isCachingOffline || !mailStore.isOnline || mailStore.messages.length === 0"
+            class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+            @click="mailStore.prefetchFolderForOffline(50)"
+          >
+            <Download class="w-3.5 h-3.5 text-emerald-400" />
+            <span>
+              {{
+                mailStore.isCachingOffline
+                  ? L(`Gemmer ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`, `Saving ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`)
+                  : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
               }}
             </span>
           </button>
