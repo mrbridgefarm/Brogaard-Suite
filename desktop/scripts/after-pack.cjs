@@ -20,6 +20,8 @@ exports.default = async function afterPack(context) {
   const dstNodeModules = path.join(dstBackendDir, 'node_modules');
   const serverEntry = path.join(dstBackendDir, 'dist', 'server.js');
   const publicIndex = path.join(dstBackendDir, 'public', 'index.html');
+  const trayPng = path.join(resourcesDir, 'assets', 'icon.png');
+  const trayIco = path.join(resourcesDir, 'assets', 'icon.ico');
 
   if (!fs.existsSync(srcNodeModules)) {
     throw new Error(`[afterPack] Missing backend node_modules at ${srcNodeModules}`);
@@ -29,6 +31,9 @@ exports.default = async function afterPack(context) {
   }
   if (!fs.existsSync(publicIndex)) {
     throw new Error(`[afterPack] Missing packaged frontend entry at ${publicIndex}`);
+  }
+  if (!fs.existsSync(trayPng) || !fs.existsSync(trayIco)) {
+    throw new Error(`[afterPack] Missing packaged tray icons in ${path.join(resourcesDir, 'assets')}`);
   }
 
   fs.rmSync(dstNodeModules, { recursive: true, force: true });

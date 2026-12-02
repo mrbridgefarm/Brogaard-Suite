@@ -35,7 +35,6 @@
       "preload.cjs",
       "updater.cjs",
       "configStore.cjs",
-      "build/icon.png",
       "package.json"
     ],
     "extraResources": [
@@ -45,6 +44,13 @@
         "filter": [
           "**/*",
           "!node_modules/**"
+        ]
+      },
+      {
+        "from": "assets",
+        "to": "assets",
+        "filter": [
+          "**/*"
         ]
       }
     ],

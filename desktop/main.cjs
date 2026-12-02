@@ -21,6 +21,21 @@ let activeOrigin = '';
 let desktopConfig = null;
 let isQuitting = false;
 let boundsSaveTimer = null;
+let hasShownTrayBalloon = false;
+
+function resolveAppIconPath(preferIco = false) {
+  const filename = preferIco && process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+  const candidates = [];
+  if (app.isPackaged) {
+    candidates.push(path.join(process.resourcesPath, 'assets', filename));
+  }
+  candidates.push(path.join(__dirname, 'assets', filename));
+  candidates.push(path.join(__dirname, 'build', filename));
+  for (const p of candidates) {
+    if (fs.existsSync(p)) return p;
+  }
+  return candidates[0];
+}
 
 function resolveBackendPaths() {
   const backendRoot = app.isPackaged
@@ -312,11 +327,23 @@ function refreshMenus() {
 
 function createTray() {
   if (tray) return;
-  const iconPath = path.join(__dirname, 'build', 'icon.png');
-  let trayIcon = nativeImage.createFromPath(iconPath);
-  if (!trayIcon.isEmpty()) {
-    const size = process.platform === 'win32' ? 16 : 24;
-    trayIcon = trayIcon.resize({ width: size, height: size });
+  let trayIcon;
+  if (process.platform === 'win32') {
+    const icoPath = resolveAppIconPath(true);
+    trayIcon = nativeImage.createFromPath(icoPath);
+    if (trayIcon.isEmpty()) {
+      const pngPath = resolveAppIconPath(false);
+      trayIcon = nativeImage.createFromPath(pngPath);
+      if (!trayIcon.isEmpty()) {
+        trayIcon = trayIcon.resize({ width: 16, height: 16 });
+      }
+    }
+  } else {
+    const pngPath = resolveAppIconPath(false);
+    trayIcon = nativeImage.createFromPath(pngPath);
+    if (!trayIcon.isEmpty()) {
+      trayIcon = trayIcon.resize({ width: 24, height: 24 });
+    }
   }
   tray = new Tray(trayIcon);
   tray.setToolTip(`Brogaard Suite v${app.getVersion()}`);
@@ -355,7 +382,7 @@ async function createMainWindow() {
   activeOrigin = new URL(targetUrl).origin;
 
   const bounds = desktopConfig.windowBounds || { width: 1360, height: 860, isMaximized: false };
-  const iconPath = path.join(__dirname, 'build', 'icon.png');
+  const iconPath = resolveAppIconPath(true);
 
   mainWindow = new BrowserWindow({
     width: bounds.width,
@@ -392,10 +419,27 @@ async function createMainWindow() {
   mainWindow.on('maximize', scheduleSaveBounds);
   mainWindow.on('unmaximize', scheduleSaveBounds);
 
+  mainWindow.on('show', updateTrayMenu);
+  mainWindow.on('hide', updateTrayMenu);
+
   mainWindow.on('close', (event) => {
     if (!isQuitting && desktopConfig && desktopConfig.minimizeToTray && tray) {
       event.preventDefault();
       mainWindow.hide();
+      updateTrayMenu();
+      if (process.platform === 'win32' && !hasShownTrayBalloon) {
+        hasShownTrayBalloon = true;
+        try {
+          tray.displayBalloon({
+            iconType: 'info',
+            title: 'Brogaard Suite',
+            content:
+              'Kører videre i systembakken. Klik på ikonet for at åbne vinduet igen, eller højreklik for at afslutte.'
+          });
+        } catch {
+          // Ignorér hvis systemnotifikationer er blokeret
+        }
+      }
     }
   });
 
@@ -526,6 +570,10 @@ if (!gotSingleInstanceLock) {
     if (boundsSaveTimer) {
       clearTimeout(boundsSaveTimer);
       boundsSaveTimer = null;
+    }
+    if (tray) {
+      tray.destroy();
+      tray = null;
     }
     void stopEmbeddedBackend();
   });
