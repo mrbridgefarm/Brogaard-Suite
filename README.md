@@ -16,33 +16,39 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 ### Desktop Experience
 
-#### Mail — 3-Column Overview, Clean Top Bar & Inline Calendar Invitation
+#### Mail — 3-Column Overview, Clean Top Bar & Inline Calendar Invitation *(Nordic Blue Hour)*
 ![Brogaard Suite Mail](docs/screenshots/mail-overview.png)
 
-#### Calendar — Month View with Week Numbers, Subscriptions & Birthdays
+#### Calendar — Month View with Personal Calendar First, Subscriptions & Birthdays *(Winter Theme + Snowfall)*
 ![Brogaard Suite Calendar](docs/screenshots/calendar-month.png)
 
-#### Contacts — Multi-Select, Bulk Tagging, Duplicate Merging & Auto Birthdays
+#### Contacts — Multi-Select, Bulk Tagging, Duplicate Merging & Auto Birthdays *(Autumn Theme + Falling Leaves)*
 ![Brogaard Suite Contacts Bulk Editing](docs/screenshots/contacts-bulk.png)
 
-#### Unified Frosted-Glass Login & In-Card Language Switcher
+#### Unified App Menu & Seasonal Theme Picker *(Halloween Theme + Gliding Bats & Embers)*
+![Brogaard Suite Unified App Menu & Themes](docs/screenshots/suite-menu-themes.png)
+
+#### Automatic Seasonal Login & In-Card Language Switcher *(Christmas Theme — Dec 1–26)*
 ![Brogaard Suite Login](docs/screenshots/login-screen.png)
+
+#### Automatic Seasons & Holidays Showcase *(All 6 Animated Themes)*
+![Brogaard Suite Seasonal Themes Gallery](docs/screenshots/themes-gallery.png)
 
 ### Mobile & Tablet PWA Experience
 
 <table>
   <tr>
     <td align="center" width="33%">
-      <strong>Mail (Mobile / PWA)</strong><br />
-      <img src="docs/screenshots/mobile-mail.png" alt="Mobile Mail" width="240" />
+      <strong>Mail · Mobile PWA <em>(Spring)</em></strong><br />
+      <img src="docs/screenshots/mobile-mail.png" alt="Mobile Mail (Spring Theme)" width="240" />
     </td>
     <td align="center" width="33%">
-      <strong>Calendar (Mobile / PWA)</strong><br />
-      <img src="docs/screenshots/mobile-calendar.png" alt="Mobile Calendar" width="240" />
+      <strong>Calendar · Mobile PWA <em>(Summer)</em></strong><br />
+      <img src="docs/screenshots/mobile-calendar.png" alt="Mobile Calendar (Summer Theme)" width="240" />
     </td>
     <td align="center" width="33%">
-      <strong>Contacts (Mobile / PWA)</strong><br />
-      <img src="docs/screenshots/mobile-contacts.png" alt="Mobile Contacts" width="240" />
+      <strong>Contacts · Mobile PWA <em>(Cyberpunk)</em></strong><br />
+      <img src="docs/screenshots/mobile-contacts.png" alt="Mobile Contacts (3D Cyberpunk City Theme)" width="240" />
     </td>
   </tr>
 </table>
@@ -55,7 +61,7 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 - **Server-Side Default (`DEFAULT_LANGUAGE`):** Configure the default language in `.env` as `da` (Danish), `en` (English), or `auto` (automatic detection from the visitor's browser language).
 - **In-Card Login Switcher & App Icon Menu:** Switch seamlessly between **Danish** and **English** directly inside the login card or from the clickable **Brogaard Suite app icon** (with live Online / Mailcow-unreachable / Offline status indicator) — keeping the top bar clean and distraction-free.
 - **Unified Auto-Sync Across All Modules:** Configure a single Suite-wide background polling interval (`1m`, `2m`, `5m`, `10m`, or `Manual`) inside the app icon menu to automatically synchronize **Mail**, **Calendar**, and **Contacts** together, alongside a compact 1-click refresh button in each module's top bar.
-- **Themes & Contextual Help:** Switch between 11 frosted-glass themes, trigger Mail offline folder prefetching, and view module-specific keyboard shortcuts straight from the same app icon menu.
+- **Themes & Contextual Help:** Switch between 17 frosted-glass themes (including automatic seasonal & holiday themes with toggleable ambient animations synced per user), trigger Mail offline folder prefetching, and view module-specific keyboard shortcuts straight from the same app icon menu.
 
 ### Mail (IMAP · SMTP · ManageSieve · Rspamd)
 - **Flexible Layout:** Switch between 3-column desktop view and horizontal split view; automatic compact mobile view with bottom navigation and slide-over drawers.
