@@ -23,6 +23,11 @@ import {
   isSharedCalendarDismissed
 } from '../services/calendarPrefsStore.js';
 import {
+  getUserSuitePrefs,
+  updateUserSuitePrefs,
+  VALID_THEME_PREFS
+} from '../services/userPrefsStore.js';
+import {
   createRateLimiter,
   extractClientIp,
   getSessionFromCookie,
@@ -159,7 +164,8 @@ authRouter.get('/session', async (req: Request, res: Response) => {
     ok: true,
     authenticated: true,
     username: session.username,
-    aliases
+    aliases,
+    preferences: getUserSuitePrefs(session.username)
   });
 });
 
@@ -405,7 +411,8 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
       calendars,
       nameOverrides,
       dismissedSharedCount,
-      caldavReady
+      caldavReady,
+      preferences: getUserSuitePrefs(username)
     });
   } catch (err: any) {
     console.warn(
@@ -417,6 +424,33 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
       error: err?.message || 'Kunne ikke logge ind på Mailcow. Kontrollér e-mail og adgangskode.'
     });
   }
+});
+
+/**
+ * PUT /api/auth/preferences
+ * Gemmer brugerens personlige temavalg & animationspræference på serveren på tværs af enheder.
+ */
+authRouter.put('/preferences', (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Kræver aktivt login.' });
+    return;
+  }
+
+  const patch: { themeId?: string; animationsEnabled?: boolean } = {};
+  if (req.body?.themeId !== undefined) {
+    if (typeof req.body.themeId !== 'string' || !VALID_THEME_PREFS.has(req.body.themeId.trim())) {
+      res.status(400).json({ ok: false, error: 'Ugyldigt temavalg.' });
+      return;
+    }
+    patch.themeId = req.body.themeId.trim();
+  }
+  if (req.body?.animationsEnabled !== undefined) {
+    patch.animationsEnabled = Boolean(req.body.animationsEnabled);
+  }
+
+  const preferences = updateUserSuitePrefs(session.username, patch);
+  res.json({ ok: true, preferences });
 });
 
 /**

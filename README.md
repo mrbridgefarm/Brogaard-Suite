@@ -105,18 +105,18 @@ Brogaard Suite detects both viewport size (`< 1024px`) and mobile/tablet browser
 
 ---
 
-## 17 Built-In Frosted-Glass Themes (Including Animated Seasons & Holidays)
+## 17 Built-In Frosted-Glass Themes (Including Automatic Seasons & Holidays)
 
-Every theme uses high-resolution backdrop artwork paired with tuned frosted-glass contrast and accent colors. Seasonal & holiday themes include GPU-accelerated ambient background animations (can be toggled inside the **Theme** picker and automatically honor `prefers-reduced-motion`):
+By default (**Automatic** mode), the login screen and every signed-in account follow the current season or holiday automatically based on the date (with **GPU-accelerated ambient background animations**). Whenever a user manually picks another theme or toggles animations, that preference is saved server-side per user and syncs across all their devices (`PC`, `mobile`, `PWA`). Ambient animations can also be toggled in the **Theme** picker and automatically honor `prefers-reduced-motion`.
 
-| Theme | Style & Palette | Ambient Effect |
-| --- | --- | --- |
-| **Spring** | Cherry blossoms by a calm twilight lake with rose-pink accents | Falling sakura petals |
-| **Summer** | Nordic lakeside meadow at golden-indigo twilight with amber accents | Glowing floating fireflies |
-| **Autumn** | Misty autumn forest path with burnt-orange & copper accents | Falling autumn leaves |
-| **Winter** | Snowy Nordic pines & moonlight fjord with crisp ice-blue accents | Falling snowflakes |
-| **Christmas** | Snowy winter cabin & warm fairy lights with crimson/gold glass | Gentle snow & twinkling lights |
-| **Halloween** | Harvest full moon, twisted oak & valley fog with pumpkin-orange glow | Gliding bats, mist & rising embers |
+| Theme | Automatic Schedule | Style & Palette | Ambient Effect |
+| --- | --- | --- | --- |
+| **Spring** | Mar 1 – May 31 | Cherry blossoms by a calm twilight lake with rose-pink accents | Falling sakura petals |
+| **Summer** | Jun 1 – Aug 31 | Nordic lakeside meadow at golden-indigo twilight with amber accents | Glowing floating fireflies |
+| **Autumn** | Sep 1 – Oct 16 & Nov 4 – Nov 30 | Misty autumn forest path with burnt-orange & copper accents | Falling autumn leaves |
+| **Winter** | Dec 27 – Feb 28/29 | Snowy Nordic pines & moonlight fjord with crisp ice-blue accents | Falling snowflakes |
+| **Christmas** | Dec 1 – Dec 26 | Snowy winter cabin & warm fairy lights with crimson/gold glass | Gentle snow & twinkling lights |
+| **Halloween** | Oct 17 – Nov 3 *(14d before + 3d after)* | Harvest full moon, twisted oak & valley fog with pumpkin-orange glow | Gliding bats, mist & rising embers |
 | **Nordic Blue Hour** *(Default)* | Nordic fjord at blue hour with cool steel-blue glass | — |
 | **North Sea Dusk** | Warm coastal sand dunes with amber horizon accents | — |
 | **Nordic Forest** | Pine woods in morning mist with emerald-teal accents | — |

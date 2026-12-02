@@ -16,7 +16,7 @@ import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteS
 import { useMailStore } from '../../stores/mailStore';
 import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
-import { useTheme, type ThemeId } from '../../composables/useTheme';
+import { useTheme, type ThemePreference } from '../../composables/useTheme';
 import { useI18n } from '../../i18n';
 
 const props = withDefaults(
@@ -35,6 +35,8 @@ const contactsStore = useContactsStore();
 const {
   themes,
   activeThemeId,
+  themePreference,
+  seasonalTheme,
   currentTheme,
   animationsEnabled,
   setTheme,
@@ -82,7 +84,7 @@ const activeLastSyncedLabel = computed(() => {
   return formatIsoTime(contactsStore.lastSyncedAt);
 });
 
-function chooseTheme(id: ThemeId) {
+function chooseTheme(id: ThemePreference) {
   setTheme(id);
 }
 
@@ -295,7 +297,13 @@ onBeforeUnmount(() => {
                 class="w-2.5 h-2.5 rounded-full border border-white/30 shrink-0"
                 :style="{ backgroundColor: currentTheme.swatch }"
               ></span>
-              <span class="truncate">{{ getThemeName(currentTheme) }}</span>
+              <span class="truncate">
+                {{
+                  themePreference === 'auto'
+                    ? `Auto · ${getThemeName(currentTheme)}`
+                    : getThemeName(currentTheme)
+                }}
+              </span>
             </span>
           </span>
           <span class="flex items-center gap-1.5 shrink-0 text-[10.5px] text-slate-400">
@@ -308,6 +316,51 @@ onBeforeUnmount(() => {
         </button>
 
         <div v-if="isThemesOpen" class="p-2 pt-1.5 border-t border-white/10 space-y-2">
+          <!-- Automatisk (følger årstid & højtid) -->
+          <button
+            type="button"
+            class="w-full px-2.5 py-2 rounded-xl flex items-center justify-between gap-2 text-left transition border"
+            :class="
+              themePreference === 'auto'
+                ? 'bg-white/10 border-white/20 text-white'
+                : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 text-slate-300'
+            "
+            @click="chooseTheme('auto')"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div
+                class="w-10 h-7 rounded-md shrink-0 border border-white/15 bg-cover bg-center relative overflow-hidden flex items-center justify-center"
+                :style="
+                  seasonalTheme.wallpaper
+                    ? { backgroundImage: `url(${seasonalTheme.wallpaper})` }
+                    : { backgroundColor: '#0f172a' }
+                "
+              >
+                <span
+                  class="w-2.5 h-2.5 rounded-full border border-white/40 shadow"
+                  :style="{ backgroundColor: seasonalTheme.swatch }"
+                ></span>
+                <Sparkles
+                  v-if="seasonalTheme.effect && seasonalTheme.effect !== 'none'"
+                  class="w-2.5 h-2.5 text-amber-200 absolute top-0.5 right-0.5 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+                />
+              </div>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold truncate">
+                  {{ L('Automatisk (årstid & højtid)', 'Automatic (season & holiday)') }}
+                </div>
+                <div class="text-[10px] text-slate-400 truncate">
+                  {{ L(`Aktiv nu: ${getThemeName(seasonalTheme)}`, `Active now: ${getThemeName(seasonalTheme)}`) }}
+                </div>
+              </div>
+            </div>
+
+            <Check
+              v-if="themePreference === 'auto'"
+              class="w-4 h-4 shrink-0 text-white"
+            />
+          </button>
+
           <!-- Slå animerede baggrundseffekter til/fra -->
           <button
             type="button"
@@ -342,9 +395,11 @@ onBeforeUnmount(() => {
                   type="button"
                   class="w-full px-2 py-2 rounded-xl flex items-center justify-between gap-2 text-left transition"
                   :class="
-                    t.id === activeThemeId
-                      ? 'bg-white/10 border border-white/15 text-white'
-                      : 'hover:bg-white/5 border border-transparent text-slate-300'
+                    themePreference === t.id
+                      ? 'bg-white/10 border border-white/20 text-white'
+                      : themePreference === 'auto' && activeThemeId === t.id
+                        ? 'bg-white/[0.06] border border-white/10 text-slate-100'
+                        : 'hover:bg-white/5 border border-transparent text-slate-300'
                   "
                   @click="chooseTheme(t.id)"
                 >
@@ -373,9 +428,15 @@ onBeforeUnmount(() => {
                   </div>
 
                   <Check
-                    v-if="t.id === activeThemeId"
+                    v-if="themePreference === t.id"
                     class="w-4 h-4 shrink-0 text-white"
                   />
+                  <span
+                    v-else-if="themePreference === 'auto' && activeThemeId === t.id"
+                    class="px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-semibold text-slate-200 shrink-0"
+                  >
+                    Auto
+                  </span>
                 </button>
               </div>
             </div>

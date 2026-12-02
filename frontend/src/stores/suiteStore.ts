@@ -12,6 +12,11 @@ import {
 } from '../services/authApi';
 import { clearAllSuiteCaches } from '../db/database';
 import { L, applyServerDefaultLanguage, type DefaultLanguageConfig } from '../i18n';
+import {
+  syncUserThemeOnLogin,
+  syncUserThemeOffline,
+  clearActiveUserTheme
+} from '../composables/useTheme';
 import { useMailStore } from './mailStore';
 import { useCalendarStore } from './calendarStore';
 import { useContactsStore } from './contactsStore';
@@ -374,6 +379,7 @@ export const useSuiteStore = defineStore('suite', () => {
         isAuthenticated.value = true;
         username.value = sess.username;
         isLoginModalOpen.value = false;
+        syncUserThemeOnLogin(sess.username, sess.preferences);
         saveOfflineSessionMeta({
           username: sess.username,
           enabledModules: enabledModules.value,
@@ -400,6 +406,7 @@ export const useSuiteStore = defineStore('suite', () => {
         if (offlineMeta) {
           isAuthenticated.value = true;
           username.value = offlineMeta.username;
+          syncUserThemeOffline(offlineMeta.username);
           enabledModules.value = offlineMeta.enabledModules;
           sogoUrl.value = offlineMeta.sogoUrl;
           hasDefaultServer.value = offlineMeta.hasDefaultServer;
@@ -431,11 +438,13 @@ export const useSuiteStore = defineStore('suite', () => {
             'warning'
           );
         } else {
+          clearActiveUserTheme();
           isAuthenticated.value = false;
           resetUrlToRoot();
           isLoginModalOpen.value = true;
         }
       } else {
+        clearActiveUserTheme();
         clearOfflineSessionMeta();
         isAuthenticated.value = false;
         resetUrlToRoot();
@@ -447,6 +456,7 @@ export const useSuiteStore = defineStore('suite', () => {
       if (offlineMeta) {
         isAuthenticated.value = true;
         username.value = offlineMeta.username;
+        syncUserThemeOffline(offlineMeta.username);
         enabledModules.value = offlineMeta.enabledModules;
         mailcowReachable.value = false;
         isLoginModalOpen.value = false;
@@ -463,6 +473,7 @@ export const useSuiteStore = defineStore('suite', () => {
             : Promise.resolve()
         ]);
       } else {
+        clearActiveUserTheme();
         isAuthenticated.value = false;
         resetUrlToRoot();
         isLoginModalOpen.value = true;
@@ -489,6 +500,7 @@ export const useSuiteStore = defineStore('suite', () => {
       isPublicShareMode.value = false;
       username.value = res.username;
       isLoginModalOpen.value = false;
+      syncUserThemeOnLogin(res.username, res.preferences);
       browserOnline.value = typeof navigator !== 'undefined' ? navigator.onLine : true;
       mailcowReachable.value = true;
       saveOfflineSessionMeta({
@@ -529,6 +541,7 @@ export const useSuiteStore = defineStore('suite', () => {
   async function logout() {
     stopConnectionHeartbeat();
     clearOfflineSessionMeta();
+    clearActiveUserTheme();
     await apiLogoutSuite();
     isAuthenticated.value = false;
     isPublicShareMode.value = false;

@@ -3,11 +3,17 @@ import type { CalendarSource } from '../types/calendar';
 import type { SuiteConfig, SuiteModule } from '../types/suite';
 import type { DefaultLanguageConfig } from '../i18n';
 
+export interface UserSuitePreferences {
+  themeId: string;
+  animationsEnabled?: boolean;
+}
+
 export interface SuiteSessionResponse {
   ok: boolean;
   authenticated: boolean;
   username?: string;
   aliases?: SenderAlias[];
+  preferences?: UserSuitePreferences;
   networkError?: boolean;
 }
 
@@ -20,6 +26,7 @@ export interface SuiteLoginResponse {
   nameOverrides?: Record<string, string>;
   dismissedSharedCount?: number;
   caldavReady: boolean;
+  preferences?: UserSuitePreferences;
   error?: string;
 }
 
@@ -68,7 +75,11 @@ export async function apiGetSuiteSession(): Promise<SuiteSessionResponse> {
       ok: Boolean(data?.ok),
       authenticated: Boolean(data?.authenticated),
       username: data?.username || '',
-      aliases: Array.isArray(data?.aliases) ? data.aliases : []
+      aliases: Array.isArray(data?.aliases) ? data.aliases : [],
+      preferences:
+        data?.preferences && typeof data.preferences === 'object'
+          ? (data.preferences as UserSuitePreferences)
+          : undefined
     };
   } catch {
     return { ok: false, authenticated: false, networkError: true };
@@ -119,6 +130,27 @@ export async function apiLoginSuite(params: {
     throw new Error(data.error || 'Login mod Mailcow mislykkedes. Kontrollér e-mail og adgangskode.');
   }
   return data as SuiteLoginResponse;
+}
+
+export async function apiUpdateUserPreferences(patch: {
+  themeId?: string;
+  animationsEnabled?: boolean;
+}): Promise<UserSuitePreferences | null> {
+  try {
+    const res = await fetch('/api/auth/preferences', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      body: JSON.stringify(patch)
+    });
+    if (!res.ok) return null;
+    const data = await res.json().catch(() => null);
+    return data?.preferences && typeof data.preferences === 'object'
+      ? (data.preferences as UserSuitePreferences)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function apiLogoutSuite(): Promise<void> {

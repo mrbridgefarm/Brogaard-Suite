@@ -1,5 +1,6 @@
-import { ref, computed } from 'vue';
+import { ref, computed, watch } from 'vue';
 import { L } from '../i18n';
+import { apiUpdateUserPreferences, type UserSuitePreferences } from '../services/authApi';
 
 export type ThemeId =
   | 'spring-blossom'
@@ -19,6 +20,41 @@ export type ThemeId =
   | 'retro-supercar'
   | 'deep-space-3d'
   | 'classic-dark';
+
+export type ThemePreference = 'auto' | ThemeId;
+
+export function resolveSeasonalThemeId(date: Date = new Date()): ThemeId {
+  const month = date.getMonth() + 1; // 1-12
+  const day = date.getDate(); // 1-31
+
+  // Jul: 1. december -> 26. december
+  if (month === 12 && day >= 1 && day <= 26) {
+    return 'christmas-cozy';
+  }
+
+  // Halloween: 14 dage før 31. oktober (fra 17. oktober) og 3 dage efter (til 3. november)
+  if ((month === 10 && day >= 17) || (month === 11 && day <= 3)) {
+    return 'halloween-night';
+  }
+
+  // Forår: 1. marts -> 31. maj
+  if (month >= 3 && month <= 5) {
+    return 'spring-blossom';
+  }
+
+  // Sommer: 1. juni -> 31. august
+  if (month >= 6 && month <= 8) {
+    return 'summer-evening';
+  }
+
+  // Efterår: 1. september -> 30. november (uden for Halloween-vinduet)
+  if (month >= 9 && month <= 11) {
+    return 'autumn-forest';
+  }
+
+  // Vinter: 27. december -> februar
+  return 'winter-snowfall';
+}
 
 export type ThemeEffect =
   | 'none'
@@ -391,25 +427,97 @@ export const THEMES: AppTheme[] = [
   }
 ];
 
-const THEME_STORAGE_KEY = 'brogaard_suite_theme_v1';
-const THEME_ANIMATIONS_KEY = 'brogaard_suite_theme_animations_v1';
+const USER_THEME_CACHE_KEY = 'brogaard_suite_user_prefs_cache_v1';
 
-function loadInitialThemeId(): ThemeId {
-  if (typeof localStorage === 'undefined') return 'nordic-blue-hour';
-  const saved = localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
-  if (saved && THEMES.some((t) => t.id === saved)) {
-    return saved;
+interface CachedUserThemePrefs {
+  themeId: ThemePreference;
+  animationsEnabled?: boolean;
+}
+
+function normalizeThemePref(raw: unknown): ThemePreference {
+  if (raw === 'auto') return 'auto';
+  if (typeof raw === 'string' && THEMES.some((t) => t.id === raw)) {
+    return raw as ThemeId;
   }
-  return 'nordic-blue-hour';
+  return 'auto';
 }
 
-function loadInitialAnimationsEnabled(): boolean {
-  if (typeof localStorage === 'undefined') return true;
-  return localStorage.getItem(THEME_ANIMATIONS_KEY) !== 'false';
+function readCachedUserPrefs(username: string): CachedUserThemePrefs | null {
+  if (typeof localStorage === 'undefined') return null;
+  const userKey = username.trim().toLowerCase();
+  if (!userKey) return null;
+  try {
+    const raw = localStorage.getItem(USER_THEME_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Record<string, any>;
+    const entry = parsed?.[userKey];
+    if (!entry || typeof entry !== 'object') return null;
+    return {
+      themeId: normalizeThemePref(entry.themeId),
+      ...(typeof entry.animationsEnabled === 'boolean'
+        ? { animationsEnabled: entry.animationsEnabled }
+        : {})
+    };
+  } catch {
+    return null;
+  }
 }
 
-const activeThemeId = ref<ThemeId>(loadInitialThemeId());
-const animationsEnabled = ref<boolean>(loadInitialAnimationsEnabled());
+function writeCachedUserPrefs(username: string, prefs: CachedUserThemePrefs) {
+  if (typeof localStorage === 'undefined') return;
+  const userKey = username.trim().toLowerCase();
+  if (!userKey) return;
+  try {
+    const raw = localStorage.getItem(USER_THEME_CACHE_KEY);
+    const parsed = raw ? (JSON.parse(raw) as Record<string, CachedUserThemePrefs>) : {};
+    const next = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    next[userKey] = {
+      themeId: normalizeThemePref(prefs.themeId),
+      ...(typeof prefs.animationsEnabled === 'boolean'
+        ? { animationsEnabled: prefs.animationsEnabled }
+        : {})
+    };
+    localStorage.setItem(USER_THEME_CACHE_KEY, JSON.stringify(next));
+  } catch {
+    // Ignorér storage-fejl
+  }
+}
+
+const seasonalThemeId = ref<ThemeId>(resolveSeasonalThemeId());
+const authenticatedUsername = ref<string | null>(null);
+const userThemePreference = ref<ThemePreference>('auto');
+const animationsEnabled = ref<boolean>(true);
+
+const activeThemeId = computed<ThemeId>(() => {
+  if (!authenticatedUsername.value || userThemePreference.value === 'auto') {
+    return seasonalThemeId.value;
+  }
+  return userThemePreference.value;
+});
+
+const currentTheme = computed<AppTheme>(
+  () => THEMES.find((t) => t.id === activeThemeId.value) || THEMES[0]
+);
+
+const seasonalTheme = computed<AppTheme>(
+  () => THEMES.find((t) => t.id === seasonalThemeId.value) || THEMES[0]
+);
+
+function refreshSeasonalTheme() {
+  const next = resolveSeasonalThemeId();
+  if (seasonalThemeId.value !== next) {
+    seasonalThemeId.value = next;
+  }
+}
+
+if (typeof window !== 'undefined') {
+  window.setInterval(refreshSeasonalTheme, 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') {
+      refreshSeasonalTheme();
+    }
+  });
+}
 
 function applyThemeToDocument(theme: AppTheme) {
   if (typeof document === 'undefined') return;
@@ -428,28 +536,69 @@ function applyThemeToDocument(theme: AppTheme) {
   root.style.setProperty('--theme-app-overlay', theme.appOverlay);
 }
 
-const initialTheme = THEMES.find((t) => t.id === activeThemeId.value) || THEMES[0];
-applyThemeToDocument(initialTheme);
+watch(
+  currentTheme,
+  (theme) => {
+    applyThemeToDocument(theme);
+  },
+  { immediate: true }
+);
+
+export function syncUserThemeOnLogin(
+  username: string,
+  serverPrefs?: UserSuitePreferences
+): void {
+  const userKey = username.trim().toLowerCase();
+  if (!userKey) return;
+  authenticatedUsername.value = userKey;
+  const resolvedPref = normalizeThemePref(serverPrefs?.themeId);
+  const resolvedAnim =
+    typeof serverPrefs?.animationsEnabled === 'boolean' ? serverPrefs.animationsEnabled : true;
+  userThemePreference.value = resolvedPref;
+  animationsEnabled.value = resolvedAnim;
+  writeCachedUserPrefs(userKey, {
+    themeId: resolvedPref,
+    animationsEnabled: resolvedAnim
+  });
+}
+
+export function syncUserThemeOffline(username: string): void {
+  const userKey = username.trim().toLowerCase();
+  if (!userKey) return;
+  authenticatedUsername.value = userKey;
+  const cached = readCachedUserPrefs(userKey);
+  userThemePreference.value = cached ? normalizeThemePref(cached.themeId) : 'auto';
+  animationsEnabled.value =
+    cached && typeof cached.animationsEnabled === 'boolean' ? cached.animationsEnabled : true;
+}
+
+export function clearActiveUserTheme(): void {
+  authenticatedUsername.value = null;
+  userThemePreference.value = 'auto';
+  animationsEnabled.value = true;
+}
 
 export function useTheme() {
-  const currentTheme = computed<AppTheme>(
-    () => THEMES.find((t) => t.id === activeThemeId.value) || THEMES[0]
-  );
-
-  function setTheme(id: ThemeId) {
-    const target = THEMES.find((t) => t.id === id);
-    if (!target) return;
-    activeThemeId.value = id;
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(THEME_STORAGE_KEY, id);
+  function setTheme(pref: ThemePreference) {
+    if (pref !== 'auto' && !THEMES.some((t) => t.id === pref)) return;
+    userThemePreference.value = pref;
+    if (authenticatedUsername.value) {
+      writeCachedUserPrefs(authenticatedUsername.value, {
+        themeId: pref,
+        animationsEnabled: animationsEnabled.value
+      });
+      void apiUpdateUserPreferences({ themeId: pref });
     }
-    applyThemeToDocument(target);
   }
 
   function setAnimationsEnabled(enabled: boolean) {
     animationsEnabled.value = enabled;
-    if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(THEME_ANIMATIONS_KEY, enabled ? 'true' : 'false');
+    if (authenticatedUsername.value) {
+      writeCachedUserPrefs(authenticatedUsername.value, {
+        themeId: userThemePreference.value,
+        animationsEnabled: enabled
+      });
+      void apiUpdateUserPreferences({ animationsEnabled: enabled });
     }
   }
 
@@ -468,6 +617,9 @@ export function useTheme() {
   return {
     themes: THEMES,
     activeThemeId,
+    themePreference: userThemePreference,
+    seasonalThemeId,
+    seasonalTheme,
     currentTheme,
     animationsEnabled,
     setTheme,
