@@ -47,26 +47,50 @@ jobs:
         id: meta
         shell: bash
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           INPUT_VERSION: ${{ inputs.release_version }}
           INPUT_PUBLISH: ${{ inputs.publish_release }}
           GITHUB_EVENT_NAME: ${{ github.event_name }}
-          GITHUB_RUN_NUMBER: ${{ github.run_number }}
           GITHUB_REF_NAME: ${{ github.ref_name }}
           GITHUB_REF_TYPE: ${{ github.ref_type }}
         run: |
-          BASE_MINOR="$(node -p "require('./desktop/package.json').version.split('.').slice(0, 2).join('.')")"
+          NEXT_VERSION="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" | node -e '
+            const fs = require("node:fs");
+            const pkgVer = JSON.parse(fs.readFileSync("desktop/package.json", "utf8")).version;
+            const [baseMajor, baseMinor] = pkgVer.split(".").map((n) => Number.parseInt(n, 10) || 0);
+            let releases = [];
+            try {
+              releases = JSON.parse(fs.readFileSync(0, "utf8"));
+            } catch {}
+            let maxPatch = 0;
+            if (Array.isArray(releases)) {
+              for (const rel of releases) {
+                if (!rel || rel.draft) continue;
+                const m = String(rel.tag_name || "").trim().match(/^v?\.?(\d+)\.(\d+)\.(\d+)/i);
+                if (!m) continue;
+                const maj = Number.parseInt(m[1], 10);
+                const min = Number.parseInt(m[2], 10);
+                const pat = Number.parseInt(m[3], 10);
+                if (maj === baseMajor && min === baseMinor && pat >= maxPatch) {
+                  maxPatch = pat;
+                }
+              }
+            }
+            process.stdout.write(`${baseMajor}.${baseMinor}.${maxPatch + 1}`);
+          ')"
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
             SHOULD_PUBLISH="true"
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
-            VERSION="${BASE_MINOR}.${GITHUB_RUN_NUMBER}"
+            VERSION="$NEXT_VERSION"
             SHOULD_PUBLISH="true"
           else
             CLEAN_INPUT="${INPUT_VERSION#v}"
             if [ -n "$CLEAN_INPUT" ]; then
               VERSION="$CLEAN_INPUT"
             else
-              VERSION="${BASE_MINOR}.${GITHUB_RUN_NUMBER}"
+              VERSION="$NEXT_VERSION"
             fi
             SHOULD_PUBLISH="$INPUT_PUBLISH"
           fi
@@ -81,10 +105,18 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ steps.meta.outputs.tag }}
         run: |
-          if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            IS_DRAFT="$(gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)"
+            if [ "$IS_DRAFT" = "true" ]; then
+              gh release delete "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --yes || true
+            fi
+          fi
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
               --target "${{ github.sha }}" \
               --draft \
               --title "Brogaard Suite $RELEASE_TAG" \
@@ -177,6 +209,7 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ needs.prepare-release.outputs.tag }}
         run: |
-          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
