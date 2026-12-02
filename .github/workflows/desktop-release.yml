@@ -43,6 +43,11 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v7
 
+      - name: Setup Node.js 22 LTS
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+
       - name: Resolve version and release flags
         id: meta
         shell: bash
@@ -123,6 +128,35 @@ jobs:
               --generate-notes
           fi
 
+      - name: Build Shared Frontend
+        shell: bash
+        working-directory: frontend
+        run: |
+          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+          npm run build
+
+      - name: Build Shared Backend
+        shell: bash
+        working-directory: backend
+        run: |
+          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
+          npm run build
+          npm prune --omit=dev
+
+      - name: Prepare Shared Desktop Bundle
+        shell: bash
+        run: |
+          node desktop/scripts/prepare-bundle.mjs
+          tar -czf suite-bundle.tar.gz -C desktop/bundle backend
+
+      - name: Upload shared bundle artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: suite-bundle
+          path: suite-bundle.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
   build:
     needs: prepare-release
     strategy:
@@ -159,22 +193,19 @@ jobs:
             fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
           "
 
-      - name: Build Frontend
-        shell: bash
-        working-directory: frontend
-        run: |
-          npm install --no-audit --no-fund
-          npm run build
+      - name: Download shared bundle artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: suite-bundle
+          path: desktop/bundle-archive
 
-      - name: Build Backend
+      - name: Extract shared bundle
         shell: bash
-        working-directory: backend
         run: |
-          npm install --no-audit --no-fund
-          npm run build
-          npm prune --omit=dev
+          mkdir -p desktop/bundle
+          tar -xzf desktop/bundle-archive/suite-bundle.tar.gz -C desktop/bundle
 
-      - name: Prepare Desktop Bundle & Build ${{ matrix.label }}
+      - name: Build ${{ matrix.label }}
         shell: bash
         working-directory: desktop
         env:
@@ -183,8 +214,7 @@ jobs:
           PUBLISH_MODE: ${{ needs.prepare-release.outputs.should_publish == 'true' && 'always' || 'never' }}
           TARGET_PLATFORM: ${{ matrix.platform }}
         run: |
-          npm install --no-audit --no-fund
-          npm run prepare:bundle
+          npm install --no-audit --no-fund --fetch-retries=5 --fetch-retry-mintimeout=20000 --fetch-retry-maxtimeout=120000
           npx electron-builder "--${TARGET_PLATFORM}" --x64 --publish "${PUBLISH_MODE}"
 
       - name: Upload installer artifacts
