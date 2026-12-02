@@ -90,6 +90,28 @@ function formatIsoTime(iso: string | null): string {
   return dt.toLocaleTimeString(dateLocale.value, { hour: '2-digit', minute: '2-digit' });
 }
 
+const isSyncingAllOffline = ref(false);
+
+async function syncAllOfflineNow() {
+  if (!suiteStore.isOnline || mailStore.isCachingOffline || isSyncingAllOffline.value) return;
+  isSyncingAllOffline.value = true;
+  try {
+    await Promise.all([
+      suiteStore.isAnyModuleEnabled('calendar')
+        ? calendarStore.syncWithServer(true).catch(() => {})
+        : Promise.resolve(),
+      suiteStore.isAnyModuleEnabled('contacts')
+        ? contactsStore.syncWithServer(true).catch(() => {})
+        : Promise.resolve()
+    ]);
+    if (suiteStore.isAnyModuleEnabled('mail')) {
+      await mailStore.syncAllMailForOffline({ silent: false, forceFullHeaders: true });
+    }
+  } finally {
+    isSyncingAllOffline.value = false;
+  }
+}
+
 const activeLastSyncedLabel = computed(() => {
   if (suiteStore.activeModule === 'mail') return mailStore.lastSyncedAt || '';
   if (suiteStore.activeModule === 'calendar') return formatIsoTime(calendarStore.lastSyncedAt);
@@ -350,26 +372,82 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div
-          v-if="suiteStore.activeModule === 'mail'"
-          class="pt-2 border-t border-white/10 space-y-1.5"
-        >
-          <div class="flex items-center justify-between text-[10.5px] text-slate-400 px-0.5">
-            <span>{{ L('Offline-cache på enheden', 'Device offline cache') }}</span>
-            <strong class="text-slate-200">{{ L(`${mailStore.offlineCachedCount} gemt`, `${mailStore.offlineCachedCount} saved`) }}</strong>
-          </div>
+        <div class="pt-2 border-t border-white/10 space-y-2">
           <button
             type="button"
-            :disabled="mailStore.isCachingOffline || !mailStore.isOnline || mailStore.messages.length === 0"
+            class="w-full px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] transition"
+            @click="mailStore.toggleAutoOfflineCache()"
+          >
+            <span class="text-slate-200 font-medium truncate">
+              {{ L('Automatisk fuld offline-cache', 'Automatic full offline cache') }}
+            </span>
+            <span
+              class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border transition"
+              :class="
+                mailStore.autoOfflineCacheEnabled
+                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                  : 'bg-slate-800 text-slate-400 border-slate-700'
+              "
+            >
+              {{ mailStore.autoOfflineCacheEnabled ? L('Til', 'On') : L('Fra', 'Off') }}
+            </span>
+          </button>
+
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[10.5px] text-slate-400 px-0.5">
+            <span>{{ L('Gemt lokalt på enheden:', 'Saved locally on device:') }}</span>
+            <strong class="text-slate-200">
+              {{ mailStore.offlineCachedCount }} {{ L('mails', 'emails') }}
+              <template v-if="mailStore.offlineCachedHeadersCount > mailStore.offlineCachedCount">
+                ({{ mailStore.offlineCachedHeadersCount }} {{ L('overskrifter', 'headers') }})
+              </template>
+              · {{ calendarStore.events.length }} {{ L('aftaler', 'events') }}
+              · {{ contactsStore.contacts.length }} {{ L('kontakter', 'contacts') }}
+            </strong>
+          </div>
+
+          <div
+            v-if="mailStore.isCachingOffline && mailStore.offlineCacheProgress.total > 0"
+            class="space-y-1"
+          >
+            <div class="flex items-center justify-between text-[10px] text-slate-300 px-0.5">
+              <span class="truncate">
+                {{
+                  mailStore.offlineCacheFolderLabel
+                    ? L(`Cacher ${mailStore.offlineCacheFolderLabel}...`, `Caching ${mailStore.offlineCacheFolderLabel}...`)
+                    : L('Cacher e-mails...', 'Caching emails...')
+                }}
+              </span>
+              <span class="font-mono shrink-0">
+                {{ mailStore.offlineCacheProgress.done }}/{{ mailStore.offlineCacheProgress.total }}
+              </span>
+            </div>
+            <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+              <div
+                class="h-full bg-emerald-400 transition-all duration-200"
+                :style="{
+                  width: `${Math.min(100, Math.round((mailStore.offlineCacheProgress.done / Math.max(1, mailStore.offlineCacheProgress.total)) * 100))}%`
+                }"
+              ></div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            :disabled="mailStore.isCachingOffline || isSyncingAllOffline || !suiteStore.isOnline"
             class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
-            @click="mailStore.prefetchFolderForOffline(50)"
+            @click="syncAllOfflineNow()"
           >
             <Download class="w-3.5 h-3.5 text-emerald-400" />
             <span>
               {{
                 mailStore.isCachingOffline
-                  ? L(`Gemmer ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`, `Saving ${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total}...`)
-                  : L('Gem seneste 50 i mappen til offline', 'Save latest 50 in folder for offline')
+                  ? L(
+                      `Gemmer ${mailStore.offlineCacheFolderLabel || ''} (${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total})...`,
+                      `Saving ${mailStore.offlineCacheFolderLabel || ''} (${mailStore.offlineCacheProgress.done}/${mailStore.offlineCacheProgress.total})...`
+                    )
+                  : isSyncingAllOffline
+                    ? L('Synkroniserer kalender & kontakter...', 'Syncing calendar & contacts...')
+                    : L('Synkronisér alt til offline nu', 'Sync all for offline now')
               }}
             </span>
           </button>

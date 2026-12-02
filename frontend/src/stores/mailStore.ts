@@ -43,6 +43,22 @@ import {
 const UNDO_TTL_MS = 30000;
 const MAIL_PAGE_SIZE = 120;
 const LOCAL_ALIASES_PREFIX = 'imap_sync_mail_aliases_';
+const AUTO_OFFLINE_CACHE_KEY = 'brogaard_suite_auto_offline_cache_v1';
+
+function loadAutoOfflineCachePref(): boolean {
+  if (typeof localStorage === 'undefined') return true;
+  try {
+    return localStorage.getItem(AUTO_OFFLINE_CACHE_KEY) !== 'false';
+  } catch {
+    return true;
+  }
+}
+
+function requestPersistentStorage() {
+  if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
+    void navigator.storage.persist().catch(() => {});
+  }
+}
 const LAYOUT_MODE_KEY = 'imap_sync_mail_layout_mode_v1';
 const READER_THEME_KEY = 'imap_sync_mail_reader_theme_v1';
 
@@ -60,12 +76,18 @@ export const useMailStore = defineStore('mail', () => {
   const isLoadingMessage = ref(false);
   const isSendingMail = ref(false);
   const isCachingOffline = ref(false);
+  const autoOfflineCacheEnabled = ref<boolean>(loadAutoOfflineCachePref());
   const offlineCachedCount = ref(0);
+  const offlineCachedHeadersCount = ref(0);
   const offlineCacheProgress = ref<{ done: number; total: number }>({ done: 0, total: 0 });
+  const offlineCacheFolderLabel = ref('');
+  const lastFullOfflineSyncAt = ref<string | null>(null);
   const lastSyncedAt = ref<string | null>(null);
 
   const autoRefreshMinutes = computed<AutoRefreshMinutes>(() => suiteStore.autoRefreshMinutes);
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
+  let autoOfflineCacheTimer: ReturnType<typeof setTimeout> | null = null;
+  let offlineSyncAbortFlag = false;
 
   watch(
     () => suiteStore.autoRefreshMinutes,
@@ -323,15 +345,67 @@ export const useMailStore = defineStore('mail', () => {
 
   async function refreshOfflineCachedCount() {
     try {
-      offlineCachedCount.value = await db.mailDetails.count();
+      const [detailsCount, headersCount] = await Promise.all([
+        db.mailDetails.count(),
+        db.mailHeaders.count()
+      ]);
+      offlineCachedCount.value = detailsCount;
+      offlineCachedHeadersCount.value = headersCount;
     } catch {
       // Ignorér IndexedDB fejl
     }
   }
 
+  function scheduleAutoOfflineCache(delayMs = 4000) {
+    if (autoOfflineCacheTimer) {
+      clearTimeout(autoOfflineCacheTimer);
+      autoOfflineCacheTimer = null;
+    }
+    if (!autoOfflineCacheEnabled.value || !isAuthenticated.value) return;
+    autoOfflineCacheTimer = setTimeout(() => {
+      autoOfflineCacheTimer = null;
+      if (
+        autoOfflineCacheEnabled.value &&
+        isAuthenticated.value &&
+        suiteStore.isOnline &&
+        !isCachingOffline.value
+      ) {
+        void syncAllMailForOffline({ silent: true, forceFullHeaders: false });
+      }
+    }, delayMs);
+  }
+
+  function setAutoOfflineCacheEnabled(enabled: boolean) {
+    autoOfflineCacheEnabled.value = enabled;
+    if (typeof localStorage !== 'undefined') {
+      try {
+        localStorage.setItem(AUTO_OFFLINE_CACHE_KEY, enabled ? 'true' : 'false');
+      } catch {
+        // Ignorér storage-fejl
+      }
+    }
+    if (enabled) {
+      requestPersistentStorage();
+      scheduleAutoOfflineCache(1500);
+    } else {
+      offlineSyncAbortFlag = true;
+      if (autoOfflineCacheTimer) {
+        clearTimeout(autoOfflineCacheTimer);
+        autoOfflineCacheTimer = null;
+      }
+    }
+  }
+
+  function toggleAutoOfflineCache() {
+    setAutoOfflineCacheEnabled(!autoOfflineCacheEnabled.value);
+  }
+
   async function hydrateSession(user: string, serverAliases: SenderAlias[]) {
     setupAutoRefreshTimer();
     syncLocalAliasesCache(user, serverAliases);
+    if (autoOfflineCacheEnabled.value) {
+      requestPersistentStorage();
+    }
 
     try {
       const cachedFolders = await db.mailFolders.toArray();
@@ -351,6 +425,7 @@ export const useMailStore = defineStore('mail', () => {
 
     if (suiteStore.browserOnline) {
       await syncWithServer(true);
+      scheduleAutoOfflineCache(4000);
     }
   }
 
@@ -362,6 +437,9 @@ export const useMailStore = defineStore('mail', () => {
     setupAutoRefreshTimer();
     folders.value = res.folders;
     syncLocalAliasesCache(res.username, res.aliases || []);
+    if (autoOfflineCacheEnabled.value) {
+      requestPersistentStorage();
+    }
 
     try {
       await db.mailFolders.clear();
@@ -376,12 +454,18 @@ export const useMailStore = defineStore('mail', () => {
     const inbox = res.folders.find((f) => f.specialUse === 'inbox') || res.folders[0];
     activeFolderPath.value = inbox ? inbox.path : 'INBOX';
     await loadFolderMessages(activeFolderPath.value, true);
+    scheduleAutoOfflineCache(4000);
   }
 
   function resetState() {
     if (autoRefreshTimer) {
       clearInterval(autoRefreshTimer);
       autoRefreshTimer = null;
+    }
+    offlineSyncAbortFlag = true;
+    if (autoOfflineCacheTimer) {
+      clearTimeout(autoOfflineCacheTimer);
+      autoOfflineCacheTimer = null;
     }
     folders.value = [];
     messages.value = [];
@@ -391,7 +475,10 @@ export const useMailStore = defineStore('mail', () => {
     isEmptyingFolder.value = false;
     isCachingOffline.value = false;
     offlineCachedCount.value = 0;
+    offlineCachedHeadersCount.value = 0;
     offlineCacheProgress.value = { done: 0, total: 0 };
+    offlineCacheFolderLabel.value = '';
+    lastFullOfflineSyncAt.value = null;
     selectedMessageIds.value = [];
     selectionAnchorId.value = null;
     selectionFocusId.value = null;
@@ -440,6 +527,10 @@ export const useMailStore = defineStore('mail', () => {
           L('Mapper og e-mails er opdateret fra IMAP-serveren.', 'Folders and emails updated from the IMAP server.'),
           'success'
         );
+      }
+
+      if (isAutoBackground && autoOfflineCacheEnabled.value && suiteStore.isOnline) {
+        scheduleAutoOfflineCache(3000);
       }
     } catch (err: any) {
       suiteStore.reportMailcowStatus(false);
@@ -525,7 +616,9 @@ export const useMailStore = defineStore('mail', () => {
       suiteStore.reportMailcowStatus(true);
 
       try {
-        await db.mailHeaders.where('folder').equals(folderPath).delete();
+        if (res.messages.length >= res.total) {
+          await db.mailHeaders.where('folder').equals(folderPath).delete();
+        }
         if (res.messages.length > 0) {
           await db.mailHeaders.bulkPut(toPlainObject(res.messages));
         }
@@ -877,6 +970,193 @@ export const useMailStore = defineStore('mail', () => {
       return savedCount;
     } finally {
       isCachingOffline.value = false;
+    }
+  }
+
+  function folderSyncPriority(folder: MailFolder): number {
+    if (folder.specialUse === 'inbox') return 0;
+    if (folder.specialUse === 'sent') return 1;
+    if (folder.specialUse === 'drafts') return 3;
+    if (folder.specialUse === 'trash') return 4;
+    return 2;
+  }
+
+  async function syncAllMailForOffline(options?: {
+    silent?: boolean;
+    forceFullHeaders?: boolean;
+  }): Promise<number> {
+    const silent = Boolean(options?.silent);
+    const forceFullHeaders = Boolean(options?.forceFullHeaders);
+    if (!isAuthenticated.value || !suiteStore.isOnline || isCachingOffline.value) return 0;
+
+    offlineSyncAbortFlag = false;
+    isCachingOffline.value = true;
+    offlineCacheFolderLabel.value = '';
+    offlineCacheProgress.value = { done: 0, total: 0 };
+    requestPersistentStorage();
+
+    let totalSaved = 0;
+    try {
+      let targetFolders = folders.value.slice();
+      if (targetFolders.length === 0) {
+        try {
+          targetFolders = await fetchFoldersApi();
+          folders.value = targetFolders;
+          await db.mailFolders.clear();
+          if (targetFolders.length > 0) {
+            await db.mailFolders.bulkPut(toPlainObject(targetFolders));
+          }
+        } catch {
+          return 0;
+        }
+      }
+
+      const syncFolders = targetFolders
+        .filter((f) => f.specialUse !== 'junk')
+        .sort((a, b) => folderSyncPriority(a) - folderSyncPriority(b));
+
+      for (const folder of syncFolders) {
+        if (offlineSyncAbortFlag || !isAuthenticated.value || !suiteStore.isOnline) break;
+        offlineCacheFolderLabel.value = folder.name || folder.path;
+
+        let folderHeaders: MailHeader[] = [];
+        try {
+          const cachedHeaders = await db.mailHeaders.where('folder').equals(folder.path).toArray();
+          const cachedIdSet = new Set(cachedHeaders.map((h) => h.id));
+          const pageSize = 200;
+          const firstPage = await fetchFolderMessagesApi({
+            folder: folder.path,
+            limit: pageSize,
+            offset: 0
+          });
+
+          const cacheMatchesTopPage =
+            !forceFullHeaders &&
+            cachedHeaders.length > 0 &&
+            cachedHeaders.length === firstPage.total &&
+            firstPage.messages.every((m) => cachedIdSet.has(m.id));
+
+          if (cacheMatchesTopPage) {
+            folderHeaders = cachedHeaders;
+          } else {
+            const collectedMap = new Map<string, MailHeader>();
+            for (const m of firstPage.messages) collectedMap.set(m.id, m);
+            if (firstPage.messages.length > 0) {
+              await db.mailHeaders.bulkPut(toPlainObject(firstPage.messages));
+            }
+
+            let offset = firstPage.messages.length;
+            const maxToFetch = Math.min(10000, firstPage.total);
+            while (
+              offset < maxToFetch &&
+              !offlineSyncAbortFlag &&
+              isAuthenticated.value &&
+              suiteStore.isOnline
+            ) {
+              const nextPage = await fetchFolderMessagesApi({
+                folder: folder.path,
+                limit: pageSize,
+                offset
+              });
+              if (nextPage.messages.length === 0) break;
+              let addedNew = 0;
+              for (const m of nextPage.messages) {
+                if (!collectedMap.has(m.id)) {
+                  collectedMap.set(m.id, m);
+                  addedNew += 1;
+                }
+              }
+              await db.mailHeaders.bulkPut(toPlainObject(nextPage.messages));
+              offset += nextPage.messages.length;
+              if (addedNew === 0) break;
+              await new Promise((resolve) => setTimeout(resolve, 40));
+            }
+
+            folderHeaders = Array.from(collectedMap.values());
+
+            // Beskær slettede e-mails fra lokal cache, når hele mappen blev hentet færdig
+            if (!offlineSyncAbortFlag && offset >= maxToFetch) {
+              const liveIds = new Set(folderHeaders.map((h) => h.id));
+              const staleIds = cachedHeaders
+                .filter((h) => !liveIds.has(h.id))
+                .map((h) => h.id);
+              if (staleIds.length > 0) {
+                await db.mailHeaders.bulkDelete(staleIds).catch(() => {});
+                await db.mailDetails.bulkDelete(staleIds).catch(() => {});
+              }
+            }
+          }
+        } catch {
+          continue;
+        }
+
+        if (offlineSyncAbortFlag || !isAuthenticated.value || !suiteStore.isOnline) break;
+        if (folderHeaders.length === 0) continue;
+
+        folderHeaders.sort((a, b) => {
+          const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
+          return diff !== 0 ? diff : b.uid - a.uid;
+        });
+
+        const existingKeys = new Set<string>();
+        const existingList = await db.mailDetails.bulkGet(folderHeaders.map((m) => m.id));
+        for (const item of existingList) {
+          if (item?.id) existingKeys.add(item.id);
+        }
+
+        const missing = folderHeaders.filter((m) => !existingKeys.has(m.id));
+        if (missing.length === 0) continue;
+
+        offlineCacheProgress.value = { done: 0, total: missing.length };
+        let nextIndex = 0;
+        const concurrency = Math.min(2, missing.length);
+
+        const worker = async () => {
+          while (
+            nextIndex < missing.length &&
+            !offlineSyncAbortFlag &&
+            isAuthenticated.value &&
+            suiteStore.isOnline
+          ) {
+            const item = missing[nextIndex++];
+            try {
+              // markSeen=false så ulæste e-mails ikke markeres som læst under automatisk offline-caching
+              const detail = await fetchMessageDetailApi(item.folder, item.uid, false);
+              await db.mailDetails.put(toPlainObject(detail));
+              totalSaved += 1;
+              offlineCachedCount.value += 1;
+            } catch {
+              // Ignorér enkelte fejlede beskeder og fortsæt
+            } finally {
+              offlineCacheProgress.value = {
+                done: offlineCacheProgress.value.done + 1,
+                total: missing.length
+              };
+            }
+            await new Promise((resolve) => setTimeout(resolve, 40));
+          }
+        };
+
+        await Promise.all(Array.from({ length: concurrency }, () => worker()));
+      }
+
+      await refreshOfflineCachedCount();
+      lastFullOfflineSyncAt.value = new Date().toISOString();
+
+      if (!silent) {
+        notify(
+          L('Fuld offline-cache opdateret', 'Full offline cache updated'),
+          L(
+            `Gemte ${totalSaved} nye e-mail(s) lokalt (i alt ${offlineCachedCount.value} e-mails, alle mapper ekskl. spam).`,
+            `Saved ${totalSaved} new email(s) locally (${offlineCachedCount.value} total emails, all folders excl. spam).`
+          ),
+          'success'
+        );
+      }
+      return totalSaved;
+    } finally {
+      isCachingOffline.value = false;
+      offlineCacheFolderLabel.value = '';
     }
   }
 
@@ -1883,8 +2163,12 @@ export const useMailStore = defineStore('mail', () => {
     isLoadingMessage,
     isSendingMail,
     isCachingOffline,
+    autoOfflineCacheEnabled,
     offlineCachedCount,
+    offlineCachedHeadersCount,
     offlineCacheProgress,
+    offlineCacheFolderLabel,
+    lastFullOfflineSyncAt,
     lastSyncedAt,
     autoRefreshMinutes,
     setAutoRefreshMinutes,
@@ -1942,6 +2226,9 @@ export const useMailStore = defineStore('mail', () => {
     openMessage,
     refreshOfflineCachedCount,
     prefetchFolderForOffline,
+    syncAllMailForOffline,
+    setAutoOfflineCacheEnabled,
+    toggleAutoOfflineCache,
     selectMessageRange,
     selectAllInCurrentList,
     navigateSelection,
