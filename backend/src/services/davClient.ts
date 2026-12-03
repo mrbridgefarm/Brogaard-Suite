@@ -120,11 +120,11 @@ export function assertSafeCalDavUrl(rawUrl: string): URL {
     throw new Error('Kun HTTP/HTTPS-protokoller er tilladt.');
   }
 
-  // Hvis URL'en matcher den administrator-konfigurerede DEFAULT_CALDAV_URL, DEFAULT_MAIL_HOST eller DEFAULT_IMAP_HOST, er den altid tilladt
-  const defaultEnvUrl = process.env.DEFAULT_CALDAV_URL?.trim();
-  if (defaultEnvUrl) {
+  // Hvis URL'en matcher den administrator-konfigurerede DEFAULT_CALDAV_URL, MAILCOW_API_URL, DEFAULT_MAIL_HOST eller DEFAULT_IMAP_HOST, er den altid tilladt
+  for (const configuredEnvUrl of [process.env.DEFAULT_CALDAV_URL?.trim(), process.env.MAILCOW_API_URL?.trim()]) {
+    if (!configuredEnvUrl) continue;
     try {
-      const defObj = new URL(/^https?:\/\//i.test(defaultEnvUrl) ? defaultEnvUrl : `https://${defaultEnvUrl}`);
+      const defObj = new URL(/^https?:\/\//i.test(configuredEnvUrl) ? configuredEnvUrl : `https://${configuredEnvUrl}`);
       if (urlObj.origin.toLowerCase() === defObj.origin.toLowerCase()) {
         return urlObj;
       }

@@ -16,7 +16,11 @@ export interface MailcowAdminSessionContext {
 }
 
 function getMailcowApiKey(): string {
-  return process.env.MAILCOW_API_KEY?.trim() || '';
+  const raw = process.env.MAILCOW_API_KEY?.trim() || '';
+  if ((raw.startsWith('"') && raw.endsWith('"')) || (raw.startsWith("'") && raw.endsWith("'"))) {
+    return raw.slice(1, -1).trim();
+  }
+  return raw;
 }
 
 export function hasMailcowApiKey(): boolean {
@@ -181,6 +185,8 @@ async function mailcowApiRequest<T = unknown>(
     headers: {
       'X-API-Key': apiKey,
       Accept: 'application/json',
+      'User-Agent': 'Brogaard-Suite/1.0',
+      'Sec-Fetch-Dest': 'empty',
       ...(body !== undefined ? { 'Content-Type': 'application/json; charset=utf-8' } : {})
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
@@ -196,8 +202,33 @@ async function mailcowApiRequest<T = unknown>(
   }
 
   if (!res.ok) {
+    const serverHdr = (res.headers.get('server') || '').trim();
+    const cfRay = (res.headers.get('cf-ray') || '').trim();
+    const ctHdr = (res.headers.get('content-type') || '').trim();
+    const titleMatch = text.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+    const plainSnippet = (titleMatch ? titleMatch[1] : text.replace(/<[^>]+>/g, ' '))
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 140);
+    console.warn(
+      `[MailcowAdmin] ${method} ${targetUrl} -> HTTP ${res.status} (server=${serverHdr || '-'}, ct=${ctHdr || '-'}): ${plainSnippet || '(tomt svar)'}`
+    );
+
     const apiErr = parseMailcowError(parsed);
-    throw new Error(apiErr || `Mailcow API svarede med HTTP ${res.status}.`);
+    if (apiErr) {
+      throw new Error(apiErr);
+    }
+    if (res.status === 403) {
+      const originInfo = [serverHdr, cfRay ? 'Cloudflare' : '', plainSnippet]
+        .filter(Boolean)
+        .join(' · ');
+      throw new Error(
+        `Mailcow API svarede med HTTP 403${originInfo ? ` (${originInfo})` : ''} — blokeret af reverse proxy, WAF (f.eks. Pangolin/CrowdSec/Cloudflare) eller Nginx på /api/v1/.`
+      );
+    }
+    throw new Error(
+      `Mailcow API svarede med HTTP ${res.status}${plainSnippet ? `: ${plainSnippet}` : '.'}`
+    );
   }
 
   const errMsg = parseMailcowError(parsed);
