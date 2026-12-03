@@ -221,8 +221,8 @@ docker compose up -d
 | `MAILCOW_API_KEY` | *(empty)* | Optional Mailcow API key (Read-Only fetches hidden/domain aliases; Read-Write required for built-in password change & time-limited aliases) |
 | `MAILCOW_API_URL` | *(uses `DEFAULT_MAIL_HOST`)* | Optional Mailcow API base URL override |
 | `MAILCOW_PORTAL_URL` | *(uses `https://<host>/user`)* | Fallback Mailcow user portal URL linked when built-in password change is disabled |
-| `MAILCOW_ALLOW_PASSWORD_CHANGE` | `false` | Set `true` (with Read-Write `MAILCOW_API_KEY`) to enable built-in password change for signed-in users |
-| `MAILCOW_ALLOW_TEMP_ALIASES` | `false` | Enable Mailcow time-limited aliases (`true` for all users, or comma-separated emails/`@domain` allowlist; requires Read-Write `MAILCOW_API_KEY`) |
+| `MAILCOW_ALLOW_PASSWORD_CHANGE` | `true` *(when API key set)* | Automatically enabled when `MAILCOW_API_KEY` is set; set to `false` to disable built-in password change |
+| `MAILCOW_ALLOW_TEMP_ALIASES` | `true` *(when API key set)* | Automatically enabled for all users when `MAILCOW_API_KEY` is set; set `false` to disable or provide a comma-separated emails/`@domain` allowlist |
 | `ALLOW_INSECURE_TLS` | `false` | Set `true` only if Mailcow uses a self-signed certificate on an internal network |
 | `SESSION_SECRET` | *(generated if unset)* | Random 32+ character secret used for AES-256-GCM session encryption (`openssl rand -hex 32`) |
 | `DATA_DIR` | `/app/data` | Persistent directory for public share tokens and app state |

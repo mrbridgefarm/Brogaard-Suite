@@ -296,7 +296,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
           type="button"
           class="flex items-center justify-between px-2 py-2 rounded-xl bg-blue-600/15 hover:bg-blue-600/25 border border-blue-500/30 text-xs text-blue-300 font-semibold transition"
           :title="L('Administrér dine afsender-aliaser', 'Manage your sender aliases')"
-          @click="store.isAliasModalOpen = true; if (props.mobileDrawer) emit('close-drawer')"
+          @click="store.openAliasModal('sender'); if (props.mobileDrawer) emit('close-drawer')"
         >
           <span class="flex items-center gap-1 truncate">
             <AtSign class="w-3.5 h-3.5 text-blue-400 shrink-0" />

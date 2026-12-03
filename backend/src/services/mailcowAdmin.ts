@@ -33,7 +33,9 @@ function isFalsyFlag(val: string): boolean {
 
 export function isPasswordChangeEnabled(): boolean {
   if (!hasMailcowApiKey()) return false;
-  return isTruthyFlag(process.env.MAILCOW_ALLOW_PASSWORD_CHANGE || '');
+  const raw = String(process.env.MAILCOW_ALLOW_PASSWORD_CHANGE || '').trim();
+  if (raw && isFalsyFlag(raw)) return false;
+  return true;
 }
 
 export function isTempAliasesAllowedForUser(username: string): boolean {
@@ -42,8 +44,8 @@ export function isTempAliasesAllowedForUser(username: string): boolean {
   if (!cleanUser) return false;
 
   const raw = String(process.env.MAILCOW_ALLOW_TEMP_ALIASES || '').trim();
-  if (!raw || isFalsyFlag(raw)) return false;
-  if (raw === '*' || isTruthyFlag(raw)) return true;
+  if (raw && isFalsyFlag(raw)) return false;
+  if (!raw || raw === '*' || isTruthyFlag(raw)) return true;
 
   const entries = raw
     .split(/[\s,;]+/)
