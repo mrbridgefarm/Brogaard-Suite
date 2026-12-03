@@ -285,8 +285,8 @@ watch(
                 {{
                   store.aliasModalTab === 'temp'
                     ? L(
-                        'Generér engangs- eller tidsbegrænsede adresser i Mailcow for at beskytte din rigtige mail',
-                        'Generate time-limited disposable addresses in Mailcow to protect your primary email'
+                        'Generér engangs- eller tidsbegrænsede adresser for at beskytte din rigtige mail',
+                        'Generate time-limited disposable addresses to protect your primary email'
                       )
                     : L(
                         'Tilføj og gem dine mail-aliaser, visningsnavne og signaturer',
@@ -422,20 +422,16 @@ watch(
                   type="button"
                   :disabled="store.isSyncingAliases"
                   class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-600/20 hover:bg-sky-600/30 border border-sky-500/40 text-sky-300 text-[11px] font-semibold transition disabled:opacity-50"
-                  :title="L('Hent automatisk alle aliaser og afsender-rettigheder fra Mailcow / SOGo', 'Automatically fetch all aliases and send-as permissions from Mailcow / SOGo')"
+                  :title="L('Hent automatisk alle aliaser og afsender-rettigheder fra mailserveren', 'Automatically fetch all aliases and send-as permissions from the mail server')"
                   @click="store.syncAliasesFromMailcow()"
                 >
                   <RefreshCw class="w-3 h-3" :class="{ 'animate-spin': store.isSyncingAliases }" />
-                  <span>{{ store.isSyncingAliases ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér fra Mailcow', 'Sync from Mailcow') }}</span>
+                  <span>{{ store.isSyncingAliases ? L('Synkroniserer...', 'Syncing...') : L('Synkronisér fra server', 'Sync from server') }}</span>
                 </button>
               </div>
 
               <p class="text-[11px] text-slate-400 leading-relaxed">
-                {{ L('Mailcow-aliaser markeret som synlige i SOGo hentes automatisk. Tilføj evt. en', 'Mailcow aliases marked visible in SOGo are fetched automatically. Optionally add a') }}
-                <code class="text-slate-300">MAILCOW_API_KEY</code>
-                {{ L('i', 'in') }}
-                <code class="text-slate-300">.env</code>
-                {{ L('for også at medtage skjulte aliaser og domæne-aliaser.', 'to also include hidden aliases and domain aliases.') }}
+                {{ L('Synlige afsender-aliaser på kontoen hentes automatisk fra serveren.', 'Visible sender aliases on your account are fetched automatically from the server.') }}
               </p>
 
               <div
@@ -457,9 +453,9 @@ watch(
                     <span
                       v-if="alias.source === 'mailcow'"
                       class="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-300 border border-sky-500/30 text-[10px] font-semibold"
-                      :title="L('Hentet automatisk fra Mailcow', 'Fetched automatically from Mailcow')"
+                      :title="L('Hentet automatisk fra serveren', 'Fetched automatically from server')"
                     >
-                      Mailcow
+                      Server
                     </span>
                   </div>
                   <div v-if="alias.signature" class="text-[11px] text-slate-400 truncate mt-0.5">
@@ -628,7 +624,7 @@ watch(
                 v-if="isLoadingTemp && tempAliases.length === 0"
                 class="p-6 text-center text-slate-400"
               >
-                {{ L('Henter midlertidige kaldenavne fra Mailcow...', 'Loading temporary aliases from Mailcow...') }}
+                {{ L('Henter midlertidige kaldenavne...', 'Loading temporary aliases...') }}
               </div>
 
               <div

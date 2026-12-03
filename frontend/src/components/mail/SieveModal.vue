@@ -246,14 +246,14 @@ function describeAction(a: SieveAction): string {
             <div>
               <div class="flex items-center gap-2">
                 <h3 class="text-sm sm:text-base font-bold text-slate-100">
-                  {{ L('Sieve Mail-Filtre & Regler (Mailcow / SOGo / Roundcube)', 'Sieve Mail Filters & Rules (Mailcow / SOGo / Roundcube)') }}
+                  {{ L('Sieve Mail-Filtre & Regler', 'Sieve Mail Filters & Rules') }}
                 </h3>
                 <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 text-[10px] font-semibold">
                   ManageSieve :4190
                 </span>
               </div>
               <p class="text-[11px] text-slate-400">
-                {{ L('Reglerne afvikles direkte på mailserveren 24/7 (synkroniseret med dit eksisterende SOGo/Mailcow script)', 'Rules run directly on the mail server 24/7 (synced with your existing SOGo/Mailcow script)') }}
+                {{ L('Reglerne afvikles direkte på mailserveren 24/7', 'Rules run directly on the mail server 24/7') }}
               </p>
             </div>
           </div>
@@ -262,7 +262,7 @@ function describeAction(a: SieveAction): string {
             <button
               type="button"
               class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
-              :title="L('Genindlæs regler fra Mailcow/SOGo', 'Reload rules from Mailcow/SOGo')"
+              :title="L('Genindlæs regler fra mailserveren', 'Reload rules from the mail server')"
               @click="store.loadSieveOverview()"
             >
               <RefreshCw class="w-4 h-4" :class="{ 'animate-spin text-blue-400': store.isLoadingSieve }" />
@@ -291,7 +291,7 @@ function describeAction(a: SieveAction): string {
                 :key="s.name"
                 :value="s.name"
               >
-                {{ s.name }} {{ s.active ? L('(Aktiv i Mailcow/SOGo)', '(Active in Mailcow/SOGo)') : '' }}
+                {{ s.name }} {{ s.active ? L('(Aktiv på serveren)', '(Active on server)') : '' }}
               </option>
               <option v-if="availableScripts.length === 0" value="sogo">
                 sogo ({{ L('Standard', 'Default') }})
@@ -549,7 +549,7 @@ function describeAction(a: SieveAction): string {
               <Filter class="w-8 h-8 text-slate-600 mx-auto" />
               <div class="font-semibold text-slate-300">{{ L('Ingen visuelle filterregler fundet endnu', 'No visual filter rules found yet') }}</div>
               <p class="text-[11px] text-slate-500 max-w-md mx-auto">
-                {{ L('Klik på "Tilføj ny filterregel" ovenfor for at sortere indkommende e-mails automatisk i mapper på Mailcow/SOGo.', 'Click "Add new filter rule" above to automatically sort incoming mail into folders on Mailcow/SOGo.') }}
+                {{ L('Klik på "Tilføj ny filterregel" ovenfor for at sortere indkommende e-mails automatisk i mapper på mailserveren.', 'Click "Add new filter rule" above to automatically sort incoming mail into folders on the mail server.') }}
               </p>
             </div>
 
@@ -642,7 +642,7 @@ function describeAction(a: SieveAction): string {
             <div class="p-3 rounded-xl bg-blue-500/10 border border-blue-500/30 flex items-start gap-2.5 text-blue-200">
               <AlertCircle class="w-4 h-4 text-blue-400 shrink-0 mt-0.5" />
               <div class="text-[11px] leading-relaxed">
-                {{ L('Her ser du det rå', 'Here is the raw') }} <strong>{{ L('Sieve-script', 'Sieve script') }}</strong> {{ L('direkte fra din Mailcow / SOGo server', 'straight from your Mailcow / SOGo server') }} (<code class="text-white">{{ selectedScriptName }}</code>). {{ L('Du kan redigere koden direkte og klikke', 'You can edit the code directly and click') }} <strong>{{ L('Gem & Aktivér på Serveren', 'Save & Activate on Server') }}</strong>. {{ L('Serveren validerer syntaksen automatisk før aktivering.', 'The server validates syntax automatically before activation.') }}
+                {{ L('Her ser du det rå', 'Here is the raw') }} <strong>{{ L('Sieve-script', 'Sieve script') }}</strong> {{ L('direkte fra mailserveren', 'straight from your mail server') }} (<code class="text-white">{{ selectedScriptName }}</code>). {{ L('Du kan redigere koden direkte og klikke', 'You can edit the code directly and click') }} <strong>{{ L('Gem & Aktivér på Serveren', 'Save & Activate on Server') }}</strong>. {{ L('Serveren validerer syntaksen automatisk før aktivering.', 'The server validates syntax automatically before activation.') }}
               </div>
             </div>
 

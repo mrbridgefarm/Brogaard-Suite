@@ -320,8 +320,8 @@ async function confirmDeleteCalendar(calId: string, name: string, isSubscribed =
 async function confirmDisableBirthdaySync(cal: CalendarSource) {
   const ok = window.confirm(
     L(
-      `Fjern "${cal.name}" fra Mailcow?\n\nKalenderen fjernes fra Mailcow (og dermed fra telefon/Thunderbird), og vises i stedet kun lokalt i Brogaard Suite.`,
-      `Remove "${cal.name}" from Mailcow?\n\nThe calendar will be removed from Mailcow (and thus from phones/Thunderbird), and shown locally in Brogaard Suite instead.`
+      `Fjern "${cal.name}" fra serveren?\n\nKalenderen fjernes fra serveren (og dermed fra telefon/Thunderbird), og vises i stedet kun lokalt i Brogaard Suite.`,
+      `Remove "${cal.name}" from the server?\n\nThe calendar will be removed from the server (and thus from phones/Thunderbird), and shown locally in Brogaard Suite instead.`
     )
   );
   if (ok) {
@@ -504,7 +504,7 @@ function removeSingleClipboardEvent(evId: string) {
           <div v-if="addCalendarMode === 'SHARED'" class="space-y-2">
             <form class="space-y-1.5" @submit.prevent="runSharedCalendarSearch">
               <div class="text-[10px] text-slate-400 leading-tight">
-                {{ L('Søg på en kollegas navn eller e-mail i Mailcow/SOGo (f.eks.', 'Search a colleague by name or email in Mailcow/SOGo (e.g.') }} <code class="text-slate-300">user@example.com</code>):
+                {{ L('Søg på en kollegas navn eller e-mail på serveren (f.eks.', 'Search a colleague by name or email on the server (e.g.') }} <code class="text-slate-300">user@example.com</code>):
               </div>
 
               <div class="relative flex items-center gap-1">
@@ -557,7 +557,7 @@ function removeSingleClipboardEvent(evId: string) {
               class="p-3 text-center rounded-lg bg-slate-900/70 border border-slate-800 text-[10.5px] text-slate-400 flex items-center justify-center gap-1.5"
             >
               <Loader2 class="w-3.5 h-3.5 animate-spin text-blue-400" />
-              <span>{{ L('Søger i Mailcow/SOGo...', 'Searching Mailcow/SOGo...') }}</span>
+              <span>{{ L('Søger på serveren...', 'Searching server...') }}</span>
             </div>
 
             <div
@@ -869,7 +869,7 @@ function removeSingleClipboardEvent(evId: string) {
                     class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition"
                     :title="
                       cal.isContactBirthdays
-                        ? L('Fjern fødselsdagskalender fra Mailcow og stop synk', 'Remove birthday calendar from Mailcow and stop sync')
+                        ? L('Fjern fødselsdagskalender fra serveren og stop synk', 'Remove birthday calendar from server and stop sync')
                         : cal.isSubscribed || cal.id.startsWith('sub::')
                           ? L('Afmeld kalender-abonnement', 'Unsubscribe calendar')
                           : L('Slet kalender (inkl. alle begivenheder)', 'Delete calendar (incl. all events)')
@@ -904,7 +904,7 @@ function removeSingleClipboardEvent(evId: string) {
                 <label
                   class="w-4 h-4 rounded-full border border-white/20 cursor-pointer flex items-center justify-center overflow-hidden shadow-inner ml-0.5"
                   :style="{ backgroundColor: cal.color }"
-                  :title="L('Klik for at ændre kalenderfarve (synkroniseres med Mailcow/SOGo)', 'Click to change calendar color (synced to Mailcow/SOGo)')"
+                  :title="L('Klik for at ændre kalenderfarve (synkroniseres med serveren)', 'Click to change calendar color (synced with server)')"
                 >
                   <input
                     type="color"
@@ -958,7 +958,7 @@ function removeSingleClipboardEvent(evId: string) {
                   type="checkbox"
                   class="rounded border-slate-600 bg-slate-900 text-blue-600 focus:ring-0 cursor-pointer shrink-0"
                 />
-                <span>{{ L('Omdøb også på Mailcow/SOGo', 'Also rename on Mailcow/SOGo') }}</span>
+                <span>{{ L('Omdøb også på serveren', 'Also rename on server') }}</span>
               </label>
               <div
                 v-else
@@ -1045,7 +1045,7 @@ function removeSingleClipboardEvent(evId: string) {
               type="button"
               :disabled="store.isSyncingBirthdaysToMailcow || !store.isOnline"
               class="w-full py-1.5 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-[10.5px] font-semibold text-emerald-200 flex items-center justify-center gap-1.5 transition disabled:opacity-50"
-              :title="L('Opretter kalenderen direkte på Mailcow/SOGo så telefon (iOS/Android) og Thunderbird får den med', 'Creates the calendar directly on Mailcow/SOGo so phones (iOS/Android) and Thunderbird sync it')"
+              :title="L('Opretter kalenderen direkte på serveren så telefon (iOS/Android) og Thunderbird får den med', 'Creates the calendar directly on the server so phones (iOS/Android) and Thunderbird sync it')"
               @click="store.syncBirthdaysToMailcow()"
             >
               <RefreshCw class="w-3 h-3 shrink-0" :class="store.isSyncingBirthdaysToMailcow ? 'animate-spin' : ''" />
@@ -1053,7 +1053,7 @@ function removeSingleClipboardEvent(evId: string) {
                 {{
                   store.isSyncingBirthdaysToMailcow
                     ? L('Synkroniserer...', 'Syncing...')
-                    : L('Sync til Mailcow', 'Sync to Mailcow')
+                    : L('Sync til server', 'Sync to server')
                 }}
               </span>
             </button>

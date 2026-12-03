@@ -341,8 +341,8 @@ function formatDate(iso: string | null): string {
                 <p class="text-[11px] text-slate-400 leading-relaxed">
                   {{
                     L(
-                      'Når 2FA er slået til, kræver login i Brogaard Suite ud over dit Mailcow-kodeord også en 6-cifret engangskode (Google Authenticator, Microsoft Authenticator, Bitwarden, 1Password osv.). IMAP/CalDAV i telefonapps påvirkes ikke.',
-                      'When 2FA is enabled, signing in to Brogaard Suite also requires a 6-digit code from an authenticator app. External IMAP/CalDAV apps are unaffected.'
+                      'Når 2FA er slået til, kræver login i Brogaard Suite ud over din adgangskode også en 6-cifret engangskode (Google Authenticator, Microsoft Authenticator, Bitwarden, 1Password osv.). IMAP/CalDAV i telefonapps påvirkes ikke.',
+                      'When 2FA is enabled, signing in to Brogaard Suite requires a 6-digit code from an authenticator app in addition to your account password. External IMAP/CalDAV apps are unaffected.'
                     )
                   }}
                 </p>
@@ -506,7 +506,7 @@ function formatDate(iso: string | null): string {
                     type="password"
                     autocomplete="current-password"
                     required
-                    :placeholder="L('Dit Mailcow-kodeord', 'Your Mailcow password')"
+                    :placeholder="L('Din adgangskode', 'Your password')"
                     class="px-3 py-1.5 bg-slate-900 border border-rose-500/30 rounded-xl text-slate-100 focus:outline-none focus:border-rose-400"
                   />
                   <input

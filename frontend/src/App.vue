@@ -126,7 +126,6 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     ) {
       mailStore.clearActiveMessage();
     }
-    if (mailStore.isComposeModalOpen) mailStore.isComposeModalOpen = false;
     if (mailStore.isAliasModalOpen) mailStore.isAliasModalOpen = false;
     if (mailStore.isSieveModalOpen) mailStore.isSieveModalOpen = false;
     if (calendarStore.isEventModalOpen) calendarStore.isEventModalOpen = false;
@@ -385,8 +384,8 @@ onUnmounted(() => {
                     'Offline — no network connection. Showing locally cached data from this device.'
                   )
                 : L(
-                    'Mailcow svarer ikke — viser lokalt gemte offline-data fra denne enhed.',
-                    'Mailcow is unreachable — showing locally cached offline data from this device.'
+                    'Mailserveren svarer ikke — viser lokalt gemte offline-data fra denne enhed.',
+                    'Mail server is unreachable — showing locally cached offline data from this device.'
                   )
             }}
           </span>

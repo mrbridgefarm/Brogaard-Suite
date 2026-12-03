@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, computed } from 'vue';
 import {
   AppWindow,
   Plus,
@@ -51,15 +51,40 @@ const protocolOptions = [
   { key: 'pop3_access', label: 'POP3' }
 ];
 
+const allowedProtocols = ref<string[]>(protocolOptions.map((p) => p.key));
+const availableProtocolOptions = computed(() =>
+  protocolOptions.filter((p) => allowedProtocols.value.includes(p.key))
+);
+
+function syncSelectedProtocolsToAllowed() {
+  const allowedSet = new Set(allowedProtocols.value);
+  const filtered = selectedProtocols.value.filter((p) => allowedSet.has(p));
+  if (filtered.length > 0) {
+    selectedProtocols.value = filtered;
+    return;
+  }
+  const defaults = ['imap_access', 'smtp_access', 'dav_access'].filter((p) => allowedSet.has(p));
+  if (defaults.length > 0) {
+    selectedProtocols.value = defaults;
+  } else if (allowedProtocols.value.length > 0) {
+    selectedProtocols.value = [allowedProtocols.value[0]];
+  } else {
+    selectedProtocols.value = [];
+  }
+}
+
 async function loadAppPasswords() {
   if (!suiteStore.canManageAppPasswords) return;
   isLoading.value = true;
   errorMsg.value = '';
   try {
-    appPasswords.value = await apiFetchAppPasswords();
+    const res = await apiFetchAppPasswords();
+    appPasswords.value = res.appPasswords;
+    allowedProtocols.value = res.allowedProtocols;
+    syncSelectedProtocolsToAllowed();
   } catch (err: any) {
     errorMsg.value =
-      err?.message || L('Kunne ikke hente app-kodeord fra Mailcow.', 'Could not load app passwords from Mailcow.');
+      err?.message || L('Kunne ikke hente app-kodeord.', 'Could not load app passwords.');
   } finally {
     isLoading.value = false;
   }
@@ -103,6 +128,10 @@ async function handleCreate() {
       protocols: selectedProtocols.value
     });
     appPasswords.value = res.appPasswords;
+    if (res.allowedProtocols) {
+      allowedProtocols.value = res.allowedProtocols;
+      syncSelectedProtocolsToAllowed();
+    }
     createdSecretBanner.value = {
       name: res.createdName,
       password: res.createdPassword
@@ -215,7 +244,7 @@ function formatCreated(raw: string): string {
             </div>
             <div>
               <h3 class="text-sm font-bold text-slate-100">
-                {{ L('App-kodeord (Mailcow)', 'App Passwords (Mailcow)') }}
+                {{ L('App-kodeord', 'App Passwords') }}
               </h3>
               <p class="text-[11px] text-slate-400">
                 {{
@@ -275,9 +304,9 @@ function formatCreated(raw: string): string {
               <label class="block text-slate-400 mb-1.5">
                 {{ L('Tilladte protokoller:', 'Allowed protocols:') }}
               </label>
-              <div class="flex flex-wrap gap-1.5">
+              <div v-if="availableProtocolOptions.length > 0" class="flex flex-wrap gap-1.5">
                 <button
-                  v-for="proto in protocolOptions"
+                  v-for="proto in availableProtocolOptions"
                   :key="proto.key"
                   type="button"
                   class="px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition"
@@ -291,20 +320,28 @@ function formatCreated(raw: string): string {
                   {{ proto.label }}
                 </button>
               </div>
+              <div v-else class="text-[11px] text-amber-300">
+                {{
+                  L(
+                    'Ingen protokoller er aktiveret til app-kodeord på denne konto.',
+                    'No protocols are enabled for app passwords on this account.'
+                  )
+                }}
+              </div>
             </div>
 
             <div class="flex items-center justify-between gap-2 pt-1">
               <span class="text-[11px] text-slate-400">
                 {{
                   L(
-                    'Der genereres automatisk et stærkt kodeord efter Mailcows politik.',
-                    'A strong password matching Mailcow policy is generated automatically.'
+                    'Der genereres automatisk et stærkt kodeord efter serverens adgangskodekrav.',
+                    'A strong password matching the server\'s password policy is generated automatically.'
                   )
                 }}
               </span>
               <button
                 type="submit"
-                :disabled="isCreating || !appName.trim()"
+                :disabled="isCreating || !appName.trim() || selectedProtocols.length === 0 || availableProtocolOptions.length === 0"
                 class="px-3.5 py-2 rounded-xl dav-theme-btn font-semibold flex items-center gap-1.5 disabled:opacity-50 shrink-0 transition"
               >
                 <Loader2 v-if="isCreating" class="w-3.5 h-3.5 animate-spin" />
@@ -361,7 +398,7 @@ function formatCreated(raw: string): string {
             </div>
 
             <div v-if="isLoading && appPasswords.length === 0" class="p-6 text-center text-slate-400">
-              {{ L('Henter app-kodeord fra Mailcow...', 'Loading app passwords from Mailcow...') }}
+              {{ L('Henter app-kodeord...', 'Loading app passwords...') }}
             </div>
 
             <div

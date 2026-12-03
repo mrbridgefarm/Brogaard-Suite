@@ -430,7 +430,7 @@ mailRouter.post('/drafts', async (req: Request, res: Response) => {
         : undefined;
 
     const saved = await saveDraftToImap(creds, payload, replaceDraft);
-    res.json({ ok: true, folder: saved.folder });
+    res.json({ ok: true, folder: saved.folder, uid: saved.uid });
   } catch (err: any) {
     res.status(500).json({ ok: false, error: err?.message || 'Kunne ikke gemme kladden på IMAP-serveren.' });
   }
@@ -472,7 +472,7 @@ mailRouter.post('/aliases/sync', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(401).json({
       ok: false,
-      error: err?.message || 'Kunne ikke synkronisere aliaser fra Mailcow.'
+      error: err?.message || 'Kunne ikke synkronisere aliaser fra serveren.'
     });
   }
 });
@@ -586,7 +586,7 @@ mailRouter.get('/temp-aliases', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(500).json({
       ok: false,
-      error: err?.message || 'Kunne ikke hente midlertidige kaldenavne fra Mailcow.'
+      error: err?.message || 'Kunne ikke hente midlertidige kaldenavne fra serveren.'
     });
   }
 });

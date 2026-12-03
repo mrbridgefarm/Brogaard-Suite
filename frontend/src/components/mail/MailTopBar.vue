@@ -254,9 +254,9 @@ function toggleLayout() {
         class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1.5 text-xs"
         :title="`${
           suiteStore.connectionStatus === 'online'
-            ? L('Forbundet til Mailcow — Klik for at opdatere nu', 'Connected to Mailcow — Click to refresh now')
+            ? L('Forbundet til mailserveren — Klik for at opdatere nu', 'Connected to mail server — Click to refresh now')
             : suiteStore.connectionStatus === 'mailcow_offline'
-              ? L('Mailcow svarer ikke — Viser offline-cachede e-mails', 'Mailcow unreachable — Showing offline-cached emails')
+              ? L('Mailserveren svarer ikke — Viser offline-cachede e-mails', 'Mail server unreachable — Showing offline-cached emails')
               : L('Offline — Viser cachede e-mails fra IndexedDB', 'Offline — Showing cached emails from IndexedDB')
         } (${store.autoRefreshMinutes > 0 ? `Auto: ${store.autoRefreshMinutes}m` : L('Manuel sync', 'Manual sync')})`"
         @click="store.syncWithServer(false)"

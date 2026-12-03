@@ -340,8 +340,8 @@ function phoneTypeLabel(type: string): string {
 function confirmDelete(contact: Contact) {
   const ok = window.confirm(
     L(
-      `Er du sikker på, at du vil slette kontakten "${contact.fullName}" fra Mailcow?`,
-      `Are you sure you want to delete contact "${contact.fullName}" from Mailcow?`
+      `Er du sikker på, at du vil slette kontakten "${contact.fullName}" fra serveren?`,
+      `Are you sure you want to delete contact "${contact.fullName}" from the server?`
     )
   );
   if (ok) {
@@ -425,8 +425,8 @@ function confirmBulkDelete() {
       : '';
   const ok = window.confirm(
     L(
-      `Er du sikker på, at du vil slette ${writableCount} valgt(e) kontakt(er) fra Mailcow?${readOnlyNote}`,
-      `Are you sure you want to delete ${writableCount} selected contact(s) from Mailcow?${readOnlyNote}`
+      `Er du sikker på, at du vil slette ${writableCount} valgt(e) kontakt(er) fra serveren?${readOnlyNote}`,
+      `Are you sure you want to delete ${writableCount} selected contact(s) from the server?${readOnlyNote}`
     )
   );
   if (ok) {
@@ -1296,7 +1296,7 @@ async function handleQuickPhotoChange(e: Event, contact: Contact) {
           </div>
           <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en kontakt for at se detaljer', 'Select a contact to view details') }}</h3>
           <p class="text-xs text-slate-400 mt-1 max-w-sm">
-            {{ L('Alle ændringer synkroniseres automatisk med din Mailcow CardDAV-adressebog og dine mobile enheder.', 'All changes sync automatically with your Mailcow CardDAV address book and mobile devices.') }}
+            {{ L('Alle ændringer synkroniseres automatisk med din CardDAV-adressebog og dine mobile enheder.', 'All changes sync automatically with your CardDAV address book and mobile devices.') }}
           </p>
         </div>
 

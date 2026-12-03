@@ -310,7 +310,7 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
         <button
           type="button"
           class="flex items-center justify-center gap-1.5 px-2 py-2 rounded-xl bg-purple-600/15 hover:bg-purple-600/25 border border-purple-500/30 text-xs text-purple-300 font-semibold transition"
-          :title="L('Sieve Mail-Filtre & Regler på Mailcow/SOGo (Port 4190)', 'Sieve Mail Filters & Rules on Mailcow/SOGo (Port 4190)')"
+          :title="L('Sieve Mail-Filtre & Regler på mailserveren (Port 4190)', 'Sieve Mail Filters & Rules on the mail server (Port 4190)')"
           @click="store.openSieveModal(); if (props.mobileDrawer) emit('close-drawer')"
         >
           <Filter class="w-3.5 h-3.5 text-purple-400 shrink-0" />

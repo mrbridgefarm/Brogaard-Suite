@@ -1198,8 +1198,8 @@ export const useCalendarStore = defineStore('calendar', () => {
           : L('Kalender delt!', 'Calendar shared!'),
         saved.source === 'sogo'
           ? L(
-              `"${cal.name}" er nu delt i Mailcow/SOGo med ${saved.recipientEmail} (${permDa}).`,
-              `"${cal.name}" is now shared in Mailcow/SOGo with ${saved.recipientEmail} (${permEn}).`
+              `"${cal.name}" er nu delt på serveren med ${saved.recipientEmail} (${permDa}).`,
+              `"${cal.name}" is now shared on the server with ${saved.recipientEmail} (${permEn}).`
             )
           : L(
               `"${cal.name}" er nu delt med ${saved.recipientEmail} (${permDa}).`,
@@ -1385,12 +1385,12 @@ export const useCalendarStore = defineStore('calendar', () => {
           if (isNetworkError) {
             notify(
               L('Ændring venter på forbindelse', 'Change waiting for connection'),
-              L('Gemmes lokalt og sendes til Mailcow, når serveren kan nås.', 'Saved locally and will be sent to Mailcow once reachable.'),
+              L('Gemmes lokalt og sendes, når serveren kan nås.', 'Saved locally and will be synced once the server is reachable.'),
               'warning'
             );
             break;
           }
-          notify(L('Mailcow afviste ændringen', 'Mailcow rejected the change'), msg, 'error', 9000);
+          notify(L('Serveren afviste ændringen', 'Server rejected the change'), msg, 'error', 9000);
           if (item.id !== undefined) {
             await db.syncQueue.delete(item.id);
           }
@@ -1557,8 +1557,8 @@ export const useCalendarStore = defineStore('calendar', () => {
         notify(
           L('Kalender omdøbt', 'Calendar renamed'),
           L(
-            `"${trimmed}" er nu gemt både i Brogaard Suite og på Mailcow/SOGo.`,
-            `"${trimmed}" is now saved in both Brogaard Suite and Mailcow/SOGo.`
+            `"${trimmed}" er nu gemt både i Brogaard Suite og på serveren.`,
+            `"${trimmed}" is now saved in both Brogaard Suite and on the server.`
           ),
           'success'
         );
@@ -2308,8 +2308,8 @@ export const useCalendarStore = defineStore('calendar', () => {
       notify(
         L('Offline', 'Offline'),
         L(
-          'Du skal være online for at oprette eller tilføje en kalender på Mailcow.',
-          'You must be online to create or add a calendar on Mailcow.'
+          'Du skal være online for at oprette eller tilføje en kalender på serveren.',
+          'You must be online to create or add a calendar on the server.'
         ),
         'warning'
       );
@@ -2650,7 +2650,7 @@ export const useCalendarStore = defineStore('calendar', () => {
       if (!silent) {
         notify(
           L('Offline', 'Offline'),
-          L('Du skal være online for at synkronisere til Mailcow.', 'You must be online to sync to Mailcow.'),
+          L('Du skal være online for at synkronisere til serveren.', 'You must be online to sync to the server.'),
           'warning'
         );
       }
@@ -2664,10 +2664,10 @@ export const useCalendarStore = defineStore('calendar', () => {
       await syncWithServer(true);
       if (!silent) {
         notify(
-          L('Synkroniseret til Mailcow', 'Synced to Mailcow'),
+          L('Synkroniseret til server', 'Synced to server'),
           L(
-            `${res.totalContactsEvents} fødselsdage/mærkedage ligger nu i en rigtig Mailcow-kalender (klar til telefon & Thunderbird).`,
-            `${res.totalContactsEvents} birthdays/anniversaries are now stored in a real Mailcow calendar (ready for phone & Thunderbird).`
+            `${res.totalContactsEvents} fødselsdage/mærkedage ligger nu i en kalender på serveren (klar til telefon & Thunderbird).`,
+            `${res.totalContactsEvents} birthdays/anniversaries are now stored in a server calendar (ready for phone & Thunderbird).`
           ),
           'success',
           6500
@@ -2678,7 +2678,7 @@ export const useCalendarStore = defineStore('calendar', () => {
       if (!silent) {
         notify(
           L('Synkronisering fejlede', 'Sync failed'),
-          err?.message || L('Kunne ikke oprette fødselsdagskalender på Mailcow.', 'Could not create birthday calendar on Mailcow.'),
+          err?.message || L('Kunne ikke oprette fødselsdagskalender på serveren.', 'Could not create birthday calendar on server.'),
           'error',
           8000
         );
@@ -2704,7 +2704,7 @@ export const useCalendarStore = defineStore('calendar', () => {
       }
       notify(
         deleteCalendar
-          ? L('Kalender fjernet fra Mailcow', 'Calendar removed from Mailcow')
+          ? L('Kalender fjernet fra serveren', 'Calendar removed from server')
           : L('Auto-synk stoppet', 'Auto-sync stopped'),
         deleteCalendar
           ? L(
@@ -2712,15 +2712,15 @@ export const useCalendarStore = defineStore('calendar', () => {
               'Birthdays & Anniversaries are now shown locally from your contacts only.'
             )
           : L(
-              'Kontakter synkroniseres ikke længere automatisk til Mailcow-kalenderen.',
-              'Contacts are no longer synced automatically to the Mailcow calendar.'
+              'Kontakter synkroniseres ikke længere automatisk til serverkalenderen.',
+              'Contacts are no longer synced automatically to the server calendar.'
             ),
         'info'
       );
     } catch (err: any) {
       notify(
         L('Kunne ikke stoppe synk', 'Could not stop sync'),
-        err?.message || L('Fejl ved fjernelse af fødselsdagskalender fra Mailcow.', 'Error removing birthday calendar from Mailcow.'),
+        err?.message || L('Fejl ved fjernelse af fødselsdagskalender fra serveren.', 'Error removing birthday calendar from server.'),
         'error'
       );
     } finally {

@@ -540,7 +540,7 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
     );
     res.status(401).json({
       ok: false,
-      error: err?.message || 'Kunne ikke logge ind på Mailcow. Kontrollér e-mail og adgangskode.'
+      error: err?.message || 'Kunne ikke logge ind på mailserveren. Kontrollér e-mail og adgangskode.'
     });
   }
 });
@@ -765,7 +765,7 @@ authRouter.post('/change-password', passwordChangeLimiter, async (req: Request, 
   } catch (err: any) {
     res.status(400).json({
       ok: false,
-      error: err?.message || 'Mailcow afviste ændringen af adgangskode.'
+      error: err?.message || 'Serveren afviste ændringen af adgangskode.'
     });
   }
 });
@@ -949,12 +949,16 @@ authRouter.get('/app-passwords', async (req: Request, res: Response) => {
     return;
   }
   try {
-    const appPasswords = await listMailcowAppPasswords(session);
-    res.json({ ok: true, appPasswords });
+    const result = await listMailcowAppPasswords(session);
+    res.json({
+      ok: true,
+      appPasswords: result.appPasswords,
+      allowedProtocols: result.allowedProtocols
+    });
   } catch (err: any) {
     res.status(500).json({
       ok: false,
-      error: err?.message || 'Kunne ikke hente app-kodeord fra Mailcow.'
+      error: err?.message || 'Kunne ikke hente app-kodeord fra serveren.'
     });
   }
 });
@@ -984,7 +988,7 @@ authRouter.post('/app-passwords', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(400).json({
       ok: false,
-      error: err?.message || 'Kunne ikke oprette app-kodeord i Mailcow.'
+      error: err?.message || 'Kunne ikke oprette app-kodeord på serveren.'
     });
   }
 });
@@ -1012,7 +1016,7 @@ authRouter.put('/app-passwords/:id', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(400).json({
       ok: false,
-      error: err?.message || 'Kunne ikke opdatere app-kodeord i Mailcow.'
+      error: err?.message || 'Kunne ikke opdatere app-kodeord på serveren.'
     });
   }
 });
@@ -1039,7 +1043,7 @@ authRouter.delete('/app-passwords/:id', async (req: Request, res: Response) => {
   } catch (err: any) {
     res.status(400).json({
       ok: false,
-      error: err?.message || 'Kunne ikke slette app-kodeord i Mailcow.'
+      error: err?.message || 'Kunne ikke slette app-kodeord på serveren.'
     });
   }
 });

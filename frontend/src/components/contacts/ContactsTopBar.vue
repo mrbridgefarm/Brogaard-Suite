@@ -160,7 +160,7 @@ async function handleVcfUpload(e: Event) {
         type="button"
         :disabled="store.isSyncing"
         class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1.5 text-xs"
-        :title="suiteStore.isOnline ? L('Synkronisér adressebøger fra Mailcow CardDAV', 'Sync address books from Mailcow CardDAV') : L('Offline — Viser cachede kontakter', 'Offline — Showing cached contacts')"
+        :title="suiteStore.isOnline ? L('Synkronisér adressebøger fra CardDAV-serveren', 'Sync address books from the CardDAV server') : L('Offline — Viser cachede kontakter', 'Offline — Showing cached contacts')"
         @click="store.syncWithServer(false)"
       >
         <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />

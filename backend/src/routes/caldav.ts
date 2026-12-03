@@ -657,7 +657,7 @@ caldavRouter.post('/birthdays-sync', async (req: Request, res: Response) => {
     console.error('Fejl ved synkronisering af fødselsdagskalender til Mailcow:', err?.message || err);
     res.status(500).json({
       ok: false,
-      error: err?.message || 'Kunne ikke synkronisere fødselsdagskalenderen til Mailcow.'
+      error: err?.message || 'Kunne ikke synkronisere fødselsdagskalenderen til serveren.'
     });
   }
 });

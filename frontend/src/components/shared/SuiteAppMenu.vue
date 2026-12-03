@@ -315,7 +315,7 @@ onBeforeUnmount(() => {
         suiteStore.connectionStatus === 'online'
           ? 'Online'
           : suiteStore.connectionStatus === 'mailcow_offline'
-            ? L('Mailcow svarer ikke', 'Mailcow unreachable')
+            ? L('Mailserveren svarer ikke', 'Mail server unreachable')
             : 'Offline'
       })`"
       :aria-expanded="isOpen"
@@ -380,7 +380,7 @@ onBeforeUnmount(() => {
                   suiteStore.connectionStatus === 'online'
                     ? 'Online'
                     : suiteStore.connectionStatus === 'mailcow_offline'
-                      ? L('Mailcow svarer ikke', 'Mailcow unreachable')
+                      ? L('Mailserveren svarer ikke', 'Mail server unreachable')
                       : 'Offline'
                 }}
               </span>
@@ -436,7 +436,7 @@ onBeforeUnmount(() => {
             <KeyRound class="w-3.5 h-3.5 text-amber-300 shrink-0" />
             <span>{{ L('Skift adgangskode', 'Change password') }}</span>
           </span>
-          <span class="text-[10px] text-slate-400">Mailcow / SOGo</span>
+          <span class="text-[10px] text-slate-400">{{ L('Konto', 'Account') }}</span>
         </button>
 
         <a
@@ -449,7 +449,7 @@ onBeforeUnmount(() => {
         >
           <span class="flex items-center gap-2">
             <KeyRound class="w-3.5 h-3.5 text-amber-300 shrink-0" />
-            <span>{{ L('Skift adgangskode i Mailcow', 'Change password in Mailcow') }}</span>
+            <span>{{ L('Skift adgangskode', 'Change password') }}</span>
           </span>
           <ExternalLink class="w-3 h-3 text-slate-400 shrink-0" />
         </a>
@@ -462,7 +462,7 @@ onBeforeUnmount(() => {
         >
           <span class="flex items-center gap-2">
             <AppWindow class="w-3.5 h-3.5 text-sky-400 shrink-0" />
-            <span>{{ L('App-kodeord (Mailcow)', 'App passwords (Mailcow)') }}</span>
+            <span>{{ L('App-kodeord', 'App passwords') }}</span>
           </span>
           <span class="text-[10px] text-sky-300">IMAP / DAV</span>
         </button>

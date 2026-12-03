@@ -275,7 +275,7 @@ export const useContactsStore = defineStore('contacts', () => {
       if (!silent) {
         suiteStore.notify(
           L('CardDAV synkroniseringsfejl', 'CardDAV sync error'),
-          err?.message || L('Kunne ikke kontakte Mailcow CardDAV.', 'Could not reach Mailcow CardDAV.'),
+          err?.message || L('Kunne ikke kontakte CardDAV-serveren.', 'Could not reach the CardDAV server.'),
           'error'
         );
       }
@@ -448,7 +448,7 @@ export const useContactsStore = defineStore('contacts', () => {
 
       suiteStore.notify(
         L('Kontakt gemt', 'Contact saved'),
-        L(`"${saved.fullName}" er synkroniseret til Mailcow.`, `"${saved.fullName}" has been synced to Mailcow.`),
+        L(`"${saved.fullName}" er synkroniseret til serveren.`, `"${saved.fullName}" has been synced to the server.`),
         'success'
       );
       return saved;
@@ -608,8 +608,8 @@ export const useContactsStore = defineStore('contacts', () => {
     suiteStore.notify(
       L('Kontakter importeret (.vcf)', 'Contacts imported (.vcf)'),
       L(
-        `Importerede ${res.importedCount} kontakt(er) til Mailcow.`,
-        `Imported ${res.importedCount} contact(s) into Mailcow.`
+        `Importerede ${res.importedCount} kontakt(er) til serveren.`,
+        `Imported ${res.importedCount} contact(s) to the server.`
       ),
       'success'
     );
@@ -1173,8 +1173,8 @@ export const useContactsStore = defineStore('contacts', () => {
       suiteStore.notify(
         L('Tags opdateret', 'Tags updated'),
         L(
-          `Opdaterede tags på ${res.updatedCount} kontakt(er) i Mailcow${suffix}.`,
-          `Updated tags on ${res.updatedCount} contact(s) in Mailcow${suffix}.`
+          `Opdaterede tags på ${res.updatedCount} kontakt(er) på serveren${suffix}.`,
+          `Updated tags on ${res.updatedCount} contact(s) on the server${suffix}.`
         ),
         res.failedCount > 0 && res.updatedCount === 0 ? 'error' : 'success'
       );
@@ -1275,8 +1275,8 @@ export const useContactsStore = defineStore('contacts', () => {
       suiteStore.notify(
         L('Kontakter opdateret', 'Contacts updated'),
         L(
-          `Opdaterede ${res.updatedCount} kontakt(er) i Mailcow${suffix}.`,
-          `Updated ${res.updatedCount} contact(s) in Mailcow${suffix}.`
+          `Opdaterede ${res.updatedCount} kontakt(er) på serveren${suffix}.`,
+          `Updated ${res.updatedCount} contact(s) on the server${suffix}.`
         ),
         res.failedCount > 0 && res.updatedCount === 0 ? 'error' : 'success'
       );

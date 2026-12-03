@@ -461,7 +461,7 @@ function downloadIcsInvite() {
           <button
             type="button"
             class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
-            :title="L('Opret Sieve-filterregel på Mailcow/SOGo ud fra denne afsender', 'Create Sieve filter rule on Mailcow/SOGo from this sender')"
+            :title="L('Opret Sieve-filterregel på mailserveren ud fra denne afsender', 'Create Sieve filter rule on the mail server from this sender')"
             @click="store.openSieveModal(msg)"
           >
             <Filter class="w-3.5 h-3.5 text-purple-400" />

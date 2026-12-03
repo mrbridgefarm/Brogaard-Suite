@@ -153,7 +153,7 @@ export async function apiLoginSuite(params: {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) {
-    throw new Error(data.error || 'Login mod Mailcow mislykkedes. Kontrollér e-mail og adgangskode.');
+    throw new Error(data.error || 'Login mislykkedes. Kontrollér e-mail og adgangskode.');
   }
   return data as SuiteLoginResponse;
 }
@@ -347,16 +347,24 @@ export async function apiRevoke2faTrustedDevices(): Promise<TwoFactorStatus> {
   return data.status as TwoFactorStatus;
 }
 
-export async function apiFetchAppPasswords(): Promise<MailcowAppPassword[]> {
+export async function apiFetchAppPasswords(): Promise<{
+  appPasswords: MailcowAppPassword[];
+  allowedProtocols: string[];
+}> {
   const res = await fetch('/api/auth/app-passwords', {
     credentials: 'include',
     cache: 'no-store'
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || data.ok === false) {
-    throw new Error(data.error || 'Kunne ikke hente app-kodeord fra Mailcow.');
+    throw new Error(data.error || 'Kunne ikke hente app-kodeord.');
   }
-  return Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [];
+  return {
+    appPasswords: Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [],
+    allowedProtocols: Array.isArray(data.allowedProtocols)
+      ? data.allowedProtocols.map(String)
+      : ['imap_access', 'smtp_access', 'dav_access', 'eas_access', 'sieve_access', 'pop3_access']
+  };
 }
 
 export async function apiCreateAppPassword(params: {
@@ -365,6 +373,7 @@ export async function apiCreateAppPassword(params: {
   customPassword?: string;
 }): Promise<{
   appPasswords: MailcowAppPassword[];
+  allowedProtocols?: string[];
   createdPassword: string;
   createdName: string;
 }> {
@@ -380,6 +389,7 @@ export async function apiCreateAppPassword(params: {
   }
   return {
     appPasswords: Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [],
+    allowedProtocols: Array.isArray(data.allowedProtocols) ? data.allowedProtocols.map(String) : undefined,
     createdPassword: String(data.createdPassword || ''),
     createdName: String(data.createdName || params.name)
   };

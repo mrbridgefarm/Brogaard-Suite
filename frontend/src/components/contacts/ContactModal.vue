@@ -447,10 +447,10 @@ async function handleSubmit() {
                   : L('klar til foto-opdatering.', 'ready for photo update.')
               }}
               <template v-if="L('da', 'en') === 'da'">
-                Tryk <strong>Gem kontakt</strong> for at synkronisere til Mailcow.
+                Tryk <strong>Gem kontakt</strong> for at synkronisere til serveren.
               </template>
               <template v-else>
-                Press <strong>Save contact</strong> to sync to Mailcow.
+                Press <strong>Save contact</strong> to sync to the server.
               </template>
             </span>
           </div>

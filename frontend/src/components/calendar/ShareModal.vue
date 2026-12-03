@@ -328,7 +328,7 @@ async function handleCreateShare() {
             </template>
 
             <p class="text-[11px] text-slate-400 leading-relaxed pt-1 border-t border-slate-800/80">
-              {{ L('Delingen gemmes direkte i Mailcow/SOGo – så den virker automatisk i både Brogaard Suite, SOGo Webmail, mobil og andre kalenderapps uden dobbelt-deling.', 'Sharing is saved directly in Mailcow/SOGo so it works seamlessly across Brogaard Suite, SOGo Webmail, mobile, and external calendar apps.') }}
+              {{ L('Delingen gemmes direkte på kalenderserveren – så den virker automatisk i både Brogaard Suite, webmail, mobil og andre kalenderapps uden dobbelt-deling.', 'Sharing is saved directly on the calendar server so it works seamlessly across Brogaard Suite, webmail, mobile, and external calendar apps.') }}
             </p>
           </form>
 
@@ -342,7 +342,7 @@ async function handleCreateShare() {
                 type="button"
                 :disabled="store.isLoadingUserShares"
                 class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-700/80 text-[10.5px] text-slate-300 hover:text-slate-100 disabled:opacity-50 transition"
-                :title="L('Opdatér status fra Mailcow/SOGo', 'Refresh status from Mailcow/SOGo')"
+                :title="L('Opdatér status fra serveren', 'Refresh status from server')"
                 @click="store.loadUserShares()"
               >
                 <RefreshCw
@@ -357,7 +357,7 @@ async function handleCreateShare() {
               v-if="store.isLoadingUserShares && store.userShares.length === 0"
               class="p-5 text-center rounded-xl bg-slate-950/60 border border-slate-800 text-slate-400"
             >
-              {{ L('Henter eksisterende delinger fra SOGo...', 'Fetching existing shares from SOGo...') }}
+              {{ L('Henter eksisterende delinger fra serveren...', 'Fetching existing shares from server...') }}
             </div>
 
             <div
@@ -388,9 +388,9 @@ async function handleCreateShare() {
                   <span
                     v-if="uShare.source === 'sogo'"
                     class="px-1.5 py-0.5 rounded bg-blue-500/15 text-blue-300 border border-blue-500/30 text-[9.5px] font-semibold shrink-0"
-                    :title="L('Gemt direkte i Mailcow/SOGo ACL', 'Saved directly in Mailcow/SOGo ACL')"
+                    :title="L('Gemt direkte i kalenderserverens ACL', 'Saved directly in the calendar server ACL')"
                   >
-                    SOGo
+                    Server
                   </span>
                 </div>
                 <div class="text-[11px] text-slate-400 truncate pl-4">

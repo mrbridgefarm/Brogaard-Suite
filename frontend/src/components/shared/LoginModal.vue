@@ -194,8 +194,8 @@ async function handleLogin() {
 
   if (!effectiveCustomHost && !suiteStore.hasDefaultServer) {
     errorMsg.value = L(
-      'Angiv venligst en Mailcow-server (eller sæt DEFAULT_MAIL_HOST i .env).',
-      'Please enter a Mailcow server (or set DEFAULT_MAIL_HOST in .env).'
+      'Angiv venligst en mailserver (eller sæt DEFAULT_MAIL_HOST i .env).',
+      'Please enter a mail server (or set DEFAULT_MAIL_HOST in .env).'
     );
     showCustomServerField.value = true;
     return;
@@ -490,7 +490,7 @@ async function handleLogin() {
                     for="suite-login-server"
                     class="flex items-center gap-1.5 text-slate-100 font-medium"
                   >
-                    <Globe class="w-3.5 h-3.5 opacity-80" /> {{ L('Mailcow Server (IMAP, SMTP & DAV vært)', 'Mailcow Server (IMAP, SMTP & DAV host)') }}
+                    <Globe class="w-3.5 h-3.5 opacity-80" /> {{ L('Mailserver (IMAP, SMTP & DAV vært)', 'Mail Server (IMAP, SMTP & DAV host)') }}
                   </label>
                   <input
                     id="suite-login-server"

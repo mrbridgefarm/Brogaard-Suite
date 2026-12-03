@@ -1,6 +1,7 @@
 import { ImapFlow } from 'imapflow';
 import { simpleParser } from 'mailparser';
 import nodemailer, { type SendMailOptions } from 'nodemailer';
+import crypto from 'node:crypto';
 import net from 'node:net';
 
 export interface MailServerCredentials {
@@ -1270,11 +1271,15 @@ export async function saveDraftToImap(
   creds: MailServerCredentials,
   payload: SendMailPayload,
   replaceDraft?: { folder: string; uid: number }
-): Promise<{ folder: string }> {
+): Promise<{ folder: string; uid?: number }> {
+  const domainPart =
+    (payload.fromEmail.split('@')[1] || 'local').replace(/[^a-z0-9.-]/gi, '') || 'local';
+  const draftMessageId = `<draft-${crypto.randomUUID()}@${domainPart}>`;
   const mailOptions = buildMailOptions(payload);
   const rawBuffer = appendBccHeaderForImapCopy(
     await buildRawMimeBuffer({
       ...mailOptions,
+      messageId: draftMessageId,
       date: new Date()
     }),
     payload.bcc
@@ -1293,9 +1298,42 @@ export async function saveDraftToImap(
         // Ignorér hvis den allerede eksisterer
       }
     }
-    await client.append(targetPath, rawBuffer, ['\\Seen', '\\Draft']);
+    const appendRes = await client.append(targetPath, rawBuffer, ['\\Seen', '\\Draft']);
+    let savedUid: number | undefined =
+      typeof appendRes === 'object' &&
+      appendRes &&
+      'uid' in appendRes &&
+      Number((appendRes as any).uid) > 0
+        ? Number((appendRes as any).uid)
+        : undefined;
 
-    if (replaceDraft?.folder && replaceDraft?.uid) {
+    if (!savedUid) {
+      try {
+        const searchLock = await client.getMailboxLock(targetPath, { readOnly: true });
+        try {
+          const found = await client.search(
+            { header: { 'message-id': draftMessageId } },
+            { uid: true }
+          );
+          if (Array.isArray(found) && found.length > 0) {
+            const maxUid = Math.max(...found.map(Number).filter((n) => Number.isFinite(n) && n > 0));
+            if (maxUid > 0) {
+              savedUid = maxUid;
+            }
+          }
+        } finally {
+          searchLock.release();
+        }
+      } catch {
+        // Ignorér søgefejl — kladden er allerede gemt
+      }
+    }
+
+    if (
+      replaceDraft?.folder &&
+      replaceDraft?.uid &&
+      !(replaceDraft.folder === targetPath && savedUid && replaceDraft.uid === savedUid)
+    ) {
       try {
         const lock = await client.getMailboxLock(replaceDraft.folder);
         try {
@@ -1308,6 +1346,6 @@ export async function saveDraftToImap(
       }
     }
 
-    return { folder: targetPath };
+    return { folder: targetPath, uid: savedUid };
   });
 }

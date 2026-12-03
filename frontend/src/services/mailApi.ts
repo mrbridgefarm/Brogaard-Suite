@@ -211,7 +211,7 @@ export async function saveDraftApi(params: {
     contentType: string;
     contentBase64: string;
   }>;
-}): Promise<{ folder: string }> {
+}): Promise<{ folder: string; uid?: number }> {
   return apiRequest('/drafts', {
     method: 'POST',
     body: JSON.stringify(params)

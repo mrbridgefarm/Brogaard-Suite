@@ -142,8 +142,8 @@ async function handleSubmit() {
     suiteStore.notify(
       L('Adgangskode opdateret', 'Password updated'),
       L(
-        'Dit kodeord er nu opdateret i både Mailcow (IMAP/SMTP) og SOGo (Kalender/Kontakter).',
-        'Your password is now updated in both Mailcow (IMAP/SMTP) and SOGo (Calendar/Contacts).'
+        'Din adgangskode er nu opdateret for både Mail, Kalender og Kontakter.',
+        'Your password is now updated for Mail, Calendar, and Contacts.'
       ),
       'success',
       6000
@@ -198,8 +198,8 @@ async function handleSubmit() {
             <span>
               {{
                 L(
-                  'Opdaterer dit Mailcow-kodeord med det samme for både Mail (IMAP/SMTP) og SOGo (Kalender & Kontakter).',
-                  'Updates your Mailcow password immediately for both Mail (IMAP/SMTP) and SOGo (Calendar & Contacts).'
+                  'Opdaterer din adgangskode med det samme for både Mail, Kalender og Kontakter.',
+                  'Updates your password immediately for Mail, Calendar, and Contacts.'
                 )
               }}
             </span>

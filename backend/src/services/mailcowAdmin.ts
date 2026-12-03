@@ -171,16 +171,16 @@ function resolveMailcowApiBase(session: MailcowAdminSessionContext): string {
       // Prøv næste kandidat
     }
   }
-  throw new Error('Mailcow API-adresse kunne ikke bestemmes. Konfigurér MAILCOW_API_URL eller MAILCOW_PORTAL_URL.');
+  throw new Error('Serverens admin-API-adresse kunne ikke bestemmes. Konfigurér MAILCOW_API_URL eller MAILCOW_PORTAL_URL.');
 }
 
 function mapMailcowErrorCode(code: string): string {
   const c = code.trim().toLowerCase();
   if (c === 'access_denied') {
-    return 'Mailcow API afviste adgang (kontrollér at MAILCOW_API_KEY har Read-Write tilladelse og serverens IP er tilladt i Mailcow).';
+    return 'Serverens API afviste adgang (kontrollér API-nøgle med Read-Write tilladelse og serverens IP-tilladelse).';
   }
   if (c === 'password_complexity') {
-    return 'Det nye kodeord opfylder ikke Mailcows krav til adgangskodekompleksitet.';
+    return 'Det nye kodeord opfylder ikke serverens krav til adgangskodekompleksitet.';
   }
   if (c === 'password_mismatch') {
     return 'De indtastede kodeord matcher ikke hinanden.';
@@ -207,10 +207,10 @@ function parseMailcowError(data: unknown): string | null {
       const rawMsg = rec.msg;
       if (Array.isArray(rawMsg)) {
         const parts = rawMsg.map((m) => mapMailcowErrorCode(String(m || '').trim())).filter(Boolean);
-        return parts.join(': ') || 'Mailcow returnerede en ukendt fejl.';
+        return parts.join(': ') || 'Serveren returnerede en ukendt fejl.';
       }
       const msgStr = String(rawMsg || '').trim();
-      return msgStr ? mapMailcowErrorCode(msgStr) : 'Mailcow returnerede en ukendt fejl.';
+      return msgStr ? mapMailcowErrorCode(msgStr) : 'Serveren returnerede en ukendt fejl.';
     }
   }
   return null;
@@ -225,7 +225,7 @@ async function mailcowApiRequest<T = unknown>(
 ): Promise<T> {
   const apiKey = getMailcowApiKey();
   if (!apiKey) {
-    throw new Error('MAILCOW_API_KEY er ikke konfigureret på serveren.');
+    throw new Error('Serverens admin-API-nøgle er ikke konfigureret.');
   }
 
   const targetUrl = `${apiBase}${endpointPath.startsWith('/') ? '' : '/'}${endpointPath}`;
@@ -274,11 +274,11 @@ async function mailcowApiRequest<T = unknown>(
         .filter(Boolean)
         .join(' · ');
       throw new Error(
-        `Mailcow API svarede med HTTP 403${originInfo ? ` (${originInfo})` : ''} — blokeret af reverse proxy, WAF (f.eks. Pangolin/CrowdSec/Cloudflare) eller Nginx på /api/v1/.`
+        `Serverens API svarede med HTTP 403${originInfo ? ` (${originInfo})` : ''} — blokeret af reverse proxy, WAF eller web-server.`
       );
     }
     throw new Error(
-      `Mailcow API svarede med HTTP ${res.status}${plainSnippet ? `: ${plainSnippet}` : '.'}`
+      `Serverens API svarede med HTTP ${res.status}${plainSnippet ? `: ${plainSnippet}` : '.'}`
     );
   }
 
@@ -661,14 +661,41 @@ export async function resolveTempAliasAccessForUser(
   return true;
 }
 
-const ALLOWED_APP_PROTOCOLS = new Set<AppPasswordProtocol>([
+const ALL_APP_PROTOCOLS: AppPasswordProtocol[] = [
   'imap_access',
   'smtp_access',
   'dav_access',
   'eas_access',
-  'pop3_access',
-  'sieve_access'
-]);
+  'sieve_access',
+  'pop3_access'
+];
+
+const ALLOWED_APP_PROTOCOLS = new Set<AppPasswordProtocol>(ALL_APP_PROTOCOLS);
+
+async function fetchAllowedAppPasswordProtocols(
+  apiBase: string,
+  username: string
+): Promise<AppPasswordProtocol[]> {
+  try {
+    const raw = await mailcowApiRequest<unknown>(
+      apiBase,
+      `/api/v1/get/mailbox/${encodeURIComponent(username)}`,
+      'GET',
+      undefined,
+      5000
+    );
+    const mb = Array.isArray(raw) ? raw[0] : raw;
+    const attrs = mb && typeof mb === 'object' ? (mb as any).attributes : null;
+    if (!attrs || typeof attrs !== 'object') {
+      return [...ALL_APP_PROTOCOLS];
+    }
+    return ALL_APP_PROTOCOLS.filter(
+      (proto) => !(proto in attrs) || isTruthyMailcow((attrs as Record<string, unknown>)[proto])
+    );
+  } catch {
+    return [...ALL_APP_PROTOCOLS];
+  }
+}
 
 function generateStrongAppPassword(policy: PasswordPolicyDTO): string {
   const lower = 'abcdefghijkmnopqrstuvwxyz';
@@ -731,15 +758,21 @@ function normalizeAppPasswordList(raw: unknown, username: string): AppPasswordDT
 
 export async function listMailcowAppPasswords(
   session: MailcowAdminSessionContext
-): Promise<AppPasswordDTO[]> {
+): Promise<{ appPasswords: AppPasswordDTO[]; allowedProtocols: AppPasswordProtocol[] }> {
   const apiBase = resolveMailcowApiBase(session);
   const username = session.username.trim();
-  const raw = await mailcowApiRequest<unknown>(
-    apiBase,
-    `/api/v1/get/app-passwd/all/${encodeURIComponent(username)}`,
-    'GET'
-  );
-  return normalizeAppPasswordList(raw, username);
+  const [raw, allowedProtocols] = await Promise.all([
+    mailcowApiRequest<unknown>(
+      apiBase,
+      `/api/v1/get/app-passwd/all/${encodeURIComponent(username)}`,
+      'GET'
+    ),
+    fetchAllowedAppPasswordProtocols(apiBase, username)
+  ]);
+  return {
+    appPasswords: normalizeAppPasswordList(raw, username),
+    allowedProtocols
+  };
 }
 
 export async function createMailcowAppPassword(
@@ -751,6 +784,7 @@ export async function createMailcowAppPassword(
   }
 ): Promise<{
   appPasswords: AppPasswordDTO[];
+  allowedProtocols: AppPasswordProtocol[];
   createdPassword: string;
   createdName: string;
 }> {
@@ -761,15 +795,31 @@ export async function createMailcowAppPassword(
     throw new Error('Angiv venligst et navn til app-kodeordet (f.eks. iPhone Mail eller Thunderbird).');
   }
 
-  const requestedProtocols = Array.isArray(params.protocols)
-    ? params.protocols.filter((p): p is AppPasswordProtocol =>
-        ALLOWED_APP_PROTOCOLS.has(p as AppPasswordProtocol)
-      )
+  const allowedProtocols = await fetchAllowedAppPasswordProtocols(apiBase, username);
+  if (allowedProtocols.length === 0) {
+    throw new Error('Din konto har ingen tilladte protokoller til app-kodeord.');
+  }
+  const allowedSet = new Set<AppPasswordProtocol>(allowedProtocols);
+
+  const requestedRaw = Array.isArray(params.protocols)
+    ? params.protocols.map((p) => String(p).trim()).filter(Boolean)
     : [];
+  for (const p of requestedRaw) {
+    if (!ALLOWED_APP_PROTOCOLS.has(p as AppPasswordProtocol) || !allowedSet.has(p as AppPasswordProtocol)) {
+      throw new Error('En eller flere valgte protokoller er ikke tilladt på din konto.');
+    }
+  }
+  const requestedProtocols = requestedRaw as AppPasswordProtocol[];
+
+  const defaultProtocols = (['imap_access', 'smtp_access', 'dav_access'] as AppPasswordProtocol[]).filter(
+    (p) => allowedSet.has(p)
+  );
   const protocols: AppPasswordProtocol[] =
     requestedProtocols.length > 0
       ? Array.from(new Set(requestedProtocols))
-      : ['imap_access', 'smtp_access', 'dav_access'];
+      : defaultProtocols.length > 0
+        ? defaultProtocols
+        : [allowedProtocols[0]];
 
   const policy = await fetchMailcowPasswordPolicy(session);
   let password = '';
@@ -793,9 +843,10 @@ export async function createMailcowAppPassword(
     active: 1
   });
 
-  const appPasswords = await listMailcowAppPasswords(session);
+  const listed = await listMailcowAppPasswords(session);
   return {
-    appPasswords,
+    appPasswords: listed.appPasswords,
+    allowedProtocols: listed.allowedProtocols,
     createdPassword: password,
     createdName: cleanName
   };
@@ -813,7 +864,7 @@ export async function toggleMailcowAppPassword(
   }
 
   const current = await listMailcowAppPasswords(session);
-  const owned = current.find((item) => item.id === id);
+  const owned = current.appPasswords.find((item) => item.id === id);
   if (!owned) {
     throw new Error('Det valgte app-kodeord tilhører ikke din konto.');
   }
@@ -836,7 +887,7 @@ export async function toggleMailcowAppPassword(
     }
   });
 
-  return listMailcowAppPasswords(session);
+  return (await listMailcowAppPasswords(session)).appPasswords;
 }
 
 export async function deleteMailcowAppPassword(
@@ -849,11 +900,11 @@ export async function deleteMailcowAppPassword(
   }
 
   const current = await listMailcowAppPasswords(session);
-  const owned = current.find((item) => item.id === id);
+  const owned = current.appPasswords.find((item) => item.id === id);
   if (!owned) {
     throw new Error('Det valgte app-kodeord tilhører ikke din konto.');
   }
 
   await mailcowApiRequest(apiBase, '/api/v1/delete/app-passwd', 'POST', [owned.id]);
-  return listMailcowAppPasswords(session);
+  return (await listMailcowAppPasswords(session)).appPasswords;
 }

@@ -2065,12 +2065,10 @@ export const useMailStore = defineStore('mail', () => {
       syncLocalAliasesCache(username.value, res.aliases);
       const viaLabel =
         res.sources.sogoDav && res.sources.mailcowApi
-          ? 'SOGo DAV + Mailcow API'
-          : res.sources.mailcowApi
-            ? 'Mailcow API'
-            : res.sources.sogoDav
-              ? 'Mailcow / SOGo DAV'
-              : L('serveren', 'the server');
+          ? L('konto & server', 'account & server')
+          : res.sources.mailcowApi || res.sources.sogoDav
+            ? L('serveren', 'the server')
+            : L('serveren', 'the server');
       notify(
         L('Aliaser synkroniseret', 'Aliases synced'),
         L(
@@ -2083,7 +2081,7 @@ export const useMailStore = defineStore('mail', () => {
     } catch (err: any) {
       notify(
         L('Alias-synkronisering fejlede', 'Alias sync failed'),
-        err?.message || L('Kunne ikke hente aliaser fra Mailcow.', 'Could not fetch aliases from Mailcow.'),
+        err?.message || L('Kunne ikke hente aliaser fra serveren.', 'Could not fetch aliases from server.'),
         'error'
       );
       return false;
@@ -2226,6 +2224,58 @@ export const useMailStore = defineStore('mail', () => {
       return false;
     } finally {
       isSendingMail.value = false;
+    }
+  }
+
+  async function autoSaveDraft(params: {
+    fromEmail: string;
+    fromName?: string;
+    to: string[];
+    cc?: string[];
+    bcc?: string[];
+    subject: string;
+    textBody: string;
+    htmlBody?: string;
+    inReplyTo?: string;
+    references?: string[];
+    replaceDraft?: { folder: string; uid: number };
+    attachments?: Array<{
+      filename: string;
+      contentType: string;
+      contentBase64: string;
+    }>;
+  }): Promise<{ folder: string; uid?: number } | null> {
+    try {
+      const res = await saveDraftApi(params);
+      await purgeReplacedDraftLocally(params.replaceDraft);
+      if (activeFolder.value?.specialUse === 'drafts') {
+        void syncWithServer(true);
+      }
+      return { folder: res.folder, uid: res.uid };
+    } catch (err) {
+      console.warn('Automatisk lagring af kladde fejlede:', err);
+      return null;
+    }
+  }
+
+  async function discardDraftByRef(ref: { folder: string; uid: number }): Promise<boolean> {
+    try {
+      await deleteMessagesApi({ folder: ref.folder, uids: [ref.uid], permanent: false });
+      await purgeReplacedDraftLocally(ref);
+      notify(
+        L('Kladde kasseret', 'Draft discarded'),
+        L('Kladden blev flyttet til Papirkurv.', 'The draft was moved to Trash.'),
+        'info'
+      );
+      void syncWithServer(true);
+      return true;
+    } catch (err: any) {
+      notify(
+        L('Kunne ikke kassere kladde', 'Could not discard draft'),
+        err?.message || L('Fejl ved sletning af kladde.', 'Error discarding draft.'),
+        'error'
+      );
+      return false;
     }
   }
 
@@ -2468,6 +2518,8 @@ export const useMailStore = defineStore('mail', () => {
     editDraftMessage,
     sendMail,
     saveDraft,
+    autoSaveDraft,
+    discardDraftByRef,
     openMessageContextMenu,
     openFolderContextMenu,
     closeContextMenu,

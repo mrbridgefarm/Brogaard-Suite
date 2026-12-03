@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, computed, nextTick } from 'vue';
+import { ref, watch, computed, nextTick, onMounted, onUnmounted } from 'vue';
 import DOMPurify from 'dompurify';
 import {
   Send,
@@ -18,7 +18,10 @@ import {
   ListOrdered,
   Link,
   Eraser,
-  FileCode
+  FileCode,
+  Loader2,
+  CheckCircle2,
+  AlertCircle
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
 import { useContactsStore } from '../../stores/contactsStore';
@@ -50,6 +53,15 @@ const references = ref<string[]>([]);
 const replyFolder = ref<string | undefined>(undefined);
 const replyUid = ref<number | undefined>(undefined);
 const draftRef = ref<{ folder: string; uid: number } | undefined>(undefined);
+
+const autoSaveStatus = ref<'idle' | 'dirty' | 'saving' | 'saved' | 'error'>('idle');
+const lastAutoSavedAt = ref('');
+const isDirty = ref(false);
+let autoSaveTimer: number | null = null;
+let activeAutoSavePromise: Promise<boolean> | null = null;
+let pendingAutoSaveAgain = false;
+let isSuppressingAutoSave = false;
+let baselineSnapshot = '';
 
 const attachments = ref<
   Array<{
@@ -100,6 +112,7 @@ function selectAutocompleteContact(
   else bccInput.value = updated;
 
   activeAutocompleteField.value = null;
+  markDirtyAndScheduleAutoSave();
 }
 
 function handleAutocompleteBlur() {
@@ -182,8 +195,16 @@ watch(
       store.composePrefill
     ] as const,
   async ([isOpen]) => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      clearAutoSaveTimer();
+      pendingAutoSaveAgain = false;
+      isDirty.value = false;
+      return;
+    }
 
+    isSuppressingAutoSave = true;
+    clearAutoSaveTimer();
+    pendingAutoSaveAgain = false;
     customAliasMode.value = false;
     customFromEmail.value = '';
     attachments.value = [];
@@ -327,6 +348,12 @@ watch(
       richEditorRef.value.innerHTML =
         initialRichHtml !== null ? initialRichHtml : plainTextToHtml(textBody.value);
     }
+
+    autoSaveStatus.value = 'idle';
+    lastAutoSavedAt.value = '';
+    isDirty.value = false;
+    baselineSnapshot = buildDraftSnapshot();
+    isSuppressingAutoSave = false;
   },
   { immediate: true }
 );
@@ -335,6 +362,7 @@ function execFormat(command: string, value?: string) {
   if (!richEditorRef.value) return;
   richEditorRef.value.focus();
   document.execCommand(command, false, value);
+  markDirtyAndScheduleAutoSave();
 }
 
 function promptInsertLink() {
@@ -414,10 +442,12 @@ async function handleFileUpload(e: Event) {
     });
   }
   input.value = '';
+  markDirtyAndScheduleAutoSave();
 }
 
 function removeAttachment(idx: number) {
   attachments.value.splice(idx, 1);
+  markDirtyAndScheduleAutoSave();
 }
 
 function collectEditorContent(): { text: string; html?: string } {
@@ -434,6 +464,222 @@ function collectEditorContent(): { text: string; html?: string } {
   };
 }
 
+function clearAutoSaveTimer() {
+  if (autoSaveTimer !== null) {
+    window.clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+}
+
+function buildDraftSnapshot(): string {
+  const fromVal = customAliasMode.value
+    ? customFromEmail.value.trim()
+    : selectedAliasEmail.value.trim();
+  return JSON.stringify({
+    from: fromVal,
+    fromName: customFromName.value.trim(),
+    to: toInput.value.trim(),
+    cc: ccInput.value.trim(),
+    bcc: bccInput.value.trim(),
+    subject: subject.value.trim(),
+    text: collectEditorContent().text.trim(),
+    attachments: attachments.value.map((a) => `${a.filename}:${a.size}`)
+  });
+}
+
+function hasMeaningfulDraftContent(): boolean {
+  const hasAnyContent = Boolean(
+    toInput.value.trim() ||
+      ccInput.value.trim() ||
+      bccInput.value.trim() ||
+      subject.value.trim() ||
+      attachments.value.length > 0 ||
+      collectEditorContent().text.trim().length > 0
+  );
+  return hasAnyContent && buildDraftSnapshot() !== baselineSnapshot;
+}
+
+function markDirtyAndScheduleAutoSave() {
+  if (!store.isComposeModalOpen || isSuppressingAutoSave || store.isSendingMail) return;
+  if (buildDraftSnapshot() === baselineSnapshot) {
+    isDirty.value = false;
+    if (!activeAutoSavePromise && autoSaveStatus.value === 'dirty') {
+      autoSaveStatus.value = draftRef.value && lastAutoSavedAt.value ? 'saved' : 'idle';
+    }
+    clearAutoSaveTimer();
+    return;
+  }
+  isDirty.value = true;
+  if (activeAutoSavePromise) {
+    pendingAutoSaveAgain = true;
+    return;
+  }
+  autoSaveStatus.value = 'dirty';
+  clearAutoSaveTimer();
+  autoSaveTimer = window.setTimeout(() => {
+    void runAutoSave();
+  }, 4000);
+}
+
+watch(
+  [toInput, ccInput, bccInput, subject, textBody, selectedAliasEmail, customFromEmail, customFromName],
+  () => {
+    markDirtyAndScheduleAutoSave();
+  }
+);
+
+watch(
+  () => attachments.value.length,
+  () => {
+    markDirtyAndScheduleAutoSave();
+  }
+);
+
+async function runAutoSave(): Promise<boolean> {
+  clearAutoSaveTimer();
+  if (activeAutoSavePromise) {
+    pendingAutoSaveAgain = true;
+    return activeAutoSavePromise;
+  }
+  if (!isDirty.value || !hasMeaningfulDraftContent() || store.isSendingMail) {
+    return false;
+  }
+
+  const p = (async (): Promise<boolean> => {
+    const fromEmail = customAliasMode.value
+      ? customFromEmail.value.trim() || store.username
+      : selectedAliasEmail.value.trim() || store.username;
+    const savedSnapshot = buildDraftSnapshot();
+    autoSaveStatus.value = 'saving';
+
+    const content = collectEditorContent();
+    const res = await store.autoSaveDraft({
+      fromEmail,
+      fromName: customFromName.value.trim() || undefined,
+      to: parseEmailList(toInput.value),
+      cc: parseEmailList(ccInput.value),
+      bcc: parseEmailList(bccInput.value),
+      subject: subject.value.trim() || L('(Kladde uden emne)', '(Draft without subject)'),
+      textBody: content.text,
+      htmlBody: content.html,
+      inReplyTo: inReplyTo.value,
+      references: references.value,
+      replaceDraft: draftRef.value,
+      attachments: attachments.value.map((a) => ({
+        filename: a.filename,
+        contentType: a.contentType,
+        contentBase64: a.contentBase64
+      }))
+    });
+
+    if (res) {
+      if (res.folder && res.uid) {
+        draftRef.value = { folder: res.folder, uid: res.uid };
+      }
+      lastAutoSavedAt.value = new Date().toLocaleTimeString(dateLocale.value, {
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      if (buildDraftSnapshot() === savedSnapshot) {
+        isDirty.value = false;
+        baselineSnapshot = savedSnapshot;
+        autoSaveStatus.value = 'saved';
+      } else {
+        isDirty.value = true;
+        pendingAutoSaveAgain = true;
+        autoSaveStatus.value = 'dirty';
+      }
+      return true;
+    }
+
+    autoSaveStatus.value = 'error';
+    return false;
+  })();
+
+  activeAutoSavePromise = p;
+  try {
+    return await p;
+  } finally {
+    activeAutoSavePromise = null;
+    if (
+      pendingAutoSaveAgain &&
+      store.isComposeModalOpen &&
+      !isSuppressingAutoSave &&
+      !store.isSendingMail
+    ) {
+      pendingAutoSaveAgain = false;
+      clearAutoSaveTimer();
+      autoSaveTimer = window.setTimeout(() => {
+        void runAutoSave();
+      }, 1500);
+    }
+  }
+}
+
+function handleBackdropClick() {
+  if (!isDirty.value && !activeAutoSavePromise && !hasMeaningfulDraftContent() && !draftRef.value) {
+    void handleRequestClose();
+  }
+}
+
+async function handleRequestClose() {
+  if (store.isSendingMail) return;
+  clearAutoSaveTimer();
+  pendingAutoSaveAgain = false;
+  isSuppressingAutoSave = true;
+
+  if (activeAutoSavePromise) {
+    await activeAutoSavePromise;
+  }
+
+  if (isDirty.value && hasMeaningfulDraftContent()) {
+    const ok = await runAutoSave();
+    store.isComposeModalOpen = false;
+    if (ok) {
+      store.notify(
+        L('Kladde gemt automatisk', 'Draft auto-saved'),
+        L(
+          'Din e-mail ligger klar i mappen Kladder, så du kan fortsætte senere.',
+          'Your email is saved in Drafts so you can continue later.'
+        ),
+        'info'
+      );
+      void store.syncWithServer(true);
+    }
+    return;
+  }
+
+  store.isComposeModalOpen = false;
+  if (draftRef.value && autoSaveStatus.value === 'saved') {
+    void store.syncWithServer(true);
+  }
+}
+
+function handleWindowKeyDown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && store.isComposeModalOpen) {
+    e.preventDefault();
+    void handleRequestClose();
+  }
+}
+
+function handleBeforeUnload(e: BeforeUnloadEvent) {
+  if (store.isComposeModalOpen && (isDirty.value || activeAutoSavePromise)) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', handleWindowKeyDown);
+  window.addEventListener('beforeunload', handleBeforeUnload);
+});
+
+onUnmounted(() => {
+  clearAutoSaveTimer();
+  window.removeEventListener('keydown', handleWindowKeyDown);
+  window.removeEventListener('beforeunload', handleBeforeUnload);
+});
+
 function handleComposeKeyDown(e: KeyboardEvent) {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
     e.preventDefault();
@@ -444,11 +690,19 @@ function handleComposeKeyDown(e: KeyboardEvent) {
 }
 
 async function handleSubmitSend() {
+  clearAutoSaveTimer();
+  pendingAutoSaveAgain = false;
+  isSuppressingAutoSave = true;
+  if (activeAutoSavePromise) {
+    await activeAutoSavePromise;
+  }
+
   const fromEmail = customAliasMode.value
     ? customFromEmail.value.trim()
     : selectedAliasEmail.value.trim() || store.username;
 
   if (!fromEmail || !fromEmail.includes('@')) {
+    isSuppressingAutoSave = false;
     store.notify(
       L('Mangler afsender', 'Missing sender'),
       L('Vælg eller indtast en gyldig afsenderadresse (alias).', 'Select or enter a valid sender address (alias).'),
@@ -461,6 +715,7 @@ async function handleSubmitSend() {
   const ccList = parseEmailList(ccInput.value);
   const bccList = parseEmailList(bccInput.value);
   if (toList.length === 0 && ccList.length === 0 && bccList.length === 0) {
+    isSuppressingAutoSave = false;
     store.notify(
       L('Mangler modtager', 'Missing recipient'),
       L('Angiv mindst én modtager i Til, CC eller BCC.', 'Enter at least one recipient in To, CC, or BCC.'),
@@ -471,7 +726,7 @@ async function handleSubmitSend() {
 
   const content = collectEditorContent();
 
-  await store.sendMail({
+  const ok = await store.sendMail({
     fromEmail,
     fromName: customFromName.value.trim() || undefined,
     saveAlias: customAliasMode.value ? rememberNewAlias.value : true,
@@ -492,16 +747,26 @@ async function handleSubmitSend() {
       contentBase64: a.contentBase64
     }))
   });
+  if (!ok) {
+    isSuppressingAutoSave = false;
+  }
 }
 
 async function handleSaveDraft() {
+  clearAutoSaveTimer();
+  pendingAutoSaveAgain = false;
+  isSuppressingAutoSave = true;
+  if (activeAutoSavePromise) {
+    await activeAutoSavePromise;
+  }
+
   const fromEmail = customAliasMode.value
     ? customFromEmail.value.trim() || store.username
     : selectedAliasEmail.value.trim() || store.username;
 
   const content = collectEditorContent();
 
-  await store.saveDraft({
+  const ok = await store.saveDraft({
     fromEmail,
     fromName: customFromName.value.trim() || undefined,
     to: parseEmailList(toInput.value),
@@ -519,13 +784,23 @@ async function handleSaveDraft() {
       contentBase64: a.contentBase64
     }))
   });
+  if (!ok) {
+    isSuppressingAutoSave = false;
+  }
 }
 
 async function handleDiscardDraft() {
-  const src = store.composeSourceMessage;
+  clearAutoSaveTimer();
+  pendingAutoSaveAgain = false;
+  isSuppressingAutoSave = true;
+  if (activeAutoSavePromise) {
+    await activeAutoSavePromise;
+  }
+
+  const activeDraftRef = draftRef.value;
   store.isComposeModalOpen = false;
-  if (src && draftRef.value) {
-    await store.deleteSelectedMessages([src], false);
+  if (activeDraftRef) {
+    await store.discardDraftByRef(activeDraftRef);
   }
 }
 </script>
@@ -535,7 +810,7 @@ async function handleDiscardDraft() {
     <div
       v-if="store.isComposeModalOpen"
       class="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-0 sm:p-5"
-      @click.self="store.isComposeModalOpen = false"
+      @click.self="handleBackdropClick"
     >
       <div class="w-full max-w-3xl bg-slate-900 border border-slate-700 rounded-none sm:rounded-2xl shadow-2xl flex flex-col h-[100dvh] sm:h-auto sm:max-h-[92vh] overflow-hidden">
         <!-- Header -->
@@ -559,7 +834,7 @@ async function handleDiscardDraft() {
                 }}
               </h3>
               <p class="text-[11px] text-slate-400">
-                {{ L('Vælg afsender-alias og søg direkte blandt dine Mailcow-kontakter', 'Choose sender alias and autocomplete directly from your Mailcow contacts') }}
+                {{ L('Vælg afsender-alias og søg direkte blandt dine kontakter', 'Choose sender alias and autocomplete directly from your contacts') }}
               </p>
             </div>
           </div>
@@ -567,7 +842,7 @@ async function handleDiscardDraft() {
           <button
             type="button"
             class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-slate-200"
-            @click="store.isComposeModalOpen = false"
+            @click="handleRequestClose"
           >
             <X class="w-4 h-4" />
           </button>
@@ -870,6 +1145,7 @@ async function handleDiscardDraft() {
               ref="richEditorRef"
               contenteditable="true"
               class="min-h-[220px] max-h-[340px] overflow-y-auto p-3.5 text-sm text-slate-100 leading-relaxed focus:outline-none"
+              @input="markDirtyAndScheduleAutoSave"
             ></div>
 
             <textarea
@@ -942,13 +1218,34 @@ async function handleDiscardDraft() {
                 <Trash2 class="w-3.5 h-3.5" />
                 <span>{{ L('Kassér kladde', 'Discard draft') }}</span>
               </button>
+
+              <span
+                v-if="autoSaveStatus !== 'idle'"
+                class="inline-flex items-center gap-1.5 text-[11px] text-slate-400 ml-1"
+              >
+                <Loader2 v-if="autoSaveStatus === 'saving'" class="w-3 h-3 animate-spin text-sky-400" />
+                <CheckCircle2 v-else-if="autoSaveStatus === 'saved'" class="w-3 h-3 text-emerald-400" />
+                <AlertCircle v-else-if="autoSaveStatus === 'error'" class="w-3 h-3 text-rose-400" />
+                <span v-else class="w-1.5 h-1.5 rounded-full bg-amber-400 inline-block"></span>
+                <span>
+                  {{
+                    autoSaveStatus === 'saving'
+                      ? L('Gemmer kladde...', 'Saving draft...')
+                      : autoSaveStatus === 'saved'
+                        ? L(`Auto-gemt kl. ${lastAutoSavedAt}`, `Auto-saved at ${lastAutoSavedAt}`)
+                        : autoSaveStatus === 'error'
+                          ? L('Auto-gem fejlede', 'Auto-save failed')
+                          : L('Gemmer om et øjeblik...', 'Saving shortly...')
+                  }}
+                </span>
+              </span>
             </div>
 
             <div class="flex items-center gap-2">
               <button
                 type="button"
                 class="px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
-                @click="store.isComposeModalOpen = false"
+                @click="handleRequestClose"
               >
                 {{ L('Annullér', 'Cancel') }}
               </button>

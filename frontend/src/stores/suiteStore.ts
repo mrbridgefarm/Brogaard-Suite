@@ -275,7 +275,7 @@ export const useSuiteStore = defineStore('suite', () => {
     mailcowReachable.value = reachable;
     if (!reachable && wasReachable && isAuthenticated.value && !isPublicShareMode.value && browserOnline.value) {
       notify(
-        L('Mailcow svarer ikke', 'Mailcow unreachable'),
+        L('Mailserveren svarer ikke', 'Mail server unreachable'),
         L(
           'Viser lokalt gemte data fra denne enhed, indtil serveren er online igen.',
           'Showing locally cached data from this device until the server is back online.'
@@ -284,7 +284,7 @@ export const useSuiteStore = defineStore('suite', () => {
       );
     } else if (reachable && !wasReachable && isAuthenticated.value && !isPublicShareMode.value && browserOnline.value) {
       notify(
-        L('Forbindelse til Mailcow genoprettet', 'Connection to Mailcow restored'),
+        L('Forbindelse til serveren genoprettet', 'Connection to server restored'),
         L('Synkroniserer Mail, Kalender & Kontakter...', 'Syncing Mail, Calendar & Contacts...'),
         'success'
       );
@@ -311,7 +311,7 @@ export const useSuiteStore = defineStore('suite', () => {
         !isPublicShareMode.value
       ) {
         notify(
-          L('Forbindelse til Mailcow genoprettet', 'Connection to Mailcow restored'),
+          L('Forbindelse til serveren genoprettet', 'Connection to server restored'),
           L('Synkroniserer Mail, Kalender & Kontakter...', 'Syncing Mail, Calendar & Contacts...'),
           'success'
         );

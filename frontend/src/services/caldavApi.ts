@@ -55,7 +55,7 @@ export async function apiSyncCalDav(
   });
   const data = await res.json();
   if (!res.ok || !data.ok) {
-    throw new Error(data.error || 'Synkronisering med Mailcow/SOGo mislykkedes.');
+    throw new Error(data.error || 'Synkronisering med kalenderserveren mislykkedes.');
   }
   return data;
 }
@@ -499,7 +499,7 @@ export async function apiSyncBirthdaysToMailcow(): Promise<BirthdaySyncResponse>
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok || !data.ok) {
-    throw new Error(data.error || 'Kunne ikke synkronisere fødselsdagskalenderen til Mailcow.');
+    throw new Error(data.error || 'Kunne ikke synkronisere fødselsdagskalenderen til serveren.');
   }
   return data as BirthdaySyncResponse;
 }
