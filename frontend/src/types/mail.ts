@@ -68,6 +68,15 @@ export interface SenderAlias {
   createdAt: string;
 }
 
+export interface TempAlias {
+  address: string;
+  goto: string;
+  description: string;
+  validity: number;
+  created: string;
+  permanent: boolean;
+}
+
 export interface SieveCondition {
   field: 'from' | 'to' | 'subject' | 'header' | 'size';
   customHeader?: string;

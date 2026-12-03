@@ -28,6 +28,12 @@ import {
   VALID_THEME_PREFS
 } from '../services/userPrefsStore.js';
 import {
+  isPasswordChangeEnabled,
+  isTempAliasesAllowedForUser,
+  resolveMailcowPortalUrl,
+  changeMailcowPassword
+} from '../services/mailcowAdmin.js';
+import {
   createRateLimiter,
   extractClientIp,
   getSessionFromCookie,
@@ -46,6 +52,12 @@ const loginLimiter = createRateLimiter(
   15,
   15 * 60 * 1000,
   'For mange loginforsøg. Vent venligst et par minutter og prøv igen.'
+);
+
+const passwordChangeLimiter = createRateLimiter(
+  8,
+  15 * 60 * 1000,
+  'For mange forsøg på kodeordsskift. Vent venligst et par minutter og prøv igen.'
 );
 
 function checkTcpReachable(host: string, port: number, timeoutMs = 2500): Promise<boolean> {
@@ -165,7 +177,12 @@ authRouter.get('/session', async (req: Request, res: Response) => {
     authenticated: true,
     username: session.username,
     aliases,
-    preferences: getUserSuitePrefs(session.username)
+    preferences: getUserSuitePrefs(session.username),
+    capabilities: {
+      canChangePassword: isPasswordChangeEnabled(),
+      canManageTempAliases: isTempAliasesAllowedForUser(session.username),
+      mailcowPortalUrl: resolveMailcowPortalUrl(session)
+    }
   });
 });
 
@@ -412,7 +429,15 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
       nameOverrides,
       dismissedSharedCount,
       caldavReady,
-      preferences: getUserSuitePrefs(username)
+      preferences: getUserSuitePrefs(username),
+      capabilities: {
+        canChangePassword: isPasswordChangeEnabled(),
+        canManageTempAliases: isTempAliasesAllowedForUser(username),
+        mailcowPortalUrl: resolveMailcowPortalUrl({
+          caldavUrl: serverCfg.caldavUrl,
+          imapHost: mailCreds.imapHost
+        })
+      }
     });
   } catch (err: any) {
     console.warn(
@@ -461,6 +486,93 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
 
   const preferences = updateUserSuitePrefs(session.username, patch);
   res.json({ ok: true, preferences });
+});
+
+/**
+ * POST /api/auth/change-password
+ * Opdaterer brugerens kodeord direkte i Mailcow/SOGo (kræver MAILCOW_ALLOW_PASSWORD_CHANGE=true + Read-Write MAILCOW_API_KEY).
+ */
+authRouter.post('/change-password', passwordChangeLimiter, async (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Kræver aktivt login.' });
+    return;
+  }
+
+  if (!isPasswordChangeEnabled()) {
+    res.status(403).json({
+      ok: false,
+      error: 'Indbygget kodeordsskift er ikke aktiveret på denne server.'
+    });
+    return;
+  }
+
+  const currentPassword = String(req.body?.currentPassword || '');
+  const newPassword = String(req.body?.newPassword || '');
+  const confirmPassword = String(req.body?.confirmPassword || '');
+
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    res.status(400).json({ ok: false, error: 'Udfyld venligst alle adgangskodefelter.' });
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    res.status(400).json({ ok: false, error: 'Det nye kodeord og bekræftelsen matcher ikke.' });
+    return;
+  }
+  if (newPassword.length < 8) {
+    res.status(400).json({ ok: false, error: 'Det nye kodeord skal være på mindst 8 tegn.' });
+    return;
+  }
+  if (newPassword === currentPassword) {
+    res.status(400).json({ ok: false, error: 'Det nye kodeord skal være forskelligt fra det nuværende.' });
+    return;
+  }
+
+  if (currentPassword !== session.password) {
+    res.status(401).json({ ok: false, error: 'Det nuværende kodeord er forkert.' });
+    return;
+  }
+
+  const clientIp = extractClientIp(req);
+  try {
+    await fetchMailFolders({
+      imapHost: session.imapHost,
+      imapPort: session.imapPort,
+      imapSecure: session.imapSecure,
+      smtpHost: session.smtpHost,
+      smtpPort: session.smtpPort,
+      smtpSecure: session.smtpSecure,
+      username: session.username,
+      password: currentPassword,
+      clientIp
+    });
+  } catch {
+    res.status(401).json({
+      ok: false,
+      error: 'Det nuværende kodeord kunne ikke bekræftes mod mailserveren.'
+    });
+    return;
+  }
+
+  try {
+    await changeMailcowPassword(session, newPassword);
+    setSessionCookie(req, res, {
+      ...session,
+      password: newPassword
+    });
+    try {
+      refreshPublicShareOwnerPassword(session.username, newPassword);
+      refreshUserShareOwnerPassword(session.username, newPassword);
+    } catch {
+      // Ignorér hvis delingsbutik ikke er initialiseret
+    }
+    res.json({ ok: true });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Mailcow afviste ændringen af adgangskode.'
+    });
+  }
 });
 
 /**

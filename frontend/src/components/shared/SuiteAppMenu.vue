@@ -15,7 +15,9 @@ import {
   ExternalLink,
   Trash2,
   Bell,
-  Droplets
+  Droplets,
+  KeyRound,
+  Timer
 } from 'lucide-vue-next';
 import type { DesktopAppInfo, DesktopUpdateState } from '../../vite-env';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
@@ -701,6 +703,62 @@ onBeforeUnmount(() => {
         >
           <Bell class="w-3.5 h-3.5 text-amber-300" />
           <span>{{ L('Send test-notifikation', 'Send test notification') }}</span>
+        </button>
+      </div>
+
+      <!-- Konto & Sikkerhed (Skift kodeord & Midlertidige kaldenavne) -->
+      <div
+        v-if="
+          suiteStore.canChangePassword ||
+          suiteStore.mailcowPortalUrl ||
+          (suiteStore.canManageTempAliases && suiteStore.isAnyModuleEnabled('mail'))
+        "
+        class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-1.5"
+      >
+        <div class="flex items-center gap-2 font-semibold text-slate-200 px-0.5">
+          <KeyRound class="w-4 h-4 text-amber-300 shrink-0" />
+          <span>{{ L('Konto & sikkerhed', 'Account & security') }}</span>
+        </div>
+
+        <button
+          v-if="suiteStore.canChangePassword"
+          type="button"
+          class="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] text-slate-200 font-medium transition"
+          @click="isOpen = false; suiteStore.openPasswordModal()"
+        >
+          <span class="flex items-center gap-2">
+            <KeyRound class="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>{{ L('Skift adgangskode', 'Change password') }}</span>
+          </span>
+          <span class="text-[10px] text-slate-400">Mailcow / SOGo</span>
+        </button>
+
+        <a
+          v-else-if="suiteStore.mailcowPortalUrl"
+          :href="suiteStore.mailcowPortalUrl"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] text-slate-200 font-medium transition"
+          @click="isOpen = false"
+        >
+          <span class="flex items-center gap-2">
+            <KeyRound class="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>{{ L('Skift adgangskode i Mailcow', 'Change password in Mailcow') }}</span>
+          </span>
+          <ExternalLink class="w-3 h-3 text-slate-400 shrink-0" />
+        </a>
+
+        <button
+          v-if="suiteStore.canManageTempAliases && suiteStore.isAnyModuleEnabled('mail')"
+          type="button"
+          class="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] text-slate-200 font-medium transition"
+          @click="isOpen = false; suiteStore.setActiveModule('mail'); mailStore.openAliasModal('temp')"
+        >
+          <span class="flex items-center gap-2">
+            <Timer class="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+            <span>{{ L('Midlertidige e-mail kaldenavne', 'Temporary email aliases') }}</span>
+          </span>
+          <span class="text-[10px] text-emerald-300">+</span>
         </button>
       </div>
 

@@ -154,10 +154,16 @@ export const useMailStore = defineStore('mail', () => {
     }, 450);
   });
 
-  // Afsender-aliaser
+  // Afsender-aliaser & midlertidige kaldenavne
   const aliases = ref<SenderAlias[]>([]);
   const isAliasModalOpen = ref(false);
+  const aliasModalTab = ref<'sender' | 'temp'>('sender');
   const isSyncingAliases = ref(false);
+
+  function openAliasModal(tab: 'sender' | 'temp' = 'sender') {
+    aliasModalTab.value = tab;
+    isAliasModalOpen.value = true;
+  }
 
   // Sieve-filterregler
   const isSieveModalOpen = ref(false);
@@ -2394,6 +2400,8 @@ export const useMailStore = defineStore('mail', () => {
     aliases,
     defaultAlias,
     isAliasModalOpen,
+    aliasModalTab,
+    openAliasModal,
     isSyncingAliases,
     isSieveModalOpen,
     isLoadingSieve,

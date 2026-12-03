@@ -25,6 +25,13 @@ import {
 } from '../services/aliasStore.js';
 import { resolveAliasesWithMailcow } from '../services/mailcowAliases.js';
 import {
+  isTempAliasesAllowedForUser,
+  listMailcowTempAliases,
+  createMailcowTempAlias,
+  extendMailcowTempAlias,
+  deleteMailcowTempAlias
+} from '../services/mailcowAdmin.js';
+import {
   type SieveRuleDTO,
   fetchSieveOverview,
   fetchSpecificSieveScript,
@@ -32,6 +39,7 @@ import {
 } from '../services/sieveClient.js';
 import {
   createRateLimiter,
+  getSessionFromCookie,
   requireMailCredentials,
   requireDavCredentials
 } from '../services/sessionAuth.js';
@@ -550,6 +558,140 @@ mailRouter.post('/sieve', async (req: Request, res: Response) => {
     res.status(500).json({
       ok: false,
       error: err?.message || 'Kunne ikke gemme Sieve-regler på serveren.'
+    });
+  }
+});
+
+/**
+ * GET /api/mail/temp-aliases
+ * Henter brugerens midlertidige e-mail kaldenavne (spam aliases) fra Mailcow.
+ */
+mailRouter.get('/temp-aliases', async (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
+    return;
+  }
+  if (!isTempAliasesAllowedForUser(session.username)) {
+    res.status(403).json({
+      ok: false,
+      error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
+    });
+    return;
+  }
+
+  try {
+    const result = await listMailcowTempAliases(session);
+    res.json({ ok: true, aliases: result.aliases, domains: result.domains });
+  } catch (err: any) {
+    res.status(500).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke hente midlertidige kaldenavne fra Mailcow.'
+    });
+  }
+});
+
+/**
+ * POST /api/mail/temp-aliases
+ * Opretter et nyt tilfældigt midlertidigt e-mail kaldenavn i Mailcow.
+ */
+mailRouter.post('/temp-aliases', async (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
+    return;
+  }
+  if (!isTempAliasesAllowedForUser(session.username)) {
+    res.status(403).json({
+      ok: false,
+      error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
+    });
+    return;
+  }
+
+  try {
+    const result = await createMailcowTempAlias(session, {
+      domain: req.body?.domain !== undefined ? String(req.body.domain) : undefined,
+      validityHours:
+        req.body?.validityHours !== undefined ? Number(req.body.validityHours) : undefined,
+      description: req.body?.description !== undefined ? String(req.body.description) : '',
+      permanent: Boolean(req.body?.permanent)
+    });
+    res.json({
+      ok: true,
+      aliases: result.aliases,
+      domains: result.domains,
+      createdAddress: result.createdAddress
+    });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke oprette midlertidigt kaldenavn.'
+    });
+  }
+});
+
+/**
+ * PUT /api/mail/temp-aliases
+ * Forlænger udløbstid på et midlertidigt kaldenavn eller gør det permanent.
+ */
+mailRouter.put('/temp-aliases', async (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
+    return;
+  }
+  if (!isTempAliasesAllowedForUser(session.username)) {
+    res.status(403).json({
+      ok: false,
+      error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
+    });
+    return;
+  }
+
+  try {
+    const result = await extendMailcowTempAlias(session, {
+      address: String(req.body?.address || ''),
+      validityHours:
+        req.body?.validityHours !== undefined ? Number(req.body.validityHours) : 8760,
+      permanent: Boolean(req.body?.permanent)
+    });
+    res.json({ ok: true, aliases: result.aliases, domains: result.domains });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke forlænge midlertidigt kaldenavn.'
+    });
+  }
+});
+
+/**
+ * DELETE /api/mail/temp-aliases/:address
+ * Lukker/sletter et midlertidigt kaldenavn i Mailcow.
+ */
+mailRouter.delete('/temp-aliases/:address', async (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
+    return;
+  }
+  if (!isTempAliasesAllowedForUser(session.username)) {
+    res.status(403).json({
+      ok: false,
+      error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
+    });
+    return;
+  }
+
+  try {
+    const rawAddr = req.params.address;
+    const address = String(Array.isArray(rawAddr) ? rawAddr[0] : rawAddr || '').trim();
+    const result = await deleteMailcowTempAlias(session, address);
+    res.json({ ok: true, aliases: result.aliases, domains: result.domains });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke slette midlertidigt kaldenavn.'
     });
   }
 });

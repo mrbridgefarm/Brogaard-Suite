@@ -1,0 +1,418 @@
+import { assertSafeCalDavUrl, normalizeMailcowUrl } from './davClient.js';
+
+export interface TempAliasDTO {
+  address: string;
+  goto: string;
+  description: string;
+  validity: number;
+  created: string;
+  permanent: boolean;
+}
+
+export interface MailcowAdminSessionContext {
+  username: string;
+  imapHost?: string;
+  caldavUrl?: string;
+}
+
+function getMailcowApiKey(): string {
+  return process.env.MAILCOW_API_KEY?.trim() || '';
+}
+
+export function hasMailcowApiKey(): boolean {
+  return Boolean(getMailcowApiKey());
+}
+
+function isTruthyFlag(val: string): boolean {
+  return /^(1|true|yes|on)$/i.test(val.trim());
+}
+
+function isFalsyFlag(val: string): boolean {
+  return /^(0|false|no|off)$/i.test(val.trim());
+}
+
+export function isPasswordChangeEnabled(): boolean {
+  if (!hasMailcowApiKey()) return false;
+  return isTruthyFlag(process.env.MAILCOW_ALLOW_PASSWORD_CHANGE || '');
+}
+
+export function isTempAliasesAllowedForUser(username: string): boolean {
+  if (!hasMailcowApiKey()) return false;
+  const cleanUser = username.trim().toLowerCase();
+  if (!cleanUser) return false;
+
+  const raw = String(process.env.MAILCOW_ALLOW_TEMP_ALIASES || '').trim();
+  if (!raw || isFalsyFlag(raw)) return false;
+  if (raw === '*' || isTruthyFlag(raw)) return true;
+
+  const entries = raw
+    .split(/[\s,;]+/)
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  for (const entry of entries) {
+    if (entry === cleanUser) return true;
+    if (entry.startsWith('@') && cleanUser.endsWith(entry)) return true;
+  }
+  return false;
+}
+
+export function resolveMailcowPortalUrl(
+  session?: { caldavUrl?: string; imapHost?: string } | null
+): string | null {
+  const rawPortal = process.env.MAILCOW_PORTAL_URL?.trim();
+  if (rawPortal) {
+    try {
+      const normalized = new URL(normalizeMailcowUrl(rawPortal));
+      if (normalized.protocol === 'https:' || normalized.protocol === 'http:') {
+        if (!normalized.pathname || normalized.pathname === '/') {
+          return `${normalized.origin}/user`;
+        }
+        return normalized.toString().replace(/\/+$/, '');
+      }
+    } catch {
+      // Ignorér ugyldig MAILCOW_PORTAL_URL
+    }
+  }
+
+  const candidates = [
+    process.env.MAILCOW_API_URL?.trim(),
+    process.env.SOGO_URL?.trim(),
+    session?.caldavUrl?.trim(),
+    session?.imapHost?.trim() ? `https://${session.imapHost.trim()}` : ''
+  ];
+
+  for (const cand of candidates) {
+    if (!cand) continue;
+    try {
+      const parsed = new URL(normalizeMailcowUrl(cand));
+      if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+        return `${parsed.origin}/user`;
+      }
+    } catch {
+      // Prøv næste kandidat
+    }
+  }
+  return null;
+}
+
+function resolveMailcowApiBase(session: MailcowAdminSessionContext): string {
+  const candidates = [
+    process.env.MAILCOW_API_URL?.trim(),
+    session.caldavUrl?.trim(),
+    process.env.DEFAULT_CALDAV_URL?.trim(),
+    session.imapHost?.trim() ? `https://${session.imapHost.trim()}` : '',
+    process.env.SOGO_URL?.trim()
+  ];
+
+  for (const cand of candidates) {
+    if (!cand) continue;
+    try {
+      const origin = new URL(normalizeMailcowUrl(cand)).origin;
+      assertSafeCalDavUrl(origin);
+      return origin.replace(/\/+$/, '');
+    } catch {
+      // Prøv næste kandidat
+    }
+  }
+  throw new Error('Mailcow API-adresse kunne ikke bestemmes. Konfigurér MAILCOW_API_URL eller MAILCOW_PORTAL_URL.');
+}
+
+function mapMailcowErrorCode(code: string): string {
+  const c = code.trim().toLowerCase();
+  if (c === 'access_denied') {
+    return 'Mailcow API afviste adgang (kontrollér at MAILCOW_API_KEY har Read-Write tilladelse og serverens IP er tilladt i Mailcow).';
+  }
+  if (c === 'password_complexity') {
+    return 'Det nye kodeord opfylder ikke Mailcows krav til adgangskodekompleksitet.';
+  }
+  if (c === 'password_mismatch') {
+    return 'De indtastede kodeord matcher ikke hinanden.';
+  }
+  if (c === 'domain_invalid') {
+    return 'Det valgte domæne er ikke tilladt for denne postkasse.';
+  }
+  if (c === 'validity_missing') {
+    return 'Ugyldig udløbstid for midlertidigt alias (skal være mellem 1 og 87600 timer).';
+  }
+  if (c === 'is_spam_alias') {
+    return 'Adressen er et midlertidigt kaldenavn og kan ikke bruges til denne handling.';
+  }
+  return code;
+}
+
+function parseMailcowError(data: unknown): string | null {
+  const entries = Array.isArray(data) ? data : data && typeof data === 'object' ? [data] : [];
+  for (const item of entries) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const type = String(rec.type || '').toLowerCase();
+    if (type === 'danger' || type === 'error') {
+      const rawMsg = rec.msg;
+      if (Array.isArray(rawMsg)) {
+        const parts = rawMsg.map((m) => mapMailcowErrorCode(String(m || '').trim())).filter(Boolean);
+        return parts.join(': ') || 'Mailcow returnerede en ukendt fejl.';
+      }
+      const msgStr = String(rawMsg || '').trim();
+      return msgStr ? mapMailcowErrorCode(msgStr) : 'Mailcow returnerede en ukendt fejl.';
+    }
+  }
+  return null;
+}
+
+async function mailcowApiRequest<T = unknown>(
+  apiBase: string,
+  endpointPath: string,
+  method: 'GET' | 'POST',
+  body?: unknown
+): Promise<T> {
+  const apiKey = getMailcowApiKey();
+  if (!apiKey) {
+    throw new Error('MAILCOW_API_KEY er ikke konfigureret på serveren.');
+  }
+
+  const targetUrl = `${apiBase}${endpointPath.startsWith('/') ? '' : '/'}${endpointPath}`;
+  assertSafeCalDavUrl(targetUrl);
+
+  const res = await fetch(targetUrl, {
+    method,
+    headers: {
+      'X-API-Key': apiKey,
+      Accept: 'application/json',
+      ...(body !== undefined ? { 'Content-Type': 'application/json; charset=utf-8' } : {})
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    signal: AbortSignal.timeout(12_000)
+  });
+
+  const text = await res.text();
+  let parsed: unknown = null;
+  try {
+    parsed = text ? JSON.parse(text) : null;
+  } catch {
+    parsed = null;
+  }
+
+  if (!res.ok) {
+    const apiErr = parseMailcowError(parsed);
+    throw new Error(apiErr || `Mailcow API svarede med HTTP ${res.status}.`);
+  }
+
+  const errMsg = parseMailcowError(parsed);
+  if (errMsg) {
+    throw new Error(errMsg);
+  }
+
+  return parsed as T;
+}
+
+function isTruthyMailcow(val: unknown): boolean {
+  return val === 1 || val === '1' || val === true;
+}
+
+export async function changeMailcowPassword(
+  session: MailcowAdminSessionContext,
+  newPassword: string
+): Promise<void> {
+  const apiBase = resolveMailcowApiBase(session);
+  const username = session.username.trim();
+  await mailcowApiRequest(apiBase, '/api/v1/edit/mailbox', 'POST', {
+    items: [username],
+    attr: {
+      password: newPassword,
+      password2: newPassword
+    }
+  });
+}
+
+async function resolveAllowedTempAliasDomains(
+  apiBase: string,
+  username: string
+): Promise<string[]> {
+  const fallbackDomain = username.includes('@') ? username.split('@')[1].trim().toLowerCase() : '';
+  const domains = new Set<string>();
+  if (fallbackDomain) domains.add(fallbackDomain);
+
+  const [mailboxRes, aliasDomainsRes] = await Promise.allSettled([
+    mailcowApiRequest<unknown>(
+      apiBase,
+      `/api/v1/get/mailbox/${encodeURIComponent(username)}`,
+      'GET'
+    ),
+    mailcowApiRequest<unknown>(apiBase, '/api/v1/get/alias-domain/all', 'GET')
+  ]);
+
+  let primaryDomain = fallbackDomain;
+  if (mailboxRes.status === 'fulfilled' && mailboxRes.value && typeof mailboxRes.value === 'object') {
+    const rawMailbox = Array.isArray(mailboxRes.value)
+      ? mailboxRes.value[0]
+      : mailboxRes.value;
+    const dom = String((rawMailbox as any)?.domain || '').trim().toLowerCase();
+    if (dom) {
+      primaryDomain = dom;
+      domains.add(dom);
+    }
+  }
+
+  if (aliasDomainsRes.status === 'fulfilled' && Array.isArray(aliasDomainsRes.value)) {
+    for (const item of aliasDomainsRes.value) {
+      if (!item || typeof item !== 'object') continue;
+      if (!isTruthyMailcow((item as any).active)) continue;
+      const targetDomain = String((item as any).target_domain || '').trim().toLowerCase();
+      const aliasDomain = String((item as any).alias_domain || '').trim().toLowerCase();
+      if (targetDomain && primaryDomain && targetDomain === primaryDomain && aliasDomain) {
+        domains.add(aliasDomain);
+      }
+    }
+  }
+
+  return Array.from(domains);
+}
+
+function normalizeTempAliasList(raw: unknown): TempAliasDTO[] {
+  if (!Array.isArray(raw)) return [];
+  const items: TempAliasDTO[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const rec = entry as Record<string, unknown>;
+    const address = String(rec.address || '').trim();
+    if (!address) continue;
+    items.push({
+      address,
+      goto: String(rec.goto || '').trim(),
+      description: String(rec.description || '').trim(),
+      validity: Number(rec.validity || 0) || 0,
+      created: String(rec.created || '').trim(),
+      permanent: isTruthyMailcow(rec.permanent)
+    });
+  }
+  items.sort((a, b) => {
+    const ta = Date.parse(a.created.replace(' ', 'T')) || 0;
+    const tb = Date.parse(b.created.replace(' ', 'T')) || 0;
+    return tb - ta;
+  });
+  return items;
+}
+
+export async function listMailcowTempAliases(session: MailcowAdminSessionContext): Promise<{
+  aliases: TempAliasDTO[];
+  domains: string[];
+}> {
+  const apiBase = resolveMailcowApiBase(session);
+  const username = session.username.trim();
+  const [rawAliases, domains] = await Promise.all([
+    mailcowApiRequest<unknown>(
+      apiBase,
+      `/api/v1/get/time_limited_aliases/${encodeURIComponent(username)}`,
+      'GET'
+    ),
+    resolveAllowedTempAliasDomains(apiBase, username)
+  ]);
+
+  return {
+    aliases: normalizeTempAliasList(rawAliases),
+    domains
+  };
+}
+
+export async function createMailcowTempAlias(
+  session: MailcowAdminSessionContext,
+  params: {
+    domain?: string;
+    validityHours?: number;
+    description?: string;
+    permanent?: boolean;
+  }
+): Promise<{
+  aliases: TempAliasDTO[];
+  domains: string[];
+  createdAddress: string | null;
+}> {
+  const apiBase = resolveMailcowApiBase(session);
+  const username = session.username.trim();
+  const before = await listMailcowTempAliases(session);
+  const beforeSet = new Set(before.aliases.map((a) => a.address.toLowerCase()));
+
+  const requestedDomain = String(params.domain || '').trim().toLowerCase();
+  const targetDomain = requestedDomain || before.domains[0] || '';
+  if (!targetDomain || !before.domains.includes(targetDomain)) {
+    throw new Error('Ugyldigt eller ikke-tilladt domæne til midlertidigt alias.');
+  }
+
+  const permanent = Boolean(params.permanent);
+  const rawHours = Number(params.validityHours);
+  const validityHours =
+    Number.isFinite(rawHours) && rawHours >= 1
+      ? Math.min(87600, Math.max(1, Math.round(rawHours)))
+      : 8760;
+
+  await mailcowApiRequest(apiBase, '/api/v1/add/time_limited_alias', 'POST', {
+    username,
+    domain: targetDomain,
+    validity: permanent ? 8760 : validityHours,
+    description: String(params.description || '').trim(),
+    ...(permanent ? { permanent: true } : {})
+  });
+
+  const after = await listMailcowTempAliases(session);
+  const createdItem = after.aliases.find((a) => !beforeSet.has(a.address.toLowerCase()));
+  return {
+    ...after,
+    createdAddress: createdItem ? createdItem.address : null
+  };
+}
+
+export async function extendMailcowTempAlias(
+  session: MailcowAdminSessionContext,
+  params: {
+    address: string;
+    validityHours?: number;
+    permanent?: boolean;
+  }
+): Promise<{ aliases: TempAliasDTO[]; domains: string[] }> {
+  const apiBase = resolveMailcowApiBase(session);
+  const address = params.address.trim();
+  if (!address) {
+    throw new Error('Manglende midlertidig alias-adresse.');
+  }
+
+  const current = await listMailcowTempAliases(session);
+  const owned = current.aliases.find((a) => a.address.toLowerCase() === address.toLowerCase());
+  if (!owned) {
+    throw new Error('Det valgte midlertidige alias tilhører ikke din konto.');
+  }
+
+  const permanent = Boolean(params.permanent);
+  const rawHours = Number(params.validityHours);
+  const validityHours =
+    Number.isFinite(rawHours) && rawHours >= 1
+      ? Math.min(87600, Math.max(1, Math.round(rawHours)))
+      : 8760;
+
+  await mailcowApiRequest(apiBase, '/api/v1/edit/time_limited_alias', 'POST', {
+    items: [owned.address],
+    attr: permanent ? { permanent: true } : { validity: validityHours, permanent: false }
+  });
+
+  return listMailcowTempAliases(session);
+}
+
+export async function deleteMailcowTempAlias(
+  session: MailcowAdminSessionContext,
+  address: string
+): Promise<{ aliases: TempAliasDTO[]; domains: string[] }> {
+  const apiBase = resolveMailcowApiBase(session);
+  const cleanAddr = address.trim();
+  if (!cleanAddr) {
+    throw new Error('Manglende midlertidig alias-adresse.');
+  }
+
+  const current = await listMailcowTempAliases(session);
+  const owned = current.aliases.find((a) => a.address.toLowerCase() === cleanAddr.toLowerCase());
+  if (!owned) {
+    throw new Error('Det valgte midlertidige alias tilhører ikke din konto.');
+  }
+
+  await mailcowApiRequest(apiBase, '/api/v1/delete/time_limited_alias', 'POST', [owned.address]);
+  return listMailcowTempAliases(session);
+}

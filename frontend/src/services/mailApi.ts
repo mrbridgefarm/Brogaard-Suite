@@ -263,6 +263,82 @@ export async function deleteAliasApi(id: string): Promise<SenderAlias[]> {
   return res.aliases || [];
 }
 
+export async function fetchTempAliasesApi(): Promise<{
+  aliases: import('../types/mail').TempAlias[];
+  domains: string[];
+}> {
+  const res = await apiRequest<{
+    aliases: import('../types/mail').TempAlias[];
+    domains: string[];
+  }>('/temp-aliases');
+  return {
+    aliases: res.aliases || [],
+    domains: res.domains || []
+  };
+}
+
+export async function createTempAliasApi(params: {
+  domain?: string;
+  validityHours?: number;
+  description?: string;
+  permanent?: boolean;
+}): Promise<{
+  aliases: import('../types/mail').TempAlias[];
+  domains: string[];
+  createdAddress: string | null;
+}> {
+  const res = await apiRequest<{
+    aliases: import('../types/mail').TempAlias[];
+    domains: string[];
+    createdAddress: string | null;
+  }>('/temp-aliases', {
+    method: 'POST',
+    body: JSON.stringify(params)
+  });
+  return {
+    aliases: res.aliases || [],
+    domains: res.domains || [],
+    createdAddress: res.createdAddress || null
+  };
+}
+
+export async function extendTempAliasApi(params: {
+  address: string;
+  validityHours?: number;
+  permanent?: boolean;
+}): Promise<{
+  aliases: import('../types/mail').TempAlias[];
+  domains: string[];
+}> {
+  const res = await apiRequest<{
+    aliases: import('../types/mail').TempAlias[];
+    domains: string[];
+  }>('/temp-aliases', {
+    method: 'PUT',
+    body: JSON.stringify(params)
+  });
+  return {
+    aliases: res.aliases || [],
+    domains: res.domains || []
+  };
+}
+
+export async function deleteTempAliasApi(address: string): Promise<{
+  aliases: import('../types/mail').TempAlias[];
+  domains: string[];
+}> {
+  const res = await apiRequest<{
+    aliases: import('../types/mail').TempAlias[];
+    domains: string[];
+  }>(`/temp-aliases/${encodeURIComponent(address)}`, {
+    method: 'DELETE'
+  });
+  return {
+    aliases: res.aliases || [],
+    domains: res.domains || []
+  };
+}
+
 export async function fetchSieveOverviewApi(): Promise<SieveOverview> {
   const res = await apiRequest<{ overview: SieveOverview }>('/sieve');
   return res.overview;

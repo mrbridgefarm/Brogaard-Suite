@@ -24,9 +24,12 @@ services:
       - DEFAULT_LANGUAGE=${DEFAULT_LANGUAGE:-da}
       # Optional: Public URL to classic SOGo so users can freely switch between this frontend and SOGo
       - SOGO_URL=${SOGO_URL:-}
-      # Optional read-only Mailcow API key to also fetch hidden/domain aliases automatically
+      # Optional Mailcow API key (Read-only for aliases; Read-Write if password change or temporary aliases are enabled)
       - MAILCOW_API_KEY=${MAILCOW_API_KEY:-}
       - MAILCOW_API_URL=${MAILCOW_API_URL:-}
+      - MAILCOW_PORTAL_URL=${MAILCOW_PORTAL_URL:-}
+      - MAILCOW_ALLOW_PASSWORD_CHANGE=${MAILCOW_ALLOW_PASSWORD_CHANGE:-false}
+      - MAILCOW_ALLOW_TEMP_ALIASES=${MAILCOW_ALLOW_TEMP_ALIASES:-false}
       - ALLOW_INSECURE_TLS=${ALLOW_INSECURE_TLS:-false}
       - SESSION_SECRET=${SESSION_SECRET:-}
       - DATA_DIR=/app/data

@@ -62,6 +62,7 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 - **Server-Side Default (`DEFAULT_LANGUAGE`):** Configure the default language in `.env` as `da` (Danish), `en` (English), or `auto` (automatic detection from the visitor's browser language).
 - **In-Card Login Switcher & App Icon Menu:** Switch seamlessly between **Danish** and **English** directly inside the login card or from the clickable **Brogaard Suite app icon** (with live Online / Mailcow-unreachable / Offline status indicator) — keeping the top bar clean and distraction-free.
 - **Unified Auto-Sync Across All Modules:** Configure a single Suite-wide background polling interval (`1m`, `2m`, `5m`, `10m`, or `Manual`) inside the app icon menu to automatically synchronize **Mail**, **Calendar**, and **Contacts** together, alongside a compact 1-click refresh button in each module's top bar.
+- **Built-In Account Password Change & Time-Limited Aliases (Optional):** With a Read-Write `MAILCOW_API_KEY` (`MAILCOW_ALLOW_PASSWORD_CHANGE=true`), users can change their Mailcow/SOGo password directly inside Brogaard Suite (automatically verifying their current password via IMAP and refreshing their active session); otherwise, the menu offers a direct link to the Mailcow user portal. Setting `MAILCOW_ALLOW_TEMP_ALIASES` (to `true` or an allowlist of emails/`@domain`) lets authorized users generate, copy, extend (`+1 yr`), and close disposable time-limited aliases directly from the **Aliases** dialog or app menu.
 - **Themes & Contextual Help:** Switch between 17 frosted-glass themes (including automatic seasonal & holiday themes with toggleable ambient animations synced per user), trigger Mail offline folder prefetching, and view module-specific keyboard shortcuts straight from the same app icon menu.
 
 ### Mail (IMAP · SMTP · ManageSieve · Rspamd)
@@ -217,8 +218,11 @@ docker compose up -d
 | `APP_MODULES` | `mail,calendar,contacts` | Comma-separated enabled modules |
 | `DEFAULT_LANGUAGE` | `da` | Default UI language (`da` = Danish, `en` = English, `auto` = browser language); users can still switch live via the `DA / EN` toggle |
 | `SOGO_URL` | *(empty)* | Optional URL for the "Classic SOGo" link (e.g. `https://mail.example.com/SOGo`) |
-| `MAILCOW_API_KEY` | *(empty)* | Optional read-only Mailcow API key to fetch user email aliases |
+| `MAILCOW_API_KEY` | *(empty)* | Optional Mailcow API key (Read-Only fetches hidden/domain aliases; Read-Write required for built-in password change & time-limited aliases) |
 | `MAILCOW_API_URL` | *(uses `DEFAULT_MAIL_HOST`)* | Optional Mailcow API base URL override |
+| `MAILCOW_PORTAL_URL` | *(uses `https://<host>/user`)* | Fallback Mailcow user portal URL linked when built-in password change is disabled |
+| `MAILCOW_ALLOW_PASSWORD_CHANGE` | `false` | Set `true` (with Read-Write `MAILCOW_API_KEY`) to enable built-in password change for signed-in users |
+| `MAILCOW_ALLOW_TEMP_ALIASES` | `false` | Enable Mailcow time-limited aliases (`true` for all users, or comma-separated emails/`@domain` allowlist; requires Read-Write `MAILCOW_API_KEY`) |
 | `ALLOW_INSECURE_TLS` | `false` | Set `true` only if Mailcow uses a self-signed certificate on an internal network |
 | `SESSION_SECRET` | *(generated if unset)* | Random 32+ character secret used for AES-256-GCM session encryption (`openssl rand -hex 32`) |
 | `DATA_DIR` | `/app/data` | Persistent directory for public share tokens and app state |

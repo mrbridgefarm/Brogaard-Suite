@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { SuiteModule, ToastMessage } from '../types/suite';
+import type { SuiteModule, ToastMessage, SuiteAccountCapabilities } from '../types/suite';
 import type { MailDetail, MailHeader } from '../types/mail';
 import type { Contact } from '../types/contacts';
 import {
@@ -150,6 +150,23 @@ export const useSuiteStore = defineStore('suite', () => {
   const username = ref<string>('');
   const isLoginModalOpen = ref<boolean>(false);
   const isLoggingIn = ref<boolean>(false);
+  const isPasswordModalOpen = ref<boolean>(false);
+  const canChangePassword = ref<boolean>(false);
+  const canManageTempAliases = ref<boolean>(false);
+  const mailcowPortalUrl = ref<string | null>(null);
+
+  function applyCapabilities(caps?: SuiteAccountCapabilities) {
+    canChangePassword.value = Boolean(caps?.canChangePassword);
+    canManageTempAliases.value = Boolean(caps?.canManageTempAliases);
+    mailcowPortalUrl.value =
+      typeof caps?.mailcowPortalUrl === 'string' && caps.mailcowPortalUrl
+        ? caps.mailcowPortalUrl
+        : null;
+  }
+
+  function openPasswordModal() {
+    isPasswordModalOpen.value = true;
+  }
   const browserOnline = ref<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const mailcowReachable = ref<boolean>(true);
   const isCheckingConnection = ref<boolean>(false);
@@ -379,6 +396,7 @@ export const useSuiteStore = defineStore('suite', () => {
         isAuthenticated.value = true;
         username.value = sess.username;
         isLoginModalOpen.value = false;
+        applyCapabilities(sess.capabilities);
         syncUserThemeOnLogin(sess.username, sess.preferences);
         saveOfflineSessionMeta({
           username: sess.username,
@@ -500,6 +518,7 @@ export const useSuiteStore = defineStore('suite', () => {
       isPublicShareMode.value = false;
       username.value = res.username;
       isLoginModalOpen.value = false;
+      applyCapabilities(res.capabilities);
       syncUserThemeOnLogin(res.username, res.preferences);
       browserOnline.value = typeof navigator !== 'undefined' ? navigator.onLine : true;
       mailcowReachable.value = true;
@@ -547,6 +566,8 @@ export const useSuiteStore = defineStore('suite', () => {
     isPublicShareMode.value = false;
     username.value = '';
     mailcowReachable.value = true;
+    isPasswordModalOpen.value = false;
+    applyCapabilities(undefined);
 
     const mailStore = useMailStore();
     const calendarStore = useCalendarStore();
@@ -644,6 +665,11 @@ export const useSuiteStore = defineStore('suite', () => {
     username,
     isLoginModalOpen,
     isLoggingIn,
+    isPasswordModalOpen,
+    canChangePassword,
+    canManageTempAliases,
+    mailcowPortalUrl,
+    openPasswordModal,
     browserOnline,
     mailcowReachable,
     isCheckingConnection,

@@ -9,6 +9,12 @@ export interface ToastMessage {
   type: 'info' | 'success' | 'warning' | 'error';
 }
 
+export interface SuiteAccountCapabilities {
+  canChangePassword: boolean;
+  canManageTempAliases: boolean;
+  mailcowPortalUrl: string | null;
+}
+
 export interface SuiteConfig {
   hasDefaultServer: boolean;
   enabledModules: SuiteModule[];

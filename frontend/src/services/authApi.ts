@@ -1,6 +1,6 @@
 import type { MailFolder, SenderAlias } from '../types/mail';
 import type { CalendarSource } from '../types/calendar';
-import type { SuiteConfig, SuiteModule } from '../types/suite';
+import type { SuiteConfig, SuiteModule, SuiteAccountCapabilities } from '../types/suite';
 import type { DefaultLanguageConfig } from '../i18n';
 
 export interface UserSuitePreferences {
@@ -15,6 +15,7 @@ export interface SuiteSessionResponse {
   username?: string;
   aliases?: SenderAlias[];
   preferences?: UserSuitePreferences;
+  capabilities?: SuiteAccountCapabilities;
   networkError?: boolean;
 }
 
@@ -28,6 +29,7 @@ export interface SuiteLoginResponse {
   dismissedSharedCount?: number;
   caldavReady: boolean;
   preferences?: UserSuitePreferences;
+  capabilities?: SuiteAccountCapabilities;
   error?: string;
 }
 
@@ -80,6 +82,10 @@ export async function apiGetSuiteSession(): Promise<SuiteSessionResponse> {
       preferences:
         data?.preferences && typeof data.preferences === 'object'
           ? (data.preferences as UserSuitePreferences)
+          : undefined,
+      capabilities:
+        data?.capabilities && typeof data.capabilities === 'object'
+          ? (data.capabilities as SuiteAccountCapabilities)
           : undefined
     };
   } catch {
@@ -152,6 +158,23 @@ export async function apiUpdateUserPreferences(patch: {
       : null;
   } catch {
     return null;
+  }
+}
+
+export async function apiChangePassword(params: {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}): Promise<void> {
+  const res = await fetch('/api/auth/change-password', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(params)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke ændre adgangskode.');
   }
 }
 

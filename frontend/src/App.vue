@@ -6,6 +6,7 @@ import MailView from './components/mail/MailView.vue';
 import CalendarView from './components/calendar/CalendarView.vue';
 import ContactsView from './components/contacts/ContactsView.vue';
 import ContactModal from './components/contacts/ContactModal.vue';
+import ChangePasswordModal from './components/shared/ChangePasswordModal.vue';
 import { useSuiteStore } from './stores/suiteStore';
 import { useMailStore } from './stores/mailStore';
 import { useCalendarStore } from './stores/calendarStore';
@@ -48,7 +49,8 @@ const isAnyModalOpen = computed(
     calendarStore.isShareModalOpen ||
     calendarStore.isImportExportModalOpen ||
     calendarStore.isBulkDeleteModalOpen ||
-    contactsStore.isContactModalOpen
+    contactsStore.isContactModalOpen ||
+    suiteStore.isPasswordModalOpen
 );
 
 // Dynamisk browser-fanebladstitel med ulæste mails + aktivt modul
@@ -129,6 +131,7 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     if (calendarStore.isImportExportModalOpen) calendarStore.isImportExportModalOpen = false;
     if (calendarStore.isBulkDeleteModalOpen) calendarStore.isBulkDeleteModalOpen = false;
     if (contactsStore.isContactModalOpen) contactsStore.isContactModalOpen = false;
+    if (suiteStore.isPasswordModalOpen) suiteStore.isPasswordModalOpen = false;
     if (suiteStore.isLoginModalOpen && suiteStore.isAuthenticated) {
       suiteStore.isLoginModalOpen = false;
     }
@@ -413,6 +416,7 @@ onUnmounted(() => {
     <!-- Globale Modaler -->
     <LoginModal />
     <ContactModal />
+    <ChangePasswordModal />
 
     <!-- Samlede Toast Notifikationer -->
     <div
