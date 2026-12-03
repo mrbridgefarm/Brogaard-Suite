@@ -1010,6 +1010,14 @@ export const useMailStore = defineStore('mail', () => {
     }
   }
 
+  function clearActiveMessage() {
+    activeMessageId.value = null;
+    activeMessageDetail.value = null;
+    selectedMessageIds.value = [];
+    selectionAnchorId.value = null;
+    selectionFocusId.value = null;
+  }
+
   async function openMessageByRef(folderPath?: string, uid?: number, messageId?: string) {
     if (!isAuthenticated.value) return;
     const targetFolder = folderPath || resolveInboxPath();
@@ -2414,6 +2422,7 @@ export const useMailStore = defineStore('mail', () => {
     runServerSearch,
     openMessage,
     openMessageByRef,
+    clearActiveMessage,
     refreshOfflineCachedCount,
     prefetchFolderForOffline,
     syncAllMailForOffline,

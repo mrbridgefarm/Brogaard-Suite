@@ -26,7 +26,8 @@ import {
   UserPlus,
   CheckCircle2,
   AlertTriangle,
-  ChevronLeft
+  ChevronLeft,
+  X
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
 import { useSuiteStore } from '../../stores/suiteStore';
@@ -59,6 +60,7 @@ const isAddingInvite = ref(false);
 const addedInviteToCalendar = ref(false);
 
 const msg = computed(() => store.activeMessageDetail);
+const hasActiveMessage = computed(() => Boolean(msg.value || store.activeMessageId));
 const isLightPaper = computed(() => store.readerThemeMode === 'LIGHT_PAPER');
 
 watch(
@@ -346,27 +348,37 @@ function downloadIcsInvite() {
     class="flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300"
     :class="
       currentTheme.wallpaper
-        ? 'rounded-2xl border backdrop-blur-lg shadow-xl'
+        ? hasActiveMessage
+          ? 'rounded-2xl border backdrop-blur-lg shadow-xl'
+          : 'bg-transparent'
         : 'bg-slate-950'
     "
     :style="
-      currentTheme.wallpaper
+      currentTheme.wallpaper && hasActiveMessage
         ? { backgroundColor: currentTheme.gridBg, borderColor: currentTheme.border }
         : undefined
     "
   >
-    <!-- Når ingen e-mail er åbnet -->
+    <!-- Når ingen e-mail er åbnet (viser ren baggrund ved tema med baggrundsbillede) -->
     <div
       v-if="!msg"
       class="flex-1 flex flex-col items-center justify-center p-8 text-center select-none"
     >
-      <div class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-center text-slate-500 mb-3">
-        <Mail class="w-7 h-7" />
+      <div
+        v-if="store.isLoadingMessage && store.activeMessageId"
+        class="px-4 py-2 rounded-xl bg-black/35 border border-white/10 text-xs text-slate-300 backdrop-blur-md"
+      >
+        {{ L('Indlæser e-mail...', 'Loading email...') }}
       </div>
-      <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en e-mail for at læse den', 'Select an email to read it') }}</h3>
-      <p class="text-xs text-slate-400 mt-1 max-w-sm">
-        {{ L('Brug piletasterne', 'Use arrow keys') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> {{ L('til at bladre, eller tryk', 'to browse, or press') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Alt+N</kbd> {{ L('for at skrive en ny e-mail.', 'to compose a new email.') }}
-      </p>
+      <template v-else-if="!currentTheme.wallpaper">
+        <div class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-center text-slate-500 mb-3">
+          <Mail class="w-7 h-7" />
+        </div>
+        <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en e-mail for at læse den', 'Select an email to read it') }}</h3>
+        <p class="text-xs text-slate-400 mt-1 max-w-sm">
+          {{ L('Brug piletasterne', 'Use arrow keys') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> {{ L('til at bladre, eller tryk', 'to browse, or press') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Alt+N</kbd> {{ L('for at skrive en ny e-mail.', 'to compose a new email.') }}
+        </p>
+      </template>
     </div>
 
     <!-- Når en e-mail er valgt -->
@@ -542,6 +554,16 @@ function downloadIcsInvite() {
             @click="store.deleteSelectedMessages([msg], $event.shiftKey)"
           >
             <Trash2 class="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            v-if="!props.showMobileBack"
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition"
+            :title="L('Luk læserude (Esc)', 'Close reading pane (Esc)')"
+            @click="store.clearActiveMessage()"
+          >
+            <X class="w-3.5 h-3.5" />
           </button>
         </div>
       </div>

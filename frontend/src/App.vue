@@ -113,6 +113,13 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     if (!isAnyModalOpen.value && suiteStore.activeModule === 'contacts' && contactsStore.selectedContactIds.length > 0) {
       contactsStore.clearSelection();
     }
+    if (
+      !isAnyModalOpen.value &&
+      suiteStore.activeModule === 'mail' &&
+      (mailStore.activeMessageId || mailStore.selectedMessageIds.length > 0)
+    ) {
+      mailStore.clearActiveMessage();
+    }
     if (mailStore.isComposeModalOpen) mailStore.isComposeModalOpen = false;
     if (mailStore.isAliasModalOpen) mailStore.isAliasModalOpen = false;
     if (mailStore.isSieveModalOpen) mailStore.isSieveModalOpen = false;
