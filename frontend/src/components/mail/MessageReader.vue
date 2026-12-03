@@ -624,10 +624,17 @@ function downloadIcsInvite() {
               </button>
             </template>
           </div>
-          <div class="flex items-baseline gap-2">
+          <div
+            v-if="(msg.to && msg.to.length > 0) || !msg.cc || msg.cc.length === 0"
+            class="flex items-baseline gap-2"
+          >
             <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Til:', 'To:') }}</span>
             <span class="text-slate-300 break-all">
-              {{ formatAddressList(msg.to) }}
+              {{
+                msg.to && msg.to.length > 0
+                  ? formatAddressList(msg.to)
+                  : L('(Skjulte modtagere)', '(Undisclosed recipients)')
+              }}
             </span>
           </div>
           <div v-if="msg.cc && msg.cc.length > 0" class="flex items-baseline gap-2">

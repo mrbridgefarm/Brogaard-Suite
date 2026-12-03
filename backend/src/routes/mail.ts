@@ -336,8 +336,8 @@ mailRouter.post('/send', sendMailLimiter, async (req: Request, res: Response) =>
       ? req.body.bcc.map((s: any) => String(s).trim()).filter(Boolean)
       : [];
 
-    if (to.length === 0) {
-      res.status(400).json({ ok: false, error: 'Angiv mindst én modtager (Til).' });
+    if (to.length === 0 && cc.length === 0 && bcc.length === 0) {
+      res.status(400).json({ ok: false, error: 'Angiv mindst én modtager (Til, CC eller BCC).' });
       return;
     }
 

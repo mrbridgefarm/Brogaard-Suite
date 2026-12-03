@@ -47,6 +47,7 @@ export interface MailHeaderDTO {
   from: MailAddressDTO[];
   to: MailAddressDTO[];
   cc: MailAddressDTO[];
+  bcc?: MailAddressDTO[];
   date: string;
   size: number;
   seen: boolean;
@@ -492,6 +493,7 @@ export async function fetchFolderMessages(
           from: mapEnvelopeAddress(env.from),
           to: mapEnvelopeAddress(env.to),
           cc: mapEnvelopeAddress(env.cc),
+          bcc: mapEnvelopeAddress(env.bcc),
           date: isoDate,
           size: Number(msg.size || 0),
           seen: flags.has('\\Seen'),
@@ -603,6 +605,7 @@ export async function searchAllFoldersMessages(
             from: mapEnvelopeAddress(env.from),
             to: mapEnvelopeAddress(env.to),
             cc: mapEnvelopeAddress(env.cc),
+            bcc: mapEnvelopeAddress(env.bcc),
             date: isoDate,
             size: Number(msg.size || 0),
             seen: flags.has('\\Seen'),
@@ -1096,7 +1099,7 @@ function buildMailOptions(payload: SendMailPayload): SendMailOptions {
 
   return {
     from: fromFormatted,
-    to: payload.to.join(', '),
+    to: payload.to.length > 0 ? payload.to.join(', ') : undefined,
     cc: payload.cc && payload.cc.length > 0 ? payload.cc.join(', ') : undefined,
     bcc: payload.bcc && payload.bcc.length > 0 ? payload.bcc.join(', ') : undefined,
     subject: payload.subject || '(Intet emne)',
@@ -1106,6 +1109,56 @@ function buildMailOptions(payload: SendMailPayload): SendMailOptions {
     references: payload.references && payload.references.length > 0 ? payload.references : undefined,
     attachments
   };
+}
+
+function formatBccAddressForHeader(raw: string): string {
+  const cleaned = raw.replace(/[\r\n]+/g, ' ').trim();
+  if (!cleaned) return '';
+  if (!/[^\x20-\x7e]/.test(cleaned)) {
+    return cleaned;
+  }
+  const match = cleaned.match(/^(.+?)\s*<([^<>]+)>$/);
+  if (match) {
+    const rawName = match[1].replace(/^"(.*)"$/, '$1').trim();
+    const addr = match[2].trim();
+    const encodedName = rawName
+      ? `=?UTF-8?B?${Buffer.from(rawName, 'utf8').toString('base64')}?=`
+      : '';
+    return encodedName ? `${encodedName} <${addr}>` : `<${addr}>`;
+  }
+  return cleaned;
+}
+
+/**
+ * Nodemailer strips Bcc from compiled MIME buffers (even with streamTransport).
+ * Re-injects the Bcc header into the IMAP Sent/Drafts copy so recipients stay visible to the sender.
+ */
+function appendBccHeaderForImapCopy(rawBuffer: Buffer, bccList?: string[]): Buffer {
+  const cleaned = (bccList || [])
+    .map((item) => formatBccAddressForHeader(String(item || '')))
+    .filter(Boolean);
+  if (cleaned.length === 0) {
+    return rawBuffer;
+  }
+
+  let eol = '\r\n';
+  let sepIdx = rawBuffer.indexOf('\r\n\r\n');
+  if (sepIdx === -1) {
+    eol = '\n';
+    sepIdx = rawBuffer.indexOf('\n\n');
+  }
+  if (sepIdx === -1) {
+    return rawBuffer;
+  }
+
+  const headerText = rawBuffer.subarray(0, sepIdx).toString('utf8');
+  if (/^bcc:/im.test(headerText)) {
+    return rawBuffer;
+  }
+
+  const insertPos = sepIdx + eol.length;
+  const bccLine = Buffer.from(`Bcc: ${cleaned.join(', ')}${eol}`, 'utf8');
+  return Buffer.concat([rawBuffer.subarray(0, insertPos), bccLine, rawBuffer.subarray(insertPos)]);
 }
 
 /**
@@ -1149,18 +1202,25 @@ export async function sendEmailViaSmtp(
   });
 
   const mailOptions = buildMailOptions(payload);
-  const info = await transporter.sendMail(mailOptions);
+  const isBccOnly = payload.to.length === 0 && (!payload.cc || payload.cc.length === 0);
+  const smtpMailOptions: SendMailOptions = isBccOnly
+    ? { ...mailOptions, headers: { To: 'undisclosed-recipients:;' } }
+    : mailOptions;
+  const info = await transporter.sendMail(smtpMailOptions);
 
   // Gem en kopi i IMAP "Sendt"-mappen, sæt evt. \Answered flag og fjern evt. afsendt kladde fra "Kladder"
   if (payload.saveToSent !== false || (replaceDraft?.folder && replaceDraft?.uid)) {
     try {
       const rawBuffer =
         payload.saveToSent !== false
-          ? await buildRawMimeBuffer({
-              ...mailOptions,
-              messageId: info.messageId,
-              date: new Date()
-            })
+          ? appendBccHeaderForImapCopy(
+              await buildRawMimeBuffer({
+                ...mailOptions,
+                messageId: info.messageId,
+                date: new Date()
+              }),
+              payload.bcc
+            )
           : null;
 
       await withImap(creds, async (client) => {
@@ -1212,10 +1272,13 @@ export async function saveDraftToImap(
   replaceDraft?: { folder: string; uid: number }
 ): Promise<{ folder: string }> {
   const mailOptions = buildMailOptions(payload);
-  const rawBuffer = await buildRawMimeBuffer({
-    ...mailOptions,
-    date: new Date()
-  });
+  const rawBuffer = appendBccHeaderForImapCopy(
+    await buildRawMimeBuffer({
+      ...mailOptions,
+      date: new Date()
+    }),
+    payload.bcc
+  );
 
   return withImap(creds, async (client) => {
     const list = await client.list();

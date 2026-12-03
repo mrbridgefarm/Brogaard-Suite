@@ -2160,9 +2160,17 @@ export const useMailStore = defineStore('mail', () => {
       }
       await purgeReplacedDraftLocally(params.replaceDraft);
       isComposeModalOpen.value = false;
+      const recipientSummary =
+        params.to.length > 0
+          ? params.to.join(', ')
+          : params.cc && params.cc.length > 0
+            ? `CC: ${params.cc.join(', ')}`
+            : params.bcc && params.bcc.length > 0
+              ? `BCC: ${params.bcc.join(', ')}`
+              : '';
       notify(
         L('E-mail sendt', 'Email sent'),
-        L(`Sendt fra ${params.fromEmail} til ${params.to.join(', ')}`, `Sent from ${params.fromEmail} to ${params.to.join(', ')}`),
+        L(`Sendt fra ${params.fromEmail} til ${recipientSummary}`, `Sent from ${params.fromEmail} to ${recipientSummary}`),
         'success'
       );
       void syncWithServer(true);

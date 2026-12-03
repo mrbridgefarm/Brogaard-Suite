@@ -458,10 +458,12 @@ async function handleSubmitSend() {
   }
 
   const toList = parseEmailList(toInput.value);
-  if (toList.length === 0) {
+  const ccList = parseEmailList(ccInput.value);
+  const bccList = parseEmailList(bccInput.value);
+  if (toList.length === 0 && ccList.length === 0 && bccList.length === 0) {
     store.notify(
       L('Mangler modtager', 'Missing recipient'),
-      L('Angiv mindst én modtager i feltet "Til".', 'Enter at least one recipient in the "To" field.'),
+      L('Angiv mindst én modtager i Til, CC eller BCC.', 'Enter at least one recipient in To, CC, or BCC.'),
       'warning'
     );
     return;
@@ -474,8 +476,8 @@ async function handleSubmitSend() {
     fromName: customFromName.value.trim() || undefined,
     saveAlias: customAliasMode.value ? rememberNewAlias.value : true,
     to: toList,
-    cc: parseEmailList(ccInput.value),
-    bcc: parseEmailList(bccInput.value),
+    cc: ccList,
+    bcc: bccList,
     subject: subject.value.trim() || L('(Intet emne)', '(No subject)'),
     textBody: content.text,
     htmlBody: content.html,
@@ -689,7 +691,6 @@ async function handleDiscardDraft() {
             <input
               v-model="toInput"
               type="text"
-              required
               :placeholder="L('modtager@example.com eller søg i kontakter...', 'recipient@example.com or search contacts...')"
               class="w-full px-3 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               @focus="activeAutocompleteField = 'to'"

@@ -106,13 +106,30 @@ function handleDragStart(e: DragEvent, msg: MailHeader) {
   }
 }
 
+function resolveSentOrDraftParty(msg: MailHeader): { prefix: string; addr: MailHeader['to'][number] } | null {
+  if (msg.to && msg.to.length > 0) {
+    return { prefix: '', addr: msg.to[0] };
+  }
+  if (msg.cc && msg.cc.length > 0) {
+    return { prefix: 'CC: ', addr: msg.cc[0] };
+  }
+  if (msg.bcc && msg.bcc.length > 0) {
+    return { prefix: 'BCC: ', addr: msg.bcc[0] };
+  }
+  return null;
+}
+
 function formatPrimaryParty(msg: MailHeader): string {
   const isSentOrDraft =
     store.activeFolder?.specialUse === 'sent' ||
     store.activeFolder?.specialUse === 'drafts';
-  const list = isSentOrDraft ? msg.to : msg.from;
-  const first = list[0];
-  if (!first) return isSentOrDraft ? L('(Ingen modtager)', '(No recipient)') : L('Ukendt afsender', 'Unknown sender');
+  if (isSentOrDraft) {
+    const party = resolveSentOrDraftParty(msg);
+    if (!party) return L('(Ingen modtager)', '(No recipient)');
+    return `${party.prefix}${party.addr.name || party.addr.address}`;
+  }
+  const first = msg.from[0];
+  if (!first) return L('Ukendt afsender', 'Unknown sender');
   return first.name || first.address;
 }
 
@@ -120,8 +137,7 @@ function formatSecondaryAddress(msg: MailHeader): string {
   const isSentOrDraft =
     store.activeFolder?.specialUse === 'sent' ||
     store.activeFolder?.specialUse === 'drafts';
-  const list = isSentOrDraft ? msg.to : msg.from;
-  const first = list[0];
+  const first = isSentOrDraft ? resolveSentOrDraftParty(msg)?.addr : msg.from[0];
   if (!first || !first.name) return '';
   return first.address;
 }

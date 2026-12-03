@@ -31,6 +31,7 @@ export interface MailHeader {
   from: MailAddress[];
   to: MailAddress[];
   cc: MailAddress[];
+  bcc?: MailAddress[];
   date: string;
   size: number;
   seen: boolean;
