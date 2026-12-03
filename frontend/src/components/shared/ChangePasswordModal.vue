@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { KeyRound, X, Eye, EyeOff, Loader2, ShieldCheck, AlertCircle } from 'lucide-vue-next';
+import { ref, computed, watch } from 'vue';
+import {
+  KeyRound,
+  X,
+  Eye,
+  EyeOff,
+  Loader2,
+  ShieldCheck,
+  AlertCircle,
+  Check
+} from 'lucide-vue-next';
 import { useSuiteStore } from '../../stores/suiteStore';
-import { apiChangePassword } from '../../services/authApi';
+import { apiChangePassword, apiGetPasswordPolicy } from '../../services/authApi';
+import type { PasswordPolicy } from '../../types/suite';
 import { useI18n } from '../../i18n';
 
 const suiteStore = useSuiteStore();
@@ -16,6 +26,53 @@ const showNew = ref(false);
 const showConfirm = ref(false);
 const isSaving = ref(false);
 const errorMsg = ref('');
+
+const policy = ref<PasswordPolicy>({
+  minLength: 12,
+  requireChars: true,
+  requireLowerUpper: true,
+  requireNumbers: true,
+  requireSpecialChars: true
+});
+
+const policyChecks = computed(() => {
+  const pwd = newPassword.value;
+  const checks: Array<{ key: string; label: string; ok: boolean }> = [
+    {
+      key: 'length',
+      label: L(`Mindst ${policy.value.minLength} tegn`, `At least ${policy.value.minLength} characters`),
+      ok: pwd.length >= policy.value.minLength
+    }
+  ];
+  if (policy.value.requireLowerUpper) {
+    checks.push({
+      key: 'lowerupper',
+      label: L('Både stort og lille bogstav (A-Z, a-z)', 'Both uppercase and lowercase letters (A-Z, a-z)'),
+      ok: /[a-z]/.test(pwd) && /[A-Z]/.test(pwd)
+    });
+  } else if (policy.value.requireChars) {
+    checks.push({
+      key: 'chars',
+      label: L('Mindst ét bogstav', 'At least one letter'),
+      ok: /[a-zA-Z]/.test(pwd)
+    });
+  }
+  if (policy.value.requireNumbers) {
+    checks.push({
+      key: 'numbers',
+      label: L('Mindst ét tal (0-9)', 'At least one number (0-9)'),
+      ok: /\d/.test(pwd)
+    });
+  }
+  if (policy.value.requireSpecialChars) {
+    checks.push({
+      key: 'special',
+      label: L('Mindst ét specialtegn (!@#$...)', 'At least one special character (!@#$...)'),
+      ok: /[^a-zA-Z0-9\s]/.test(pwd)
+    });
+  }
+  return checks;
+});
 
 function resetForm() {
   currentPassword.value = '';
@@ -32,6 +89,9 @@ watch(
   (open) => {
     if (open) {
       resetForm();
+      void apiGetPasswordPolicy().then((fetched) => {
+        policy.value = fetched;
+      });
     }
   }
 );
@@ -47,10 +107,11 @@ async function handleSubmit() {
     errorMsg.value = L('Udfyld venligst alle adgangskodefelter.', 'Please fill in all password fields.');
     return;
   }
-  if (newPassword.value.length < 8) {
+  const failedRule = policyChecks.value.find((c) => !c.ok);
+  if (failedRule) {
     errorMsg.value = L(
-      'Det nye kodeord skal være på mindst 8 tegn.',
-      'The new password must be at least 8 characters.'
+      `Det nye kodeord opfylder ikke kravet: ${failedRule.label}.`,
+      `The new password does not meet requirement: ${failedRule.label}.`
     );
     return;
   }
@@ -177,14 +238,14 @@ async function handleSubmit() {
 
           <div>
             <label class="block text-slate-300 font-medium mb-1">
-              {{ L('Ny adgangskode (mindst 8 tegn)', 'New password (at least 8 characters)') }}
+              {{ L(`Ny adgangskode (mindst ${policy.minLength} tegn)`, `New password (at least ${policy.minLength} characters)`) }}
             </label>
             <div class="relative">
               <input
                 v-model="newPassword"
                 :type="showNew ? 'text' : 'password'"
                 autocomplete="new-password"
-                minlength="8"
+                :minlength="policy.minLength"
                 required
                 class="w-full pl-3 pr-9 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />
@@ -197,6 +258,22 @@ async function handleSubmit() {
                 <Eye v-else class="w-3.5 h-3.5" />
               </button>
             </div>
+
+            <!-- Live adgangskode-krav hentet fra Mailcow -->
+            <div class="mt-2 p-2.5 rounded-xl bg-slate-950/70 border border-slate-800 space-y-1">
+              <div
+                v-for="rule in policyChecks"
+                :key="rule.key"
+                class="flex items-center gap-1.5 text-[11px] transition-colors"
+                :class="rule.ok ? 'text-emerald-300' : 'text-slate-400'"
+              >
+                <Check
+                  class="w-3.5 h-3.5 shrink-0"
+                  :class="rule.ok ? 'text-emerald-400' : 'text-slate-600'"
+                />
+                <span>{{ rule.label }}</span>
+              </div>
+            </div>
           </div>
 
           <div>
@@ -208,7 +285,7 @@ async function handleSubmit() {
                 v-model="confirmPassword"
                 :type="showConfirm ? 'text' : 'password'"
                 autocomplete="new-password"
-                minlength="8"
+                :minlength="policy.minLength"
                 required
                 class="w-full pl-3 pr-9 py-2 bg-slate-950 border border-slate-700 rounded-xl text-slate-100 focus:outline-none focus:border-blue-500"
               />

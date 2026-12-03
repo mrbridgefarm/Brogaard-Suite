@@ -1,6 +1,11 @@
 import type { MailFolder, SenderAlias } from '../types/mail';
 import type { CalendarSource } from '../types/calendar';
-import type { SuiteConfig, SuiteModule, SuiteAccountCapabilities } from '../types/suite';
+import type {
+  SuiteConfig,
+  SuiteModule,
+  SuiteAccountCapabilities,
+  PasswordPolicy
+} from '../types/suite';
 import type { DefaultLanguageConfig } from '../i18n';
 
 export interface UserSuitePreferences {
@@ -158,6 +163,37 @@ export async function apiUpdateUserPreferences(patch: {
       : null;
   } catch {
     return null;
+  }
+}
+
+export async function apiGetPasswordPolicy(): Promise<PasswordPolicy> {
+  const fallback: PasswordPolicy = {
+    minLength: 12,
+    requireChars: true,
+    requireLowerUpper: true,
+    requireNumbers: true,
+    requireSpecialChars: true
+  };
+  try {
+    const res = await fetch('/api/auth/password-policy', {
+      credentials: 'include',
+      cache: 'no-store'
+    });
+    if (!res.ok) return fallback;
+    const data = await res.json().catch(() => null);
+    if (!data?.policy || typeof data.policy !== 'object') return fallback;
+    return {
+      minLength:
+        typeof data.policy.minLength === 'number' && data.policy.minLength >= 3
+          ? data.policy.minLength
+          : fallback.minLength,
+      requireChars: Boolean(data.policy.requireChars),
+      requireLowerUpper: Boolean(data.policy.requireLowerUpper),
+      requireNumbers: Boolean(data.policy.requireNumbers),
+      requireSpecialChars: Boolean(data.policy.requireSpecialChars)
+    };
+  } catch {
+    return fallback;
   }
 }
 

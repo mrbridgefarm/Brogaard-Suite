@@ -29,9 +29,11 @@ import {
 } from '../services/userPrefsStore.js';
 import {
   isPasswordChangeEnabled,
-  isTempAliasesAllowedForUser,
+  resolveTempAliasAccessForUser,
   resolveMailcowPortalUrl,
-  changeMailcowPassword
+  changeMailcowPassword,
+  fetchMailcowPasswordPolicy,
+  validatePasswordAgainstPolicy
 } from '../services/mailcowAdmin.js';
 import {
   createRateLimiter,
@@ -172,6 +174,8 @@ authRouter.get('/session', async (req: Request, res: Response) => {
     console.warn('Alias-tjek ved session fejlede:', aliasErr?.message || aliasErr);
   }
 
+  const canManageTempAliases = await resolveTempAliasAccessForUser(session);
+
   res.json({
     ok: true,
     authenticated: true,
@@ -180,7 +184,7 @@ authRouter.get('/session', async (req: Request, res: Response) => {
     preferences: getUserSuitePrefs(session.username),
     capabilities: {
       canChangePassword: isPasswordChangeEnabled(),
-      canManageTempAliases: isTempAliasesAllowedForUser(session.username),
+      canManageTempAliases,
       mailcowPortalUrl: resolveMailcowPortalUrl(session)
     }
   });
@@ -420,6 +424,12 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
       // Ignorér hvis kalender-præferencer fejler ved login
     }
 
+    const canManageTempAliases = await resolveTempAliasAccessForUser({
+      username,
+      caldavUrl: serverCfg.caldavUrl,
+      imapHost: mailCreds.imapHost
+    });
+
     res.json({
       ok: true,
       username,
@@ -432,7 +442,7 @@ authRouter.post('/login', loginLimiter, async (req: Request, res: Response) => {
       preferences: getUserSuitePrefs(username),
       capabilities: {
         canChangePassword: isPasswordChangeEnabled(),
-        canManageTempAliases: isTempAliasesAllowedForUser(username),
+        canManageTempAliases,
         mailcowPortalUrl: resolveMailcowPortalUrl({
           caldavUrl: serverCfg.caldavUrl,
           imapHost: mailCreds.imapHost
@@ -489,8 +499,22 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
 });
 
 /**
+ * GET /api/auth/password-policy
+ * Henter Mailcows aktive adgangskodepolitik for den indloggede bruger.
+ */
+authRouter.get('/password-policy', async (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Kræver aktivt login.' });
+    return;
+  }
+  const policy = await fetchMailcowPasswordPolicy(session);
+  res.json({ ok: true, policy });
+});
+
+/**
  * POST /api/auth/change-password
- * Opdaterer brugerens kodeord direkte i Mailcow/SOGo (kræver MAILCOW_ALLOW_PASSWORD_CHANGE=true + Read-Write MAILCOW_API_KEY).
+ * Opdaterer brugerens kodeord direkte i Mailcow/SOGo (kræver Read-Write MAILCOW_API_KEY).
  */
 authRouter.post('/change-password', passwordChangeLimiter, async (req: Request, res: Response) => {
   const session = getSessionFromCookie(req);
@@ -519,12 +543,15 @@ authRouter.post('/change-password', passwordChangeLimiter, async (req: Request, 
     res.status(400).json({ ok: false, error: 'Det nye kodeord og bekræftelsen matcher ikke.' });
     return;
   }
-  if (newPassword.length < 8) {
-    res.status(400).json({ ok: false, error: 'Det nye kodeord skal være på mindst 8 tegn.' });
-    return;
-  }
   if (newPassword === currentPassword) {
     res.status(400).json({ ok: false, error: 'Det nye kodeord skal være forskelligt fra det nuværende.' });
+    return;
+  }
+
+  const policy = await fetchMailcowPasswordPolicy(session);
+  const policyErr = validatePasswordAgainstPolicy(newPassword, policy);
+  if (policyErr) {
+    res.status(400).json({ ok: false, error: policyErr });
     return;
   }
 

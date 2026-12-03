@@ -29,6 +29,7 @@ services:
       - MAILCOW_API_URL=${MAILCOW_API_URL:-}
       - MAILCOW_PORTAL_URL=${MAILCOW_PORTAL_URL:-}
       - MAILCOW_ALLOW_PASSWORD_CHANGE=${MAILCOW_ALLOW_PASSWORD_CHANGE:-true}
+      # Values: true (all except 'no-temp-alias' tag), tag (only mailboxes with 'temp-alias' tag), false, or email list
       - MAILCOW_ALLOW_TEMP_ALIASES=${MAILCOW_ALLOW_TEMP_ALIASES:-true}
       - ALLOW_INSECURE_TLS=${ALLOW_INSECURE_TLS:-false}
       - SESSION_SECRET=${SESSION_SECRET:-}

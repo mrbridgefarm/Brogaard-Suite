@@ -25,7 +25,7 @@ import {
 } from '../services/aliasStore.js';
 import { resolveAliasesWithMailcow } from '../services/mailcowAliases.js';
 import {
-  isTempAliasesAllowedForUser,
+  resolveTempAliasAccessForUser,
   listMailcowTempAliases,
   createMailcowTempAlias,
   extendMailcowTempAlias,
@@ -572,7 +572,7 @@ mailRouter.get('/temp-aliases', async (req: Request, res: Response) => {
     res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
     return;
   }
-  if (!isTempAliasesAllowedForUser(session.username)) {
+  if (!(await resolveTempAliasAccessForUser(session))) {
     res.status(403).json({
       ok: false,
       error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
@@ -601,7 +601,7 @@ mailRouter.post('/temp-aliases', async (req: Request, res: Response) => {
     res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
     return;
   }
-  if (!isTempAliasesAllowedForUser(session.username)) {
+  if (!(await resolveTempAliasAccessForUser(session))) {
     res.status(403).json({
       ok: false,
       error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
@@ -641,7 +641,7 @@ mailRouter.put('/temp-aliases', async (req: Request, res: Response) => {
     res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
     return;
   }
-  if (!isTempAliasesAllowedForUser(session.username)) {
+  if (!(await resolveTempAliasAccessForUser(session))) {
     res.status(403).json({
       ok: false,
       error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'
@@ -675,7 +675,7 @@ mailRouter.delete('/temp-aliases/:address', async (req: Request, res: Response) 
     res.status(401).json({ ok: false, error: 'Ikke logget ind.' });
     return;
   }
-  if (!isTempAliasesAllowedForUser(session.username)) {
+  if (!(await resolveTempAliasAccessForUser(session))) {
     res.status(403).json({
       ok: false,
       error: 'Midlertidige e-mail kaldenavne er ikke aktiveret for denne konto.'

@@ -9,11 +9,30 @@ export interface TempAliasDTO {
   permanent: boolean;
 }
 
+export interface PasswordPolicyDTO {
+  minLength: number;
+  requireChars: boolean;
+  requireLowerUpper: boolean;
+  requireNumbers: boolean;
+  requireSpecialChars: boolean;
+}
+
+export const DEFAULT_PASSWORD_POLICY: PasswordPolicyDTO = {
+  minLength: 12,
+  requireChars: true,
+  requireLowerUpper: true,
+  requireNumbers: true,
+  requireSpecialChars: true
+};
+
 export interface MailcowAdminSessionContext {
   username: string;
   imapHost?: string;
   caldavUrl?: string;
 }
+
+const passwordPolicyCache = new Map<string, { policy: PasswordPolicyDTO; expiresAt: number }>();
+const mailboxTagsCache = new Map<string, { tags: Set<string>; expiresAt: number }>();
 
 function getMailcowApiKey(): string {
   const raw = process.env.MAILCOW_API_KEY?.trim() || '';
@@ -170,7 +189,8 @@ async function mailcowApiRequest<T = unknown>(
   apiBase: string,
   endpointPath: string,
   method: 'GET' | 'POST',
-  body?: unknown
+  body?: unknown,
+  timeoutMs = 12_000
 ): Promise<T> {
   const apiKey = getMailcowApiKey();
   if (!apiKey) {
@@ -190,7 +210,7 @@ async function mailcowApiRequest<T = unknown>(
       ...(body !== undefined ? { 'Content-Type': 'application/json; charset=utf-8' } : {})
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
-    signal: AbortSignal.timeout(12_000)
+    signal: AbortSignal.timeout(timeoutMs)
   });
 
   const text = await res.text();
@@ -448,4 +468,164 @@ export async function deleteMailcowTempAlias(
 
   await mailcowApiRequest(apiBase, '/api/v1/delete/time_limited_alias', 'POST', [owned.address]);
   return listMailcowTempAliases(session);
+}
+
+export async function fetchMailcowPasswordPolicy(
+  session: MailcowAdminSessionContext
+): Promise<PasswordPolicyDTO> {
+  if (!hasMailcowApiKey()) {
+    return { ...DEFAULT_PASSWORD_POLICY };
+  }
+  let apiBase: string;
+  try {
+    apiBase = resolveMailcowApiBase(session);
+  } catch {
+    return { ...DEFAULT_PASSWORD_POLICY };
+  }
+
+  const cached = passwordPolicyCache.get(apiBase);
+  if (cached && cached.expiresAt > Date.now()) {
+    return { ...cached.policy };
+  }
+
+  try {
+    const raw = await mailcowApiRequest<Record<string, unknown>>(
+      apiBase,
+      '/api/v1/get/passwordpolicy',
+      'GET',
+      undefined,
+      4000
+    );
+    if (!raw || typeof raw !== 'object') {
+      return { ...DEFAULT_PASSWORD_POLICY };
+    }
+    const rawLength = Number(raw.length);
+    const hasPolicy =
+      (Number.isFinite(rawLength) && rawLength >= 3) ||
+      isTruthyMailcow(raw.chars) ||
+      isTruthyMailcow(raw.lowerupper) ||
+      isTruthyMailcow(raw.numbers) ||
+      isTruthyMailcow(raw.special_chars);
+
+    if (!hasPolicy) {
+      return { ...DEFAULT_PASSWORD_POLICY };
+    }
+
+    const policy: PasswordPolicyDTO = {
+      minLength:
+        Number.isFinite(rawLength) && rawLength >= 3
+          ? Math.round(rawLength)
+          : DEFAULT_PASSWORD_POLICY.minLength,
+      requireChars: isTruthyMailcow(raw.chars),
+      requireLowerUpper: isTruthyMailcow(raw.lowerupper),
+      requireNumbers: isTruthyMailcow(raw.numbers),
+      requireSpecialChars: isTruthyMailcow(raw.special_chars)
+    };
+    passwordPolicyCache.set(apiBase, {
+      policy,
+      expiresAt: Date.now() + 2 * 60 * 1000
+    });
+    return { ...policy };
+  } catch {
+    return { ...DEFAULT_PASSWORD_POLICY };
+  }
+}
+
+export function validatePasswordAgainstPolicy(
+  password: string,
+  policy: PasswordPolicyDTO
+): string | null {
+  const unmet: string[] = [];
+  if (password.length < policy.minLength) {
+    unmet.push(`mindst ${policy.minLength} tegn`);
+  }
+  if (policy.requireLowerUpper && (!/[a-z]/.test(password) || !/[A-Z]/.test(password))) {
+    unmet.push('både stort og lille bogstav');
+  } else if (policy.requireChars && !/[a-zA-Z]/.test(password)) {
+    unmet.push('mindst ét bogstav');
+  }
+  if (policy.requireNumbers && !/\d/.test(password)) {
+    unmet.push('mindst ét tal');
+  }
+  if (policy.requireSpecialChars && !/[^a-zA-Z0-9\s]/.test(password)) {
+    unmet.push('mindst ét specialtegn');
+  }
+
+  if (unmet.length === 0) return null;
+  return `Adgangskoden skal indeholde: ${unmet.join(', ')}.`;
+}
+
+async function fetchMailboxTags(
+  apiBase: string,
+  username: string
+): Promise<Set<string> | null> {
+  const cacheKey = `${apiBase}::${username.toLowerCase()}`;
+  const cached = mailboxTagsCache.get(cacheKey);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.tags;
+  }
+
+  try {
+    const raw = await mailcowApiRequest<unknown>(
+      apiBase,
+      `/api/v1/get/mailbox/${encodeURIComponent(username)}`,
+      'GET',
+      undefined,
+      4000
+    );
+    const mb = Array.isArray(raw) ? raw[0] : raw;
+    if (!mb || typeof mb !== 'object') return null;
+
+    const rawTags = Array.isArray((mb as any).tags) ? (mb as any).tags : [];
+    const tags = new Set<string>(
+      rawTags.map((t: unknown) => String(t || '').trim().toLowerCase()).filter(Boolean)
+    );
+    mailboxTagsCache.set(cacheKey, {
+      tags,
+      expiresAt: Date.now() + 60 * 1000
+    });
+    return tags;
+  } catch {
+    return null;
+  }
+}
+
+export async function resolveTempAliasAccessForUser(
+  session: MailcowAdminSessionContext
+): Promise<boolean> {
+  if (!hasMailcowApiKey()) return false;
+  const cleanUser = session.username.trim().toLowerCase();
+  if (!cleanUser) return false;
+
+  const raw = String(process.env.MAILCOW_ALLOW_TEMP_ALIASES || '').trim();
+  if (raw && isFalsyFlag(raw)) return false;
+
+  const isTagOptInMode = /^(tag|tags)$/i.test(raw);
+  const isAllMode = !raw || raw === '*' || isTruthyFlag(raw);
+
+  if (!isTagOptInMode && !isAllMode) {
+    return isTempAliasesAllowedForUser(cleanUser);
+  }
+
+  let apiBase: string;
+  try {
+    apiBase = resolveMailcowApiBase(session);
+  } catch {
+    return isAllMode;
+  }
+
+  const tags = await fetchMailboxTags(apiBase, session.username.trim());
+  if (isTagOptInMode) {
+    if (!tags) return false;
+    return (
+      tags.has('temp-alias') ||
+      tags.has('spam-alias') ||
+      tags.has('midlertidige-aliaser')
+    );
+  }
+
+  if (tags && (tags.has('no-temp-alias') || tags.has('no-spam-alias'))) {
+    return false;
+  }
+  return true;
 }

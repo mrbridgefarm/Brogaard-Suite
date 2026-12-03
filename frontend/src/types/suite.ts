@@ -15,6 +15,14 @@ export interface SuiteAccountCapabilities {
   mailcowPortalUrl: string | null;
 }
 
+export interface PasswordPolicy {
+  minLength: number;
+  requireChars: boolean;
+  requireLowerUpper: boolean;
+  requireNumbers: boolean;
+  requireSpecialChars: boolean;
+}
+
 export interface SuiteConfig {
   hasDefaultServer: boolean;
   enabledModules: SuiteModule[];
