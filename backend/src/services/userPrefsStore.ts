@@ -5,6 +5,7 @@ import { getWritableDataDir, getCandidateDataDirs } from './cryptoStore.js';
 export interface UserSuitePrefs {
   themeId: string;
   animationsEnabled?: boolean;
+  glassTransparency?: number;
 }
 
 export const VALID_THEME_PREFS = new Set<string>([
@@ -36,14 +37,21 @@ function canonicalUserKey(username: string): string {
   return username.trim().toLowerCase();
 }
 
+function normalizeGlassTransparency(raw: unknown): number | undefined {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  return Math.min(100, Math.max(0, Math.round(raw)));
+}
+
 function normalizePrefsEntry(raw: any): UserSuitePrefs {
   const rawTheme = typeof raw?.themeId === 'string' ? raw.themeId.trim() : '';
   const themeId = VALID_THEME_PREFS.has(rawTheme) ? rawTheme : 'auto';
   const animationsEnabled =
     typeof raw?.animationsEnabled === 'boolean' ? raw.animationsEnabled : undefined;
+  const glassTransparency = normalizeGlassTransparency(raw?.glassTransparency);
   return {
     themeId,
-    ...(animationsEnabled !== undefined ? { animationsEnabled } : {})
+    ...(animationsEnabled !== undefined ? { animationsEnabled } : {}),
+    ...(glassTransparency !== undefined ? { glassTransparency } : {})
   };
 }
 
@@ -52,7 +60,8 @@ function cloneAllPrefs(data: AllUserSuitePrefs): AllUserSuitePrefs {
   for (const [k, v] of Object.entries(data)) {
     copy[k] = {
       themeId: v.themeId,
-      ...(v.animationsEnabled !== undefined ? { animationsEnabled: v.animationsEnabled } : {})
+      ...(v.animationsEnabled !== undefined ? { animationsEnabled: v.animationsEnabled } : {}),
+      ...(v.glassTransparency !== undefined ? { glassTransparency: v.glassTransparency } : {})
     };
   }
   return copy;
@@ -106,7 +115,7 @@ export function getUserSuitePrefs(username: string): UserSuitePrefs {
 
 export function updateUserSuitePrefs(
   username: string,
-  patch: { themeId?: string; animationsEnabled?: boolean }
+  patch: { themeId?: string; animationsEnabled?: boolean; glassTransparency?: number }
 ): UserSuitePrefs {
   const userKey = canonicalUserKey(username);
   if (!userKey) return { themeId: 'auto' };
@@ -123,6 +132,10 @@ export function updateUserSuitePrefs(
   }
   if (typeof patch.animationsEnabled === 'boolean') {
     next.animationsEnabled = patch.animationsEnabled;
+  }
+  const normalizedGlass = normalizeGlassTransparency(patch.glassTransparency);
+  if (normalizedGlass !== undefined) {
+    next.glassTransparency = normalizedGlass;
   }
 
   all[userKey] = normalizePrefsEntry(next);

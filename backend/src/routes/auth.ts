@@ -437,7 +437,7 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
     return;
   }
 
-  const patch: { themeId?: string; animationsEnabled?: boolean } = {};
+  const patch: { themeId?: string; animationsEnabled?: boolean; glassTransparency?: number } = {};
   if (req.body?.themeId !== undefined) {
     if (typeof req.body.themeId !== 'string' || !VALID_THEME_PREFS.has(req.body.themeId.trim())) {
       res.status(400).json({ ok: false, error: 'Ugyldigt temavalg.' });
@@ -447,6 +447,16 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
   }
   if (req.body?.animationsEnabled !== undefined) {
     patch.animationsEnabled = Boolean(req.body.animationsEnabled);
+  }
+  if (req.body?.glassTransparency !== undefined) {
+    if (
+      typeof req.body.glassTransparency !== 'number' ||
+      !Number.isFinite(req.body.glassTransparency)
+    ) {
+      res.status(400).json({ ok: false, error: 'Ugyldig glas-gennemsigtighed.' });
+      return;
+    }
+    patch.glassTransparency = Math.min(100, Math.max(0, Math.round(req.body.glassTransparency)));
   }
 
   const preferences = updateUserSuitePrefs(session.username, patch);

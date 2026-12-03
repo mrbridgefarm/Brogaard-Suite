@@ -14,7 +14,8 @@ import {
   RefreshCw,
   ExternalLink,
   Trash2,
-  Bell
+  Bell,
+  Droplets
 } from 'lucide-vue-next';
 import type { DesktopAppInfo, DesktopUpdateState } from '../../vite-env';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
@@ -51,11 +52,23 @@ const {
   seasonalTheme,
   currentTheme,
   animationsEnabled,
+  glassTransparency,
   setTheme,
   toggleAnimations,
+  setGlassTransparency,
   getThemeName,
   getThemeSubtitle
 } = useTheme();
+const glassPresets = computed<Array<{ value: number; label: string }>>(() => [
+  { value: 0, label: L('Tæt', 'Solid') },
+  { value: 50, label: L('Standard', 'Default') },
+  { value: 75, label: L('Let glas', 'Light') },
+  { value: 100, label: L('Klart glas', 'Clear') }
+]);
+function onGlassSliderInput(e: Event) {
+  const raw = Number((e.target as HTMLInputElement).value);
+  setGlassTransparency(raw);
+}
 const seasonalThemes = computed(() => themes.filter((t) => t.category === 'seasonal'));
 const classicThemes = computed(() => themes.filter((t) => t.category !== 'seasonal'));
 const themeGroups = computed(() => [
@@ -791,6 +804,53 @@ onBeforeUnmount(() => {
               {{ animationsEnabled ? L('Til', 'On') : L('Fra', 'Off') }}
             </span>
           </button>
+
+          <!-- Justerbar glas-gennemsigtighed -->
+          <div class="p-2.5 rounded-lg bg-white/5 border border-white/10 space-y-2">
+            <div class="flex items-center justify-between gap-2 text-[11px]">
+              <span class="flex items-center gap-1.5 text-slate-200 font-medium">
+                <Droplets class="w-3.5 h-3.5 text-sky-300 shrink-0" />
+                <span>{{ L('Glas-gennemsigtighed', 'Glass transparency') }}</span>
+              </span>
+              <span class="px-1.5 py-0.5 rounded bg-slate-900/80 border border-white/10 text-[10px] font-mono text-sky-200">
+                {{ glassTransparency }}%
+              </span>
+            </div>
+
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              :value="glassTransparency"
+              :disabled="!currentTheme.wallpaper"
+              :aria-label="L('Glas-gennemsigtighed', 'Glass transparency')"
+              class="w-full accent-sky-400 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              @input="onGlassSliderInput"
+            />
+
+            <div class="grid grid-cols-4 gap-1">
+              <button
+                v-for="preset in glassPresets"
+                :key="preset.value"
+                type="button"
+                :disabled="!currentTheme.wallpaper"
+                class="py-1 px-1 rounded-md text-[10px] text-center transition disabled:opacity-40 disabled:cursor-not-allowed"
+                :class="
+                  glassTransparency === preset.value
+                    ? 'dav-theme-btn font-semibold shadow-sm'
+                    : 'bg-slate-950/70 hover:bg-white/10 text-slate-300 border border-white/10'
+                "
+                @click="setGlassTransparency(preset.value)"
+              >
+                {{ preset.label }}
+              </button>
+            </div>
+
+            <div v-if="!currentTheme.wallpaper" class="text-[10px] text-slate-400">
+              {{ L('Gælder for temaer med baggrundsbillede (ikke Klassisk Mørk).', 'Applies to themes with wallpaper (not Classic Dark).') }}
+            </div>
+          </div>
 
           <div class="max-h-80 overflow-y-auto pr-0.5 space-y-2.5">
             <div v-for="group in themeGroups" :key="group.key" class="space-y-1.5">

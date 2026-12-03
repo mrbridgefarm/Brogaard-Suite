@@ -430,15 +430,59 @@ export const THEMES: AppTheme[] = [
 const USER_THEME_CACHE_KEY = 'brogaard_suite_user_prefs_cache_v1';
 const LAST_BROWSER_THEME_KEY = 'brogaard_suite_last_browser_theme_v1';
 const LAST_BROWSER_THEME_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dage
+export const DEFAULT_GLASS_TRANSPARENCY = 50;
+
+export function normalizeGlassTransparency(raw: unknown): number {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) {
+    return DEFAULT_GLASS_TRANSPARENCY;
+  }
+  return Math.min(100, Math.max(0, Math.round(raw)));
+}
+
+function scaleRgbaAlpha(
+  rgba: string,
+  transparency: number,
+  solidAlpha: number,
+  clearAlpha: number
+): string {
+  const match = rgba.match(
+    /^rgba\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([0-9]*\.?[0-9]+)\s*\)$/i
+  );
+  if (!match) return rgba;
+  const baseAlpha = Number(match[4]);
+  const t = normalizeGlassTransparency(transparency) / 100;
+  const alpha =
+    t <= 0.5
+      ? solidAlpha + (baseAlpha - solidAlpha) * (t / 0.5)
+      : baseAlpha + (clearAlpha - baseAlpha) * ((t - 0.5) / 0.5);
+  const clampedAlpha = Math.min(1, Math.max(0, alpha));
+  return `rgba(${match[1]}, ${match[2]}, ${match[3]}, ${clampedAlpha.toFixed(2)})`;
+}
+
+function applyGlassTransparency(theme: AppTheme, transparency: number): AppTheme {
+  const level = normalizeGlassTransparency(transparency);
+  if (!theme.wallpaper || level === DEFAULT_GLASS_TRANSPARENCY) {
+    return theme;
+  }
+  return {
+    ...theme,
+    surface: scaleRgbaAlpha(theme.surface, level, 0.96, 0.28),
+    gridBg: scaleRgbaAlpha(theme.gridBg, level, 0.97, 0.30),
+    appOverlay: scaleRgbaAlpha(theme.appOverlay, level, 0.78, 0.12),
+    loginCard: scaleRgbaAlpha(theme.loginCard, level, 0.88, 0.16)
+  };
+}
 
 interface CachedUserThemePrefs {
   themeId: ThemePreference;
   animationsEnabled?: boolean;
+  glassTransparency?: number;
 }
 
 interface LastBrowserThemeRecord {
   themeId: ThemePreference;
   animationsEnabled: boolean;
+  glassTransparency: number;
   savedAt: number;
 }
 
@@ -450,7 +494,11 @@ function normalizeThemePref(raw: unknown): ThemePreference {
   return 'auto';
 }
 
-function readLastBrowserTheme(): { themeId: ThemePreference; animationsEnabled: boolean } | null {
+function readLastBrowserTheme(): {
+  themeId: ThemePreference;
+  animationsEnabled: boolean;
+  glassTransparency: number;
+} | null {
   if (typeof localStorage === 'undefined') return null;
   try {
     const raw = localStorage.getItem(LAST_BROWSER_THEME_KEY);
@@ -467,19 +515,25 @@ function readLastBrowserTheme(): { themeId: ThemePreference; animationsEnabled: 
     return {
       themeId: normalizeThemePref(parsed.themeId),
       animationsEnabled:
-        typeof parsed.animationsEnabled === 'boolean' ? parsed.animationsEnabled : true
+        typeof parsed.animationsEnabled === 'boolean' ? parsed.animationsEnabled : true,
+      glassTransparency: normalizeGlassTransparency(parsed.glassTransparency)
     };
   } catch {
     return null;
   }
 }
 
-function writeLastBrowserTheme(prefs: { themeId: ThemePreference; animationsEnabled: boolean }): void {
+function writeLastBrowserTheme(prefs: {
+  themeId: ThemePreference;
+  animationsEnabled: boolean;
+  glassTransparency: number;
+}): void {
   if (typeof localStorage === 'undefined') return;
   try {
     const record: LastBrowserThemeRecord = {
       themeId: normalizeThemePref(prefs.themeId),
       animationsEnabled: Boolean(prefs.animationsEnabled),
+      glassTransparency: normalizeGlassTransparency(prefs.glassTransparency),
       savedAt: Date.now()
     };
     localStorage.setItem(LAST_BROWSER_THEME_KEY, JSON.stringify(record));
@@ -502,6 +556,9 @@ function readCachedUserPrefs(username: string): CachedUserThemePrefs | null {
       themeId: normalizeThemePref(entry.themeId),
       ...(typeof entry.animationsEnabled === 'boolean'
         ? { animationsEnabled: entry.animationsEnabled }
+        : {}),
+      ...(typeof entry.glassTransparency === 'number' && Number.isFinite(entry.glassTransparency)
+        ? { glassTransparency: normalizeGlassTransparency(entry.glassTransparency) }
         : {})
     };
   } catch {
@@ -521,6 +578,9 @@ function writeCachedUserPrefs(username: string, prefs: CachedUserThemePrefs) {
       themeId: normalizeThemePref(prefs.themeId),
       ...(typeof prefs.animationsEnabled === 'boolean'
         ? { animationsEnabled: prefs.animationsEnabled }
+        : {}),
+      ...(typeof prefs.glassTransparency === 'number' && Number.isFinite(prefs.glassTransparency)
+        ? { glassTransparency: normalizeGlassTransparency(prefs.glassTransparency) }
         : {})
     };
     localStorage.setItem(USER_THEME_CACHE_KEY, JSON.stringify(next));
@@ -538,6 +598,10 @@ const userThemePreference = ref<ThemePreference>(
 const animationsEnabled = ref<boolean>(
   initialBrowserTheme ? initialBrowserTheme.animationsEnabled : true
 );
+const glassTransparency = ref<number>(
+  initialBrowserTheme ? initialBrowserTheme.glassTransparency : DEFAULT_GLASS_TRANSPARENCY
+);
+let glassSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
 const activeThemeId = computed<ThemeId>(() => {
   if (userThemePreference.value === 'auto') {
@@ -546,9 +610,10 @@ const activeThemeId = computed<ThemeId>(() => {
   return userThemePreference.value;
 });
 
-const currentTheme = computed<AppTheme>(
-  () => THEMES.find((t) => t.id === activeThemeId.value) || THEMES[0]
-);
+const currentTheme = computed<AppTheme>(() => {
+  const base = THEMES.find((t) => t.id === activeThemeId.value) || THEMES[0];
+  return applyGlassTransparency(base, glassTransparency.value);
+});
 
 const seasonalTheme = computed<AppTheme>(
   () => THEMES.find((t) => t.id === seasonalThemeId.value) || THEMES[0]
@@ -564,6 +629,7 @@ function refreshSeasonalTheme() {
     if (!remembered) {
       userThemePreference.value = 'auto';
       animationsEnabled.value = true;
+      glassTransparency.value = DEFAULT_GLASS_TRANSPARENCY;
     }
   }
 }
@@ -612,15 +678,19 @@ export function syncUserThemeOnLogin(
   const resolvedPref = normalizeThemePref(serverPrefs?.themeId);
   const resolvedAnim =
     typeof serverPrefs?.animationsEnabled === 'boolean' ? serverPrefs.animationsEnabled : true;
+  const resolvedGlass = normalizeGlassTransparency(serverPrefs?.glassTransparency);
   userThemePreference.value = resolvedPref;
   animationsEnabled.value = resolvedAnim;
+  glassTransparency.value = resolvedGlass;
   writeCachedUserPrefs(userKey, {
     themeId: resolvedPref,
-    animationsEnabled: resolvedAnim
+    animationsEnabled: resolvedAnim,
+    glassTransparency: resolvedGlass
   });
   writeLastBrowserTheme({
     themeId: resolvedPref,
-    animationsEnabled: resolvedAnim
+    animationsEnabled: resolvedAnim,
+    glassTransparency: resolvedGlass
   });
 }
 
@@ -632,19 +702,29 @@ export function syncUserThemeOffline(username: string): void {
   const resolvedPref = cached ? normalizeThemePref(cached.themeId) : 'auto';
   const resolvedAnim =
     cached && typeof cached.animationsEnabled === 'boolean' ? cached.animationsEnabled : true;
+  const resolvedGlass = cached ? normalizeGlassTransparency(cached.glassTransparency) : DEFAULT_GLASS_TRANSPARENCY;
   userThemePreference.value = resolvedPref;
   animationsEnabled.value = resolvedAnim;
+  glassTransparency.value = resolvedGlass;
   writeLastBrowserTheme({
     themeId: resolvedPref,
-    animationsEnabled: resolvedAnim
+    animationsEnabled: resolvedAnim,
+    glassTransparency: resolvedGlass
   });
 }
 
 export function clearActiveUserTheme(): void {
+  if (glassSyncTimer) {
+    clearTimeout(glassSyncTimer);
+    glassSyncTimer = null;
+  }
   authenticatedUsername.value = null;
   const remembered = readLastBrowserTheme();
   userThemePreference.value = remembered ? remembered.themeId : 'auto';
   animationsEnabled.value = remembered ? remembered.animationsEnabled : true;
+  glassTransparency.value = remembered
+    ? normalizeGlassTransparency(remembered.glassTransparency)
+    : DEFAULT_GLASS_TRANSPARENCY;
 }
 
 export function useTheme() {
@@ -654,11 +734,13 @@ export function useTheme() {
     if (authenticatedUsername.value) {
       writeCachedUserPrefs(authenticatedUsername.value, {
         themeId: pref,
-        animationsEnabled: animationsEnabled.value
+        animationsEnabled: animationsEnabled.value,
+        glassTransparency: glassTransparency.value
       });
       writeLastBrowserTheme({
         themeId: pref,
-        animationsEnabled: animationsEnabled.value
+        animationsEnabled: animationsEnabled.value,
+        glassTransparency: glassTransparency.value
       });
       void apiUpdateUserPreferences({ themeId: pref });
     }
@@ -669,11 +751,13 @@ export function useTheme() {
     if (authenticatedUsername.value) {
       writeCachedUserPrefs(authenticatedUsername.value, {
         themeId: userThemePreference.value,
-        animationsEnabled: enabled
+        animationsEnabled: enabled,
+        glassTransparency: glassTransparency.value
       });
       writeLastBrowserTheme({
         themeId: userThemePreference.value,
-        animationsEnabled: enabled
+        animationsEnabled: enabled,
+        glassTransparency: glassTransparency.value
       });
       void apiUpdateUserPreferences({ animationsEnabled: enabled });
     }
@@ -681,6 +765,33 @@ export function useTheme() {
 
   function toggleAnimations() {
     setAnimationsEnabled(!animationsEnabled.value);
+  }
+
+  function setGlassTransparency(level: number) {
+    const normalized = normalizeGlassTransparency(level);
+    glassTransparency.value = normalized;
+    if (authenticatedUsername.value) {
+      const userKey = authenticatedUsername.value;
+      writeCachedUserPrefs(userKey, {
+        themeId: userThemePreference.value,
+        animationsEnabled: animationsEnabled.value,
+        glassTransparency: normalized
+      });
+      writeLastBrowserTheme({
+        themeId: userThemePreference.value,
+        animationsEnabled: animationsEnabled.value,
+        glassTransparency: normalized
+      });
+      if (glassSyncTimer) {
+        clearTimeout(glassSyncTimer);
+      }
+      glassSyncTimer = setTimeout(() => {
+        glassSyncTimer = null;
+        if (authenticatedUsername.value === userKey) {
+          void apiUpdateUserPreferences({ glassTransparency: normalized });
+        }
+      }, 250);
+    }
   }
 
   function getThemeName(theme: AppTheme): string {
@@ -699,9 +810,11 @@ export function useTheme() {
     seasonalTheme,
     currentTheme,
     animationsEnabled,
+    glassTransparency,
     setTheme,
     setAnimationsEnabled,
     toggleAnimations,
+    setGlassTransparency,
     getThemeName,
     getThemeSubtitle
   };

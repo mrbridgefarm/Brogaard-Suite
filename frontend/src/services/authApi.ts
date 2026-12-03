@@ -6,6 +6,7 @@ import type { DefaultLanguageConfig } from '../i18n';
 export interface UserSuitePreferences {
   themeId: string;
   animationsEnabled?: boolean;
+  glassTransparency?: number;
 }
 
 export interface SuiteSessionResponse {
@@ -135,6 +136,7 @@ export async function apiLoginSuite(params: {
 export async function apiUpdateUserPreferences(patch: {
   themeId?: string;
   animationsEnabled?: boolean;
+  glassTransparency?: number;
 }): Promise<UserSuitePreferences | null> {
   try {
     const res = await fetch('/api/auth/preferences', {
