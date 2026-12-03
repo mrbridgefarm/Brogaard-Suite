@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('brogaardDesktop', {
   openReleasesPage: () => ipcRenderer.invoke('desktop:open-releases'),
   setServerMode: (payload) => ipcRenderer.invoke('desktop:set-server-mode', payload),
   setPreferences: (patch) => ipcRenderer.invoke('desktop:set-preferences', patch),
+  showNotification: (payload) => ipcRenderer.invoke('desktop:show-notification', payload),
   onUpdateStatus: (listener) => {
     if (typeof listener !== 'function') return () => {};
     const handler = (_event, state) => {
@@ -18,6 +19,16 @@ contextBridge.exposeInMainWorld('brogaardDesktop', {
     ipcRenderer.on('desktop:update-status', handler);
     return () => {
       ipcRenderer.removeListener('desktop:update-status', handler);
+    };
+  },
+  onNotificationClick: (listener) => {
+    if (typeof listener !== 'function') return () => {};
+    const handler = (_event, data) => {
+      listener(data);
+    };
+    ipcRenderer.on('desktop:notification-click', handler);
+    return () => {
+      ipcRenderer.removeListener('desktop:notification-click', handler);
     };
   }
 });

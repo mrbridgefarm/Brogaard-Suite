@@ -3,6 +3,7 @@ import { ref, computed, watch } from 'vue';
 import { db } from '../db/database';
 import { useSuiteStore } from './suiteStore';
 import { L, dateLocale } from '../i18n';
+import { sendNewMailNotification } from '../services/notifications';
 import type {
   MailFolder,
   MailHeader,
@@ -94,6 +95,11 @@ export const useMailStore = defineStore('mail', () => {
   let autoRefreshTimer: ReturnType<typeof setInterval> | null = null;
   let autoOfflineCacheTimer: ReturnType<typeof setTimeout> | null = null;
   let offlineSyncAbortFlag = false;
+  let hasSeededInboxSnapshot = false;
+  const knownInboxIds = new Set<string>();
+  const notifiedMailIds = new Set<string>();
+  let lastInboxUnreadCount = 0;
+  let lastInboxTotalCount = 0;
 
   watch(
     () => suiteStore.autoRefreshMinutes,
@@ -411,6 +417,23 @@ export const useMailStore = defineStore('mail', () => {
     setAutoOfflineCacheEnabled(!autoOfflineCacheEnabled.value);
   }
 
+  function resolveInboxPath(): string {
+    const inbox =
+      folders.value.find((f) => f.specialUse === 'inbox') ||
+      folders.value.find((f) => f.path.toUpperCase() === 'INBOX');
+    return inbox ? inbox.path : 'INBOX';
+  }
+
+  function seedInboxSnapshot(list: MailHeader[]) {
+    const inboxFolder = folders.value.find((f) => f.path === resolveInboxPath());
+    for (const msg of list) {
+      knownInboxIds.add(msg.id);
+    }
+    hasSeededInboxSnapshot = true;
+    lastInboxUnreadCount = inboxFolder ? inboxFolder.unreadMessages : list.filter((m) => !m.seen).length;
+    lastInboxTotalCount = inboxFolder ? inboxFolder.totalMessages : list.length;
+  }
+
   async function hydrateSession(user: string, serverAliases: SenderAlias[]) {
     setupAutoRefreshTimer();
     syncLocalAliasesCache(user, serverAliases);
@@ -467,6 +490,9 @@ export const useMailStore = defineStore('mail', () => {
     const inbox = res.folders.find((f) => f.specialUse === 'inbox') || res.folders[0];
     activeFolderPath.value = inbox ? inbox.path : 'INBOX';
     await loadFolderMessages(activeFolderPath.value, true);
+    if (activeFolderPath.value === resolveInboxPath()) {
+      seedInboxSnapshot(messages.value);
+    }
     if (isDesktopInstallation() && autoOfflineCacheEnabled.value) {
       scheduleAutoOfflineCache(4000);
     }
@@ -478,6 +504,11 @@ export const useMailStore = defineStore('mail', () => {
       autoRefreshTimer = null;
     }
     offlineSyncAbortFlag = true;
+    hasSeededInboxSnapshot = false;
+    knownInboxIds.clear();
+    notifiedMailIds.clear();
+    lastInboxUnreadCount = 0;
+    lastInboxTotalCount = 0;
     if (autoOfflineCacheTimer) {
       clearTimeout(autoOfflineCacheTimer);
       autoOfflineCacheTimer = null;
@@ -515,7 +546,6 @@ export const useMailStore = defineStore('mail', () => {
     if (!isAuthenticated.value) return;
     isSyncing.value = true;
     try {
-      const prevIds = new Set(messages.value.map((m) => m.id));
       const updatedFolders = await fetchFoldersApi();
       folders.value = updatedFolders;
       try {
@@ -532,12 +562,70 @@ export const useMailStore = defineStore('mail', () => {
       });
       suiteStore.reportMailcowStatus(true);
 
-      if (isAutoBackground && prevIds.size > 0) {
-        const newArrivals = messages.value.filter((m) => !prevIds.has(m.id) && !m.seen);
-        if (newArrivals.length > 0) {
-          notify(L(`Ny e-mail (${newArrivals.length})`, `New email (${newArrivals.length})`), newArrivals[0].subject, 'info');
+      const inboxPath = resolveInboxPath();
+      const inboxFolder = folders.value.find((f) => f.path === inboxPath);
+      let inboxMessages: MailHeader[] | null = null;
+
+      if (activeFolderPath.value === inboxPath) {
+        inboxMessages = messages.value;
+      } else if (
+        inboxFolder &&
+        (!hasSeededInboxSnapshot ||
+          inboxFolder.unreadMessages > lastInboxUnreadCount ||
+          inboxFolder.totalMessages > lastInboxTotalCount)
+      ) {
+        try {
+          const inboxRes = await fetchFolderMessagesApi({
+            folder: inboxPath,
+            limit: 20,
+            page: 1
+          });
+          inboxMessages = inboxRes.messages;
+          if (inboxRes.messages.length > 0) {
+            await db.mailHeaders.bulkPut(toPlainObject(inboxRes.messages)).catch(() => {});
+          }
+        } catch {
+          // Ignorér fejl ved baggrundstjek af indbakke
         }
-      } else if (!silent) {
+      }
+
+      if (inboxMessages !== null) {
+        if (!hasSeededInboxSnapshot) {
+          seedInboxSnapshot(inboxMessages);
+        } else {
+          if (isAutoBackground) {
+            const newArrivals = inboxMessages.filter(
+              (m) => !knownInboxIds.has(m.id) && !notifiedMailIds.has(m.id) && !m.seen
+            );
+            if (newArrivals.length > 0) {
+              for (const item of newArrivals) {
+                notifiedMailIds.add(item.id);
+              }
+              const firstSender = newArrivals[0].from?.[0]?.name || newArrivals[0].from?.[0]?.address || '';
+              notify(
+                L(`Ny e-mail (${newArrivals.length})`, `New email (${newArrivals.length})`),
+                firstSender ? `${firstSender}: ${newArrivals[0].subject}` : newArrivals[0].subject,
+                'info'
+              );
+              void sendNewMailNotification(newArrivals);
+            }
+          }
+          for (const msg of inboxMessages) {
+            knownInboxIds.add(msg.id);
+          }
+          lastInboxUnreadCount = inboxFolder
+            ? inboxFolder.unreadMessages
+            : inboxMessages.filter((m) => !m.seen).length;
+          lastInboxTotalCount = inboxFolder
+            ? inboxFolder.totalMessages
+            : Math.max(lastInboxTotalCount, inboxMessages.length);
+        }
+      } else if (inboxFolder) {
+        lastInboxUnreadCount = inboxFolder.unreadMessages;
+        lastInboxTotalCount = inboxFolder.totalMessages;
+      }
+
+      if (!silent) {
         notify(
           L('Synkroniseret', 'Synced'),
           L('Mapper og e-mails er opdateret fra IMAP-serveren.', 'Folders and emails updated from the IMAP server.'),
@@ -919,6 +1007,30 @@ export const useMailStore = defineStore('mail', () => {
       }
     } finally {
       isLoadingMessage.value = false;
+    }
+  }
+
+  async function openMessageByRef(folderPath?: string, uid?: number, messageId?: string) {
+    if (!isAuthenticated.value) return;
+    const targetFolder = folderPath || resolveInboxPath();
+    if (activeFolderPath.value !== targetFolder || messages.value.length === 0) {
+      await selectFolder(targetFolder);
+    }
+
+    const findTarget = () =>
+      messages.value.find(
+        (m) =>
+          (typeof messageId === 'string' && messageId && m.id === messageId) ||
+          (typeof uid === 'number' && Number.isFinite(uid) && m.uid === uid)
+      );
+
+    let target = findTarget();
+    if (!target && suiteStore.isOnline) {
+      await loadFolderMessages(targetFolder, true, false);
+      target = findTarget();
+    }
+    if (target) {
+      await openMessage(target, false);
     }
   }
 
@@ -2301,6 +2413,7 @@ export const useMailStore = defineStore('mail', () => {
     emptyFolder,
     runServerSearch,
     openMessage,
+    openMessageByRef,
     refreshOfflineCachedCount,
     prefetchFolderForOffline,
     syncAllMailForOffline,

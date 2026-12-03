@@ -1,7 +1,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, shell, dialog } = require('electron');
+const { app, BrowserWindow, Menu, Tray, nativeImage, ipcMain, shell, dialog, Notification } = require('electron');
 const { loadConfig, saveConfig, normalizeRemoteUrl } = require('./configStore.cjs');
 const {
   initUpdater,
@@ -22,6 +22,7 @@ let desktopConfig = null;
 let isQuitting = false;
 let boundsSaveTimer = null;
 let hasShownTrayBalloon = false;
+const activeNotifications = new Set();
 
 function resolveAppIconPath(preferIco = false) {
   const filename = preferIco && process.platform === 'win32' ? 'icon.ico' : 'icon.png';
@@ -147,6 +148,64 @@ function showMainWindow() {
   }
   mainWindow.show();
   mainWindow.focus();
+}
+
+function showDesktopNotification(payload) {
+  const title = String(payload && payload.title ? payload.title : 'Brogaard Suite').slice(0, 160);
+  const body = String(payload && payload.body ? payload.body : '').slice(0, 300);
+  const rawData = payload && typeof payload.data === 'object' && payload.data !== null ? payload.data : null;
+  let safeData = null;
+  if (rawData && (rawData.module === 'mail' || rawData.module === 'calendar')) {
+    safeData = {
+      module: rawData.module,
+      ...(typeof rawData.folder === 'string' && rawData.folder ? { folder: rawData.folder.slice(0, 200) } : {}),
+      ...(typeof rawData.uid === 'number' && Number.isFinite(rawData.uid) ? { uid: rawData.uid } : {}),
+      ...(typeof rawData.messageId === 'string' && rawData.messageId ? { messageId: rawData.messageId.slice(0, 260) } : {})
+    };
+  }
+
+  if (Notification && typeof Notification.isSupported === 'function' && Notification.isSupported()) {
+    try {
+      const notif = new Notification({
+        title,
+        body,
+        icon: resolveAppIconPath(false),
+        silent: Boolean(payload && payload.silent)
+      });
+      activeNotifications.add(notif);
+      const cleanup = () => {
+        activeNotifications.delete(notif);
+      };
+      notif.on('click', () => {
+        cleanup();
+        showMainWindow();
+        if (safeData && mainWindow && !mainWindow.isDestroyed()) {
+          mainWindow.webContents.send('desktop:notification-click', safeData);
+        }
+      });
+      notif.on('close', cleanup);
+      notif.on('failed', cleanup);
+      notif.show();
+      return { shown: true, method: 'native' };
+    } catch {
+      // Fald tilbage til tray balloon på Windows hvis native toast fejler
+    }
+  }
+
+  if (process.platform === 'win32' && tray && !tray.isDestroyed()) {
+    try {
+      tray.displayBalloon({
+        iconType: 'info',
+        title,
+        content: body || title
+      });
+      return { shown: true, method: 'balloon' };
+    } catch {
+      // Ignorér hvis systemnotifikationer er blokeret
+    }
+  }
+
+  return { shown: false, method: 'unsupported' };
 }
 
 function buildAppMenu() {
@@ -480,6 +539,7 @@ function registerIpcHandlers() {
   ipcMain.handle('desktop:download-update', () => downloadUpdate());
   ipcMain.handle('desktop:install-update', () => installUpdate());
   ipcMain.handle('desktop:open-releases', () => openReleasesPage());
+  ipcMain.handle('desktop:show-notification', (_event, payload) => showDesktopNotification(payload));
 
   ipcMain.handle('desktop:set-preferences', (_event, patch) => {
     const safePatch = {};
@@ -567,6 +627,14 @@ if (!gotSingleInstanceLock) {
   app.on('before-quit', () => {
     isQuitting = true;
     disposeUpdater();
+    for (const notif of activeNotifications) {
+      try {
+        notif.close();
+      } catch {
+        // Ignorér fejl ved lukning af notifikation
+      }
+    }
+    activeNotifications.clear();
     if (boundsSaveTimer) {
       clearTimeout(boundsSaveTimer);
       boundsSaveTimer = null;

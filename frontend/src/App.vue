@@ -14,6 +14,8 @@ import { useTheme } from './composables/useTheme';
 import ThemeAmbientEffects from './components/shared/ThemeAmbientEffects.vue';
 import { useViewport } from './composables/useViewport';
 import { useI18n } from './i18n';
+import { setNotificationClickHandler } from './services/notifications';
+import type { DesktopNotificationClickData } from './vite-env';
 import {
   X,
   CheckCircle2,
@@ -234,11 +236,34 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
 }
 
 let stopDesktopUpdateListener: (() => void) | null = null;
+let stopDesktopNotificationListener: (() => void) | null = null;
 let lastNotifiedUpdateVersion: string | null = null;
 let lastNotifiedDownloadedVersion: string | null = null;
 
+function handleSystemNotificationClick(data: DesktopNotificationClickData) {
+  if (!suiteStore.isAuthenticated || suiteStore.isPublicShareMode || !data) return;
+  if (data.module === 'calendar') {
+    if (suiteStore.isAnyModuleEnabled('calendar')) {
+      suiteStore.setActiveModule('calendar');
+    }
+    return;
+  }
+  if (data.module === 'mail' && suiteStore.isAnyModuleEnabled('mail')) {
+    suiteStore.setActiveModule('mail');
+    if (data.folder || typeof data.uid === 'number' || data.messageId) {
+      void mailStore.openMessageByRef(data.folder, data.uid, data.messageId);
+    }
+  }
+}
+
 onMounted(async () => {
   window.addEventListener('keydown', handleGlobalKeyDown);
+  setNotificationClickHandler(handleSystemNotificationClick);
+  if (window.brogaardDesktop?.onNotificationClick) {
+    stopDesktopNotificationListener = window.brogaardDesktop.onNotificationClick(
+      handleSystemNotificationClick
+    );
+  }
   if (window.brogaardDesktop?.onUpdateStatus) {
     stopDesktopUpdateListener = window.brogaardDesktop.onUpdateStatus((upd) => {
       if (upd.status === 'available' && upd.latestVersion && upd.latestVersion !== lastNotifiedUpdateVersion) {
@@ -275,6 +300,11 @@ onMounted(async () => {
 
 onUnmounted(() => {
   window.removeEventListener('keydown', handleGlobalKeyDown);
+  setNotificationClickHandler(null);
+  if (stopDesktopNotificationListener) {
+    stopDesktopNotificationListener();
+    stopDesktopNotificationListener = null;
+  }
   if (stopDesktopUpdateListener) {
     stopDesktopUpdateListener();
     stopDesktopUpdateListener = null;

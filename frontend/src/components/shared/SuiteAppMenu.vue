@@ -13,7 +13,8 @@ import {
   Sparkles,
   RefreshCw,
   ExternalLink,
-  Trash2
+  Trash2,
+  Bell
 } from 'lucide-vue-next';
 import type { DesktopAppInfo, DesktopUpdateState } from '../../vite-env';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
@@ -22,6 +23,13 @@ import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
 import { useTheme, type ThemePreference } from '../../composables/useTheme';
 import { useI18n } from '../../i18n';
+import {
+  mailNotificationsEnabled,
+  browserNotificationPermission,
+  refreshNotificationPermissionState,
+  toggleMailNotifications,
+  sendTestMailNotification
+} from '../../services/notifications';
 
 const props = withDefaults(
   defineProps<{
@@ -74,7 +82,63 @@ const desktopModeInput = ref<'standalone' | 'remote'>('standalone');
 const desktopRemoteUrlInput = ref('');
 const desktopModeError = ref('');
 const isSwitchingDesktopMode = ref(false);
+const isTestingNotification = ref(false);
 let stopDesktopListener: (() => void) | null = null;
+
+function toggleMenu() {
+  isOpen.value = !isOpen.value;
+  if (isOpen.value) {
+    refreshNotificationPermissionState();
+  }
+}
+
+async function handleToggleMailNotifications() {
+  const res = await toggleMailNotifications();
+  if (res.reason === 'denied') {
+    suiteStore.notify(
+      L('Notifikationer blokeret i browser', 'Notifications blocked in browser'),
+      L(
+        'Tillad notifikationer for denne side i browserens adressefelt (hængelås-ikonet), og prøv igen.',
+        'Allow notifications for this site in your browser address bar, then try again.'
+      ),
+      'warning'
+    );
+  } else if (res.reason === 'unsupported') {
+    suiteStore.notify(
+      L('Ikke understøttet', 'Not supported'),
+      L(
+        'Denne browser understøtter ikke systemnotifikationer.',
+        'This browser does not support desktop popup notifications.'
+      ),
+      'warning'
+    );
+  }
+}
+
+async function handleSendTestNotification() {
+  if (isTestingNotification.value) return;
+  isTestingNotification.value = true;
+  try {
+    const shown = await sendTestMailNotification();
+    if (!shown) {
+      suiteStore.notify(
+        L('Kunne ikke vise notifikation', 'Could not show notification'),
+        desktopBridge
+          ? L(
+              'Kontrollér at Windows/systemnotifikationer for Brogaard Suite ikke er slået fra i OS-indstillinger.',
+              'Check that OS notifications for Brogaard Suite are enabled in system settings.'
+            )
+          : L(
+              'Tillad notifikationer i browseren for at se popups.',
+              'Allow browser notifications to display popups.'
+            ),
+        'warning'
+      );
+    }
+  } finally {
+    isTestingNotification.value = false;
+  }
+}
 
 const syncIntervalOptions = computed<Array<{ value: SuiteAutoRefreshMinutes; label: string }>>(() => [
   { value: 1, label: '1m' },
@@ -240,7 +304,7 @@ onBeforeUnmount(() => {
       })`"
       :aria-expanded="isOpen"
       :aria-label="L('Åbn Brogaard Suite menu', 'Open Brogaard Suite menu')"
-      @click="isOpen = !isOpen"
+      @click="toggleMenu()"
     >
       <img src="/suite-icon.svg" alt="Brogaard Suite" class="w-5 h-5" />
       <span
@@ -534,6 +598,97 @@ onBeforeUnmount(() => {
             </span>
           </button>
         </div>
+      </div>
+
+      <!-- Notifikationer ved nye mails (Desktop Meddelelsescenter & Web popup) -->
+      <div
+        v-if="suiteStore.isAnyModuleEnabled('mail')"
+        class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2 font-semibold text-slate-200 min-w-0">
+            <Bell class="w-4 h-4 text-amber-400 shrink-0" />
+            <span class="truncate">{{ L('Notifikationer', 'Notifications') }}</span>
+          </span>
+          <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10 text-[10px] text-slate-400 shrink-0">
+            {{
+              desktopBridge
+                ? desktopBridge.platform === 'win32'
+                  ? 'Windows'
+                  : 'Desktop'
+                : 'Browser'
+            }}
+          </span>
+        </div>
+
+        <button
+          type="button"
+          class="w-full px-2 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] transition"
+          @click="handleToggleMailNotifications()"
+        >
+          <span class="text-slate-200 font-medium truncate">
+            {{ L('Besked ved nye mails', 'Notify on new emails') }}
+          </span>
+          <span
+            class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 border transition"
+            :class="
+              mailNotificationsEnabled
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+                : 'bg-slate-800 text-slate-400 border-slate-700'
+            "
+          >
+            {{ mailNotificationsEnabled ? L('Til', 'On') : L('Fra', 'Off') }}
+          </span>
+        </button>
+
+        <p class="text-[10.5px] text-slate-400 leading-relaxed px-0.5">
+          {{
+            desktopBridge
+              ? L(
+                  'Viser systemnotifikation (f.eks. Windows Meddelelsescenter) ved nye mails — også når appen er minimeret til systembakken.',
+                  'Shows native OS notifications (such as Windows Action Center) when new emails arrive — even while minimized to tray.'
+                )
+              : L(
+                  'Viser en browser-popup ved nye mails (aktiverer samtidig browsertilladelse til kalenderpåmindelser).',
+                  'Shows a browser popup when new emails arrive (also enables permission for calendar reminders).'
+                )
+          }}
+        </p>
+
+        <div
+          v-if="!desktopBridge && browserNotificationPermission === 'denied'"
+          class="px-2 py-1.5 rounded-lg bg-amber-950/60 border border-amber-500/30 text-[10.5px] text-amber-200 leading-relaxed"
+        >
+          {{
+            L(
+              'Notifikationer er blokeret i browseren — åbn sidetilladelser ved URL-feltet for at tillade dem.',
+              'Notifications are blocked in your browser — allow them in site permissions from the address bar.'
+            )
+          }}
+        </div>
+
+        <div
+          v-if="mailNotificationsEnabled && suiteStore.autoRefreshMinutes === 0"
+          class="px-2 py-1.5 rounded-lg bg-amber-950/60 border border-amber-500/30 text-[10.5px] text-amber-200 leading-relaxed"
+        >
+          {{
+            L(
+              'Bemærk: Auto-sync står på "Manuel". Vælg f.eks. 1m eller 2m ovenfor for automatiske mailnotifikationer.',
+              'Note: Auto-sync is set to "Manual". Select e.g. 1m or 2m above for automatic email notifications.'
+            )
+          }}
+        </div>
+
+        <button
+          v-if="mailNotificationsEnabled"
+          type="button"
+          :disabled="isTestingNotification"
+          class="w-full py-1.5 px-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center justify-center gap-1.5 disabled:opacity-45 transition"
+          @click="handleSendTestNotification()"
+        >
+          <Bell class="w-3.5 h-3.5 text-amber-300" />
+          <span>{{ L('Send test-notifikation', 'Send test notification') }}</span>
+        </button>
       </div>
 
       <!-- Tema / Theme -->
