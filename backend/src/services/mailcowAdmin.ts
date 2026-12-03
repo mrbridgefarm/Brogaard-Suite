@@ -1,4 +1,28 @@
+import crypto from 'node:crypto';
 import { assertSafeCalDavUrl, normalizeMailcowUrl } from './davClient.js';
+
+export type AppPasswordProtocol =
+  | 'imap_access'
+  | 'smtp_access'
+  | 'dav_access'
+  | 'eas_access'
+  | 'pop3_access'
+  | 'sieve_access';
+
+export interface AppPasswordDTO {
+  id: number;
+  name: string;
+  mailbox: string;
+  domain: string;
+  imapAccess: boolean;
+  smtpAccess: boolean;
+  davAccess: boolean;
+  easAccess: boolean;
+  pop3Access: boolean;
+  sieveAccess: boolean;
+  active: boolean;
+  created: string;
+}
 
 export interface TempAliasDTO {
   address: string;
@@ -57,6 +81,13 @@ function isFalsyFlag(val: string): boolean {
 export function isPasswordChangeEnabled(): boolean {
   if (!hasMailcowApiKey()) return false;
   const raw = String(process.env.MAILCOW_ALLOW_PASSWORD_CHANGE || '').trim();
+  if (raw && isFalsyFlag(raw)) return false;
+  return true;
+}
+
+export function isAppPasswordsEnabled(): boolean {
+  if (!hasMailcowApiKey()) return false;
+  const raw = String(process.env.MAILCOW_ALLOW_APP_PASSWORDS || '').trim();
   if (raw && isFalsyFlag(raw)) return false;
   return true;
 }
@@ -628,4 +659,201 @@ export async function resolveTempAliasAccessForUser(
     return false;
   }
   return true;
+}
+
+const ALLOWED_APP_PROTOCOLS = new Set<AppPasswordProtocol>([
+  'imap_access',
+  'smtp_access',
+  'dav_access',
+  'eas_access',
+  'pop3_access',
+  'sieve_access'
+]);
+
+function generateStrongAppPassword(policy: PasswordPolicyDTO): string {
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const digits = '23456789';
+  const symbols = '!@#$%&*+-=?';
+  const all = `${lower}${upper}${digits}${symbols}`;
+
+  const targetLen = Math.max(20, policy.minLength + 4);
+  const chars: string[] = [
+    lower[crypto.randomInt(lower.length)],
+    upper[crypto.randomInt(upper.length)],
+    digits[crypto.randomInt(digits.length)],
+    symbols[crypto.randomInt(symbols.length)]
+  ];
+  while (chars.length < targetLen) {
+    chars.push(all[crypto.randomInt(all.length)]);
+  }
+  for (let i = chars.length - 1; i > 0; i -= 1) {
+    const j = crypto.randomInt(i + 1);
+    const tmp = chars[i];
+    chars[i] = chars[j];
+    chars[j] = tmp;
+  }
+  return chars.join('');
+}
+
+function normalizeAppPasswordList(raw: unknown, username: string): AppPasswordDTO[] {
+  if (!Array.isArray(raw)) return [];
+  const targetUser = username.trim().toLowerCase();
+  const list: AppPasswordDTO[] = [];
+
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const id = Number(rec.id);
+    if (!Number.isFinite(id) || id <= 0) continue;
+    const mailbox = String(rec.mailbox || '').trim();
+    if (mailbox && mailbox.toLowerCase() !== targetUser) continue;
+
+    list.push({
+      id,
+      name: String(rec.name || '').trim() || `App #${id}`,
+      mailbox: mailbox || username.trim(),
+      domain: String(rec.domain || '').trim(),
+      imapAccess: isTruthyMailcow(rec.imap_access),
+      smtpAccess: isTruthyMailcow(rec.smtp_access),
+      davAccess: isTruthyMailcow(rec.dav_access),
+      easAccess: isTruthyMailcow(rec.eas_access),
+      pop3Access: isTruthyMailcow(rec.pop3_access),
+      sieveAccess: isTruthyMailcow(rec.sieve_access),
+      active: isTruthyMailcow(rec.active),
+      created: String(rec.created || '').trim()
+    });
+  }
+
+  list.sort((a, b) => b.id - a.id);
+  return list;
+}
+
+export async function listMailcowAppPasswords(
+  session: MailcowAdminSessionContext
+): Promise<AppPasswordDTO[]> {
+  const apiBase = resolveMailcowApiBase(session);
+  const username = session.username.trim();
+  const raw = await mailcowApiRequest<unknown>(
+    apiBase,
+    `/api/v1/get/app-passwd/all/${encodeURIComponent(username)}`,
+    'GET'
+  );
+  return normalizeAppPasswordList(raw, username);
+}
+
+export async function createMailcowAppPassword(
+  session: MailcowAdminSessionContext,
+  params: {
+    name: string;
+    protocols?: string[];
+    customPassword?: string;
+  }
+): Promise<{
+  appPasswords: AppPasswordDTO[];
+  createdPassword: string;
+  createdName: string;
+}> {
+  const apiBase = resolveMailcowApiBase(session);
+  const username = session.username.trim();
+  const cleanName = String(params.name || '').trim().slice(0, 80);
+  if (!cleanName) {
+    throw new Error('Angiv venligst et navn til app-kodeordet (f.eks. iPhone Mail eller Thunderbird).');
+  }
+
+  const requestedProtocols = Array.isArray(params.protocols)
+    ? params.protocols.filter((p): p is AppPasswordProtocol =>
+        ALLOWED_APP_PROTOCOLS.has(p as AppPasswordProtocol)
+      )
+    : [];
+  const protocols: AppPasswordProtocol[] =
+    requestedProtocols.length > 0
+      ? Array.from(new Set(requestedProtocols))
+      : ['imap_access', 'smtp_access', 'dav_access'];
+
+  const policy = await fetchMailcowPasswordPolicy(session);
+  let password = '';
+  const customRaw = typeof params.customPassword === 'string' ? params.customPassword.trim() : '';
+  if (customRaw) {
+    const policyErr = validatePasswordAgainstPolicy(customRaw, policy);
+    if (policyErr) {
+      throw new Error(policyErr);
+    }
+    password = customRaw;
+  } else {
+    password = generateStrongAppPassword(policy);
+  }
+
+  await mailcowApiRequest(apiBase, '/api/v1/add/app-passwd', 'POST', {
+    username,
+    app_name: cleanName,
+    app_passwd: password,
+    app_passwd2: password,
+    protocols,
+    active: 1
+  });
+
+  const appPasswords = await listMailcowAppPasswords(session);
+  return {
+    appPasswords,
+    createdPassword: password,
+    createdName: cleanName
+  };
+}
+
+export async function toggleMailcowAppPassword(
+  session: MailcowAdminSessionContext,
+  id: number,
+  active: boolean
+): Promise<AppPasswordDTO[]> {
+  const apiBase = resolveMailcowApiBase(session);
+  const username = session.username.trim();
+  if (!Number.isFinite(id) || id <= 0) {
+    throw new Error('Ugyldigt app-kodeord ID.');
+  }
+
+  const current = await listMailcowAppPasswords(session);
+  const owned = current.find((item) => item.id === id);
+  if (!owned) {
+    throw new Error('Det valgte app-kodeord tilhører ikke din konto.');
+  }
+
+  const protocols: AppPasswordProtocol[] = [];
+  if (owned.imapAccess) protocols.push('imap_access');
+  if (owned.smtpAccess) protocols.push('smtp_access');
+  if (owned.davAccess) protocols.push('dav_access');
+  if (owned.easAccess) protocols.push('eas_access');
+  if (owned.pop3Access) protocols.push('pop3_access');
+  if (owned.sieveAccess) protocols.push('sieve_access');
+
+  await mailcowApiRequest(apiBase, '/api/v1/edit/app-passwd', 'POST', {
+    items: [owned.id],
+    attr: {
+      username,
+      app_name: owned.name,
+      protocols,
+      active: active ? 1 : 0
+    }
+  });
+
+  return listMailcowAppPasswords(session);
+}
+
+export async function deleteMailcowAppPassword(
+  session: MailcowAdminSessionContext,
+  id: number
+): Promise<AppPasswordDTO[]> {
+  const apiBase = resolveMailcowApiBase(session);
+  if (!Number.isFinite(id) || id <= 0) {
+    throw new Error('Ugyldigt app-kodeord ID.');
+  }
+
+  const current = await listMailcowAppPasswords(session);
+  const owned = current.find((item) => item.id === id);
+  if (!owned) {
+    throw new Error('Det valgte app-kodeord tilhører ikke din konto.');
+  }
+
+  await mailcowApiRequest(apiBase, '/api/v1/delete/app-passwd', 'POST', [owned.id]);
+  return listMailcowAppPasswords(session);
 }

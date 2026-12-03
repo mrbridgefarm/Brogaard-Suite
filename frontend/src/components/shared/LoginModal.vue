@@ -10,7 +10,9 @@ import {
   Calendar,
   Users,
   Eye,
-  EyeOff
+  EyeOff,
+  ShieldCheck,
+  ArrowLeft
 } from 'lucide-vue-next';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useTheme } from '../../composables/useTheme';
@@ -33,6 +35,11 @@ const customServerHost = ref(
 const showCustomServerField = ref(false);
 const errorMsg = ref('');
 const now = ref(new Date());
+const twoFactorChallengeId = ref('');
+const twoFactorUsername = ref('');
+const twoFactorCode = ref('');
+const trustDevice = ref(true);
+const twoFactorInputRef = ref<HTMLInputElement | null>(null);
 
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -67,10 +74,17 @@ function openLoginBox() {
   focusEmailField();
 }
 
+function resetTwoFactorState() {
+  twoFactorChallengeId.value = '';
+  twoFactorUsername.value = '';
+  twoFactorCode.value = '';
+}
+
 function closeLoginBox() {
   if (!isLoginBoxOpen.value) return;
   showPassword.value = false;
   errorMsg.value = '';
+  resetTwoFactorState();
   if (canCloseModal.value) {
     suiteStore.isLoginModalOpen = false;
   } else {
@@ -144,6 +158,38 @@ watch(
 
 async function handleLogin() {
   errorMsg.value = '';
+
+  if (twoFactorChallengeId.value) {
+    const cleanCode = twoFactorCode.value.trim();
+    if (!cleanCode) {
+      errorMsg.value = L(
+        'Indtast venligst din 6-cifrede 2FA-kode eller en gendannelseskode.',
+        'Please enter your 6-digit 2FA code or a recovery code.'
+      );
+      return;
+    }
+    try {
+      await suiteStore.verifyTwoFactorLogin({
+        challengeId: twoFactorChallengeId.value,
+        code: cleanCode,
+        trustDevice: trustDevice.value
+      });
+      password.value = '';
+      showPassword.value = false;
+      resetTwoFactorState();
+      isLoginBoxOpen.value = false;
+    } catch (err: any) {
+      errorMsg.value = err?.message || L(
+        'Ugyldig 2FA-kode. Prøv igen.',
+        'Invalid 2FA code. Please try again.'
+      );
+      if (/udløbet|for mange|Log venligst ind igen/i.test(errorMsg.value)) {
+        resetTwoFactorState();
+      }
+    }
+    return;
+  }
+
   const effectiveCustomHost = !suiteStore.hasDefaultServer ? customServerHost.value.trim() : '';
 
   if (!effectiveCustomHost && !suiteStore.hasDefaultServer) {
@@ -156,7 +202,7 @@ async function handleLogin() {
   }
 
   try {
-    await suiteStore.login({
+    const res = await suiteStore.login({
       username: username.value.trim(),
       password: password.value,
       serverHost: effectiveCustomHost || undefined
@@ -168,8 +214,20 @@ async function handleLogin() {
         // Ignore storage quota errors
       }
     }
+    if (res.requiresTwoFactor && res.challengeId) {
+      twoFactorChallengeId.value = res.challengeId;
+      twoFactorUsername.value = res.username || username.value.trim();
+      twoFactorCode.value = '';
+      password.value = '';
+      showPassword.value = false;
+      void nextTick(() => {
+        twoFactorInputRef.value?.focus();
+      });
+      return;
+    }
     password.value = '';
     showPassword.value = false;
+    resetTwoFactorState();
     isLoginBoxOpen.value = false;
   } catch (err: any) {
     errorMsg.value = err?.message || L(
@@ -340,84 +398,150 @@ async function handleLogin() {
                 <span>{{ errorMsg }}</span>
               </div>
 
-              <div>
-                <label
-                  for="suite-login-email"
-                  class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
-                >
-                  {{ L('E-mailadresse', 'Email address') }}
-                </label>
-                <input
-                  id="suite-login-email"
-                  ref="emailInputRef"
-                  v-model="username"
-                  type="email"
-                  name="username"
-                  autocomplete="username"
-                  required
-                  autofocus
-                  :placeholder="L('bruger@domæne.dk', 'user@example.com')"
-                  class="w-full px-3.5 py-2.5 bg-black/20 backdrop-blur-sm border border-white/20 rounded-xl text-sm text-white placeholder-slate-200/65 focus:outline-none focus:bg-black/30 focus:border-white/45 transition"
-                />
-              </div>
+              <!-- Trin 2: To-trins-godkendelse (2FA) -->
+              <template v-if="twoFactorChallengeId">
+                <div class="p-3 rounded-xl bg-emerald-500/15 backdrop-blur-sm border border-emerald-400/35 text-emerald-100 space-y-1">
+                  <div class="font-semibold flex items-center gap-1.5">
+                    <ShieldCheck class="w-4 h-4 text-emerald-300 shrink-0" />
+                    <span>{{ L('To-trins-godkendelse påkrævet', 'Two-factor authentication required') }}</span>
+                  </div>
+                  <div class="text-[11px] text-emerald-100/80 truncate">
+                    {{ twoFactorUsername }}
+                  </div>
+                </div>
 
-              <!-- Vises kun hvis DEFAULT_MAIL_HOST ikke er konfigureret i .env -->
-              <div v-if="showCustomServerField" class="p-3 rounded-xl bg-black/20 backdrop-blur-sm border border-white/15 space-y-1.5">
-                <label
-                  for="suite-login-server"
-                  class="flex items-center gap-1.5 text-slate-100 font-medium"
-                >
-                  <Globe class="w-3.5 h-3.5 opacity-80" /> {{ L('Mailcow Server (IMAP, SMTP & DAV vært)', 'Mailcow Server (IMAP, SMTP & DAV host)') }}
-                </label>
-                <input
-                  id="suite-login-server"
-                  v-model="customServerHost"
-                  type="text"
-                  required
-                  :placeholder="L('f.eks. mail.ditdomæne.dk', 'e.g. mail.example.com')"
-                  class="w-full px-3 py-2 bg-black/25 border border-white/20 rounded-xl text-slate-100 placeholder-slate-200/65 focus:outline-none focus:bg-black/35 focus:border-white/45 transition"
-                />
-              </div>
-
-              <div>
-                <label
-                  for="suite-login-password"
-                  class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
-                >
-                  {{ L('Adgangskode', 'Password') }}
-                </label>
-                <div class="relative">
+                <div>
+                  <label
+                    for="suite-login-2fa"
+                    class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
+                  >
+                    {{ L('6-cifret kode eller gendannelseskode', '6-digit code or recovery code') }}
+                  </label>
                   <input
-                    id="suite-login-password"
-                    v-model="password"
-                    :type="showPassword ? 'text' : 'password'"
-                    name="password"
-                    autocomplete="current-password"
+                    id="suite-login-2fa"
+                    ref="twoFactorInputRef"
+                    v-model="twoFactorCode"
+                    type="text"
+                    inputmode="numeric"
+                    autocomplete="one-time-code"
+                    maxlength="16"
                     required
-                    placeholder="••••••••••••••••"
-                    class="suite-pwd-input w-full pl-3.5 pr-10 py-2.5 bg-black/20 backdrop-blur-sm border border-white/20 rounded-xl text-sm text-white placeholder-slate-200/70 focus:outline-none focus:bg-black/30 focus:border-white/45 transition"
+                    autofocus
+                    placeholder="123456"
+                    class="w-full px-3.5 py-2.5 bg-black/25 backdrop-blur-sm border border-white/25 rounded-xl font-mono text-base tracking-[0.22em] text-center text-white placeholder-slate-300/50 focus:outline-none focus:bg-black/35 focus:border-white/55 transition"
                   />
+                </div>
+
+                <label class="flex items-center gap-2 text-[11.5px] text-slate-100/90 cursor-pointer select-none">
+                  <input
+                    v-model="trustDevice"
+                    type="checkbox"
+                    class="rounded border-white/30 bg-black/30 text-emerald-500 focus:ring-0"
+                  />
+                  <span>{{ L('Stol på denne enhed i 30 dage', 'Trust this device for 30 days') }}</span>
+                </label>
+
+                <div class="flex items-center gap-2 pt-1">
                   <button
                     type="button"
-                    :aria-label="showPassword ? L('Skjul adgangskode', 'Hide password') : L('Vis adgangskode', 'Show password')"
-                    :aria-pressed="showPassword"
-                    :title="showPassword ? L('Skjul adgangskode', 'Hide password') : L('Vis adgangskode', 'Show password')"
-                    class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-200/70 hover:text-white focus:outline-none transition"
-                    @click="showPassword = !showPassword"
+                    :disabled="suiteStore.isLoggingIn"
+                    class="px-3 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/20 text-slate-100 font-medium flex items-center gap-1 disabled:opacity-50 transition"
+                    @click="errorMsg = ''; resetTwoFactorState()"
                   >
-                    <EyeOff v-if="showPassword" class="w-4 h-4" />
-                    <Eye v-else class="w-4 h-4" />
+                    <ArrowLeft class="w-3.5 h-3.5" />
+                    <span>{{ L('Tilbage', 'Back') }}</span>
+                  </button>
+                  <button
+                    type="submit"
+                    :disabled="suiteStore.isLoggingIn"
+                    class="dav-theme-btn flex-1 py-2.5 rounded-xl font-semibold text-sm shadow-lg transition disabled:opacity-50"
+                  >
+                    {{ suiteStore.isLoggingIn ? L('Bekræfter...', 'Verifying...') : L('Bekræft & log ind', 'Verify & sign in') }}
                   </button>
                 </div>
-              </div>
+              </template>
 
-              <button
-                type="submit"
-                :disabled="suiteStore.isLoggingIn"
-                class="dav-theme-btn w-full py-2.5 rounded-xl font-semibold text-sm shadow-lg transition disabled:opacity-50 mt-2"
-              >
-                {{ suiteStore.isLoggingIn ? L('Logger ind...', 'Signing in...') : L('Log ind', 'Sign in') }}
-              </button>
+              <!-- Trin 1: E-mail & adgangskode -->
+              <template v-else>
+                <div>
+                  <label
+                    for="suite-login-email"
+                    class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
+                  >
+                    {{ L('E-mailadresse', 'Email address') }}
+                  </label>
+                  <input
+                    id="suite-login-email"
+                    ref="emailInputRef"
+                    v-model="username"
+                    type="email"
+                    name="username"
+                    autocomplete="username"
+                    required
+                    autofocus
+                    :placeholder="L('bruger@domæne.dk', 'user@example.com')"
+                    class="w-full px-3.5 py-2.5 bg-black/20 backdrop-blur-sm border border-white/20 rounded-xl text-sm text-white placeholder-slate-200/65 focus:outline-none focus:bg-black/30 focus:border-white/45 transition"
+                  />
+                </div>
+
+                <!-- Vises kun hvis DEFAULT_MAIL_HOST ikke er konfigureret i .env -->
+                <div v-if="showCustomServerField" class="p-3 rounded-xl bg-black/20 backdrop-blur-sm border border-white/15 space-y-1.5">
+                  <label
+                    for="suite-login-server"
+                    class="flex items-center gap-1.5 text-slate-100 font-medium"
+                  >
+                    <Globe class="w-3.5 h-3.5 opacity-80" /> {{ L('Mailcow Server (IMAP, SMTP & DAV vært)', 'Mailcow Server (IMAP, SMTP & DAV host)') }}
+                  </label>
+                  <input
+                    id="suite-login-server"
+                    v-model="customServerHost"
+                    type="text"
+                    required
+                    :placeholder="L('f.eks. mail.ditdomæne.dk', 'e.g. mail.example.com')"
+                    class="w-full px-3 py-2 bg-black/25 border border-white/20 rounded-xl text-slate-100 placeholder-slate-200/65 focus:outline-none focus:bg-black/35 focus:border-white/45 transition"
+                  />
+                </div>
+
+                <div>
+                  <label
+                    for="suite-login-password"
+                    class="block text-slate-100 font-medium text-[12px] mb-1.5 drop-shadow-sm"
+                  >
+                    {{ L('Adgangskode', 'Password') }}
+                  </label>
+                  <div class="relative">
+                    <input
+                      id="suite-login-password"
+                      v-model="password"
+                      :type="showPassword ? 'text' : 'password'"
+                      name="password"
+                      autocomplete="current-password"
+                      required
+                      placeholder="••••••••••••••••"
+                      class="suite-pwd-input w-full pl-3.5 pr-10 py-2.5 bg-black/20 backdrop-blur-sm border border-white/20 rounded-xl text-sm text-white placeholder-slate-200/70 focus:outline-none focus:bg-black/30 focus:border-white/45 transition"
+                    />
+                    <button
+                      type="button"
+                      :aria-label="showPassword ? L('Skjul adgangskode', 'Hide password') : L('Vis adgangskode', 'Show password')"
+                      :aria-pressed="showPassword"
+                      :title="showPassword ? L('Skjul adgangskode', 'Hide password') : L('Vis adgangskode', 'Show password')"
+                      class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-200/70 hover:text-white focus:outline-none transition"
+                      @click="showPassword = !showPassword"
+                    >
+                      <EyeOff v-if="showPassword" class="w-4 h-4" />
+                      <Eye v-else class="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  :disabled="suiteStore.isLoggingIn"
+                  class="dav-theme-btn w-full py-2.5 rounded-xl font-semibold text-sm shadow-lg transition disabled:opacity-50 mt-2"
+                >
+                  {{ suiteStore.isLoggingIn ? L('Logger ind...', 'Signing in...') : L('Log ind', 'Sign in') }}
+                </button>
+              </template>
             </form>
 
             <!-- Valgfri genvej til klassisk SOGo hvis SOGO_URL er konfigureret -->

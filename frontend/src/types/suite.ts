@@ -12,7 +12,31 @@ export interface ToastMessage {
 export interface SuiteAccountCapabilities {
   canChangePassword: boolean;
   canManageTempAliases: boolean;
+  canManageAppPasswords: boolean;
+  twoFactorEnabled: boolean;
   mailcowPortalUrl: string | null;
+}
+
+export interface TwoFactorStatus {
+  enabled: boolean;
+  enabledAt: string | null;
+  remainingBackupCodes: number;
+  trustedDeviceCount: number;
+}
+
+export interface MailcowAppPassword {
+  id: number;
+  name: string;
+  mailbox: string;
+  domain: string;
+  imapAccess: boolean;
+  smtpAccess: boolean;
+  davAccess: boolean;
+  easAccess: boolean;
+  pop3Access: boolean;
+  sieveAccess: boolean;
+  active: boolean;
+  created: string;
 }
 
 export interface PasswordPolicy {

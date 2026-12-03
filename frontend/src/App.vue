@@ -7,6 +7,8 @@ import CalendarView from './components/calendar/CalendarView.vue';
 import ContactsView from './components/contacts/ContactsView.vue';
 import ContactModal from './components/contacts/ContactModal.vue';
 import ChangePasswordModal from './components/shared/ChangePasswordModal.vue';
+import Security2FAModal from './components/shared/Security2FAModal.vue';
+import AppPasswordsModal from './components/shared/AppPasswordsModal.vue';
 import { useSuiteStore } from './stores/suiteStore';
 import { useMailStore } from './stores/mailStore';
 import { useCalendarStore } from './stores/calendarStore';
@@ -50,7 +52,9 @@ const isAnyModalOpen = computed(
     calendarStore.isImportExportModalOpen ||
     calendarStore.isBulkDeleteModalOpen ||
     contactsStore.isContactModalOpen ||
-    suiteStore.isPasswordModalOpen
+    suiteStore.isPasswordModalOpen ||
+    suiteStore.is2faModalOpen ||
+    suiteStore.isAppPasswordsModalOpen
 );
 
 // Dynamisk browser-fanebladstitel med ulæste mails + aktivt modul
@@ -132,6 +136,8 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     if (calendarStore.isBulkDeleteModalOpen) calendarStore.isBulkDeleteModalOpen = false;
     if (contactsStore.isContactModalOpen) contactsStore.isContactModalOpen = false;
     if (suiteStore.isPasswordModalOpen) suiteStore.isPasswordModalOpen = false;
+    if (suiteStore.is2faModalOpen) suiteStore.is2faModalOpen = false;
+    if (suiteStore.isAppPasswordsModalOpen) suiteStore.isAppPasswordsModalOpen = false;
     if (suiteStore.isLoginModalOpen && suiteStore.isAuthenticated) {
       suiteStore.isLoginModalOpen = false;
     }
@@ -417,6 +423,8 @@ onUnmounted(() => {
     <LoginModal />
     <ContactModal />
     <ChangePasswordModal />
+    <Security2FAModal />
+    <AppPasswordsModal />
 
     <!-- Samlede Toast Notifikationer -->
     <div

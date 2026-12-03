@@ -7,8 +7,10 @@ import {
   apiGetSuiteConfig,
   apiGetSuiteSession,
   apiLoginSuite,
+  apiVerifyTwoFactorLogin,
   apiLogoutSuite,
-  apiCheckMailcowStatus
+  apiCheckMailcowStatus,
+  type SuiteLoginResponse
 } from '../services/authApi';
 import { clearAllSuiteCaches } from '../db/database';
 import { L, applyServerDefaultLanguage, type DefaultLanguageConfig } from '../i18n';
@@ -151,13 +153,19 @@ export const useSuiteStore = defineStore('suite', () => {
   const isLoginModalOpen = ref<boolean>(false);
   const isLoggingIn = ref<boolean>(false);
   const isPasswordModalOpen = ref<boolean>(false);
+  const is2faModalOpen = ref<boolean>(false);
+  const isAppPasswordsModalOpen = ref<boolean>(false);
   const canChangePassword = ref<boolean>(false);
   const canManageTempAliases = ref<boolean>(false);
+  const canManageAppPasswords = ref<boolean>(false);
+  const twoFactorEnabled = ref<boolean>(false);
   const mailcowPortalUrl = ref<string | null>(null);
 
   function applyCapabilities(caps?: SuiteAccountCapabilities) {
     canChangePassword.value = Boolean(caps?.canChangePassword);
     canManageTempAliases.value = Boolean(caps?.canManageTempAliases);
+    canManageAppPasswords.value = Boolean(caps?.canManageAppPasswords);
+    twoFactorEnabled.value = Boolean(caps?.twoFactorEnabled);
     mailcowPortalUrl.value =
       typeof caps?.mailcowPortalUrl === 'string' && caps.mailcowPortalUrl
         ? caps.mailcowPortalUrl
@@ -166,6 +174,18 @@ export const useSuiteStore = defineStore('suite', () => {
 
   function openPasswordModal() {
     isPasswordModalOpen.value = true;
+  }
+
+  function open2faModal() {
+    is2faModalOpen.value = true;
+  }
+
+  function openAppPasswordsModal() {
+    isAppPasswordsModalOpen.value = true;
+  }
+
+  function setTwoFactorEnabled(enabled: boolean) {
+    twoFactorEnabled.value = enabled;
   }
   const browserOnline = ref<boolean>(typeof navigator !== 'undefined' ? navigator.onLine : true);
   const mailcowReachable = ref<boolean>(true);
@@ -499,6 +519,47 @@ export const useSuiteStore = defineStore('suite', () => {
     }
   }
 
+  async function finishAuthenticatedLogin(res: Extract<SuiteLoginResponse, { requiresTwoFactor?: false }>) {
+    isAuthenticated.value = true;
+    isPublicShareMode.value = false;
+    username.value = res.username;
+    isLoginModalOpen.value = false;
+    applyCapabilities(res.capabilities);
+    syncUserThemeOnLogin(res.username, res.preferences);
+    browserOnline.value = typeof navigator !== 'undefined' ? navigator.onLine : true;
+    mailcowReachable.value = true;
+    saveOfflineSessionMeta({
+      username: res.username,
+      enabledModules: enabledModules.value,
+      sogoUrl: sogoUrl.value,
+      hasDefaultServer: hasDefaultServer.value,
+      defaultLanguage: defaultLanguage.value
+    });
+    startConnectionHeartbeat();
+
+    const mailStore = useMailStore();
+    const calendarStore = useCalendarStore();
+    const contactsStore = useContactsStore();
+
+    await Promise.all([
+      mailStore.hydrateAfterLogin(res),
+      calendarStore.hydrateAfterLogin(
+        res.username,
+        res.calendars || [],
+        res.nameOverrides,
+        res.dismissedSharedCount
+      ),
+      contactsStore.syncWithServer(true)
+    ]);
+
+    setActiveModule(activeModule.value);
+    notify(
+      L('Logget ind i Brogaard Suite', 'Signed in to Brogaard Suite'),
+      L(`Velkommen ${res.username}`, `Welcome ${res.username}`),
+      'success'
+    );
+  }
+
   async function login(params: {
     username: string;
     password: string;
@@ -510,48 +571,36 @@ export const useSuiteStore = defineStore('suite', () => {
     smtpPort?: number;
     smtpSecure?: boolean;
     caldavUrl?: string;
-  }) {
+  }): Promise<{ requiresTwoFactor: boolean; challengeId?: string; username?: string }> {
     isLoggingIn.value = true;
     try {
       const res = await apiLoginSuite(params);
-      isAuthenticated.value = true;
-      isPublicShareMode.value = false;
-      username.value = res.username;
-      isLoginModalOpen.value = false;
-      applyCapabilities(res.capabilities);
-      syncUserThemeOnLogin(res.username, res.preferences);
-      browserOnline.value = typeof navigator !== 'undefined' ? navigator.onLine : true;
-      mailcowReachable.value = true;
-      saveOfflineSessionMeta({
-        username: res.username,
-        enabledModules: enabledModules.value,
-        sogoUrl: sogoUrl.value,
-        hasDefaultServer: hasDefaultServer.value,
-        defaultLanguage: defaultLanguage.value
-      });
-      startConnectionHeartbeat();
+      if ('requiresTwoFactor' in res && res.requiresTwoFactor) {
+        return {
+          requiresTwoFactor: true,
+          challengeId: res.challengeId,
+          username: res.username
+        };
+      }
+      await finishAuthenticatedLogin(res);
+      return { requiresTwoFactor: false };
+    } finally {
+      isLoggingIn.value = false;
+    }
+  }
 
-      const mailStore = useMailStore();
-      const calendarStore = useCalendarStore();
-      const contactsStore = useContactsStore();
-
-      await Promise.all([
-        mailStore.hydrateAfterLogin(res),
-        calendarStore.hydrateAfterLogin(
-          res.username,
-          res.calendars || [],
-          res.nameOverrides,
-          res.dismissedSharedCount
-        ),
-        contactsStore.syncWithServer(true)
-      ]);
-
-      setActiveModule(activeModule.value);
-      notify(
-        L('Logget ind i Brogaard Suite', 'Signed in to Brogaard Suite'),
-        L(`Velkommen ${res.username}`, `Welcome ${res.username}`),
-        'success'
-      );
+  async function verifyTwoFactorLogin(params: {
+    challengeId: string;
+    code: string;
+    trustDevice: boolean;
+  }) {
+    isLoggingIn.value = true;
+    try {
+      const res = await apiVerifyTwoFactorLogin(params);
+      if ('requiresTwoFactor' in res && res.requiresTwoFactor) {
+        throw new Error('2FA-verifikation fejlede.');
+      }
+      await finishAuthenticatedLogin(res);
     } finally {
       isLoggingIn.value = false;
     }
@@ -567,6 +616,8 @@ export const useSuiteStore = defineStore('suite', () => {
     username.value = '';
     mailcowReachable.value = true;
     isPasswordModalOpen.value = false;
+    is2faModalOpen.value = false;
+    isAppPasswordsModalOpen.value = false;
     applyCapabilities(undefined);
 
     const mailStore = useMailStore();
@@ -666,10 +717,17 @@ export const useSuiteStore = defineStore('suite', () => {
     isLoginModalOpen,
     isLoggingIn,
     isPasswordModalOpen,
+    is2faModalOpen,
+    isAppPasswordsModalOpen,
     canChangePassword,
     canManageTempAliases,
+    canManageAppPasswords,
+    twoFactorEnabled,
     mailcowPortalUrl,
     openPasswordModal,
+    open2faModal,
+    openAppPasswordsModal,
+    setTwoFactorEnabled,
     browserOnline,
     mailcowReachable,
     isCheckingConnection,
@@ -686,6 +744,7 @@ export const useSuiteStore = defineStore('suite', () => {
     setActiveModule,
     initSuite,
     login,
+    verifyTwoFactorLogin,
     logout,
     composeMailTo,
     composeMailToMany,

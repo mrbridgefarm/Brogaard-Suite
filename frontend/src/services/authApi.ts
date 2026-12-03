@@ -4,7 +4,9 @@ import type {
   SuiteConfig,
   SuiteModule,
   SuiteAccountCapabilities,
-  PasswordPolicy
+  PasswordPolicy,
+  TwoFactorStatus,
+  MailcowAppPassword
 } from '../types/suite';
 import type { DefaultLanguageConfig } from '../i18n';
 
@@ -24,8 +26,9 @@ export interface SuiteSessionResponse {
   networkError?: boolean;
 }
 
-export interface SuiteLoginResponse {
+export interface SuiteLoginSuccessResponse {
   ok: boolean;
+  requiresTwoFactor?: false;
   username: string;
   folders: MailFolder[];
   aliases: SenderAlias[];
@@ -37,6 +40,17 @@ export interface SuiteLoginResponse {
   capabilities?: SuiteAccountCapabilities;
   error?: string;
 }
+
+export interface SuiteLoginTwoFactorChallengeResponse {
+  ok: boolean;
+  requiresTwoFactor: true;
+  challengeId: string;
+  username: string;
+}
+
+export type SuiteLoginResponse =
+  | SuiteLoginSuccessResponse
+  | SuiteLoginTwoFactorChallengeResponse;
 
 export async function apiGetSuiteConfig(): Promise<SuiteConfig & { networkError?: boolean }> {
   try {
@@ -212,6 +226,192 @@ export async function apiChangePassword(params: {
   if (!res.ok || data.ok === false) {
     throw new Error(data.error || 'Kunne ikke ændre adgangskode.');
   }
+}
+
+export async function apiVerifyTwoFactorLogin(params: {
+  challengeId: string;
+  code: string;
+  trustDevice: boolean;
+}): Promise<SuiteLoginResponse> {
+  const res = await fetch('/api/auth/login/verify-2fa', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(params)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Ugyldig 2FA-kode.');
+  }
+  return data as SuiteLoginResponse;
+}
+
+export async function apiGet2faStatus(): Promise<TwoFactorStatus> {
+  const res = await fetch('/api/auth/2fa/status', {
+    credentials: 'include',
+    cache: 'no-store'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke hente 2FA-status.');
+  }
+  return data.status as TwoFactorStatus;
+}
+
+export async function apiStart2faSetup(): Promise<{
+  secret: string;
+  otpauthUri: string;
+  qrDataUrl: string;
+}> {
+  const res = await fetch('/api/auth/2fa/setup', {
+    method: 'POST',
+    credentials: 'include'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke starte 2FA-opsætning.');
+  }
+  return {
+    secret: String(data.secret || ''),
+    otpauthUri: String(data.otpauthUri || ''),
+    qrDataUrl: String(data.qrDataUrl || '')
+  };
+}
+
+export async function apiEnable2fa(code: string): Promise<{
+  backupCodes: string[];
+  status: TwoFactorStatus;
+}> {
+  const res = await fetch('/api/auth/2fa/enable', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ code })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke aktivere 2FA.');
+  }
+  return {
+    backupCodes: Array.isArray(data.backupCodes) ? data.backupCodes : [],
+    status: data.status as TwoFactorStatus
+  };
+}
+
+export async function apiDisable2fa(params: {
+  currentPassword: string;
+  code: string;
+}): Promise<TwoFactorStatus> {
+  const res = await fetch('/api/auth/2fa/disable', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(params)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke slå 2FA fra.');
+  }
+  return data.status as TwoFactorStatus;
+}
+
+export async function apiRegenerate2faBackupCodes(code: string): Promise<{
+  backupCodes: string[];
+  status: TwoFactorStatus;
+}> {
+  const res = await fetch('/api/auth/2fa/backup-codes', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ code })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke oprette nye gendannelseskoder.');
+  }
+  return {
+    backupCodes: Array.isArray(data.backupCodes) ? data.backupCodes : [],
+    status: data.status as TwoFactorStatus
+  };
+}
+
+export async function apiRevoke2faTrustedDevices(): Promise<TwoFactorStatus> {
+  const res = await fetch('/api/auth/2fa/revoke-devices', {
+    method: 'POST',
+    credentials: 'include'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke fjerne betroede enheder.');
+  }
+  return data.status as TwoFactorStatus;
+}
+
+export async function apiFetchAppPasswords(): Promise<MailcowAppPassword[]> {
+  const res = await fetch('/api/auth/app-passwords', {
+    credentials: 'include',
+    cache: 'no-store'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke hente app-kodeord fra Mailcow.');
+  }
+  return Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [];
+}
+
+export async function apiCreateAppPassword(params: {
+  name: string;
+  protocols: string[];
+  customPassword?: string;
+}): Promise<{
+  appPasswords: MailcowAppPassword[];
+  createdPassword: string;
+  createdName: string;
+}> {
+  const res = await fetch('/api/auth/app-passwords', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify(params)
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke oprette app-kodeord.');
+  }
+  return {
+    appPasswords: Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [],
+    createdPassword: String(data.createdPassword || ''),
+    createdName: String(data.createdName || params.name)
+  };
+}
+
+export async function apiToggleAppPassword(
+  id: number,
+  active: boolean
+): Promise<MailcowAppPassword[]> {
+  const res = await fetch(`/api/auth/app-passwords/${encodeURIComponent(String(id))}`, {
+    method: 'PUT',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ active })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke opdatere app-kodeord.');
+  }
+  return Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [];
+}
+
+export async function apiDeleteAppPassword(id: number): Promise<MailcowAppPassword[]> {
+  const res = await fetch(`/api/auth/app-passwords/${encodeURIComponent(String(id))}`, {
+    method: 'DELETE',
+    credentials: 'include'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data.ok === false) {
+    throw new Error(data.error || 'Kunne ikke slette app-kodeord.');
+  }
+  return Array.isArray(data.appPasswords) ? (data.appPasswords as MailcowAppPassword[]) : [];
 }
 
 export async function apiLogoutSuite(): Promise<void> {
