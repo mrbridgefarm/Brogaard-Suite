@@ -2,7 +2,7 @@
 
 [![Docker Image](https://img.shields.io/badge/ghcr.io-brogaard--suite-2496ED?style=flat-square&logo=docker&logoColor=white)](https://ghcr.io/mrbridgefarm/brogaard-suite)
 [![Multi-Arch](https://img.shields.io/badge/arch-amd64%20%7C%20arm64-334155?style=flat-square)](compose.example.yaml)
-[![Version](https://img.shields.io/badge/version-v1.0.0-0ea5e9?style=flat-square)](https://github.com/mrbridgefarm/Brogaard-Suite/releases/tag/v1.0.0)
+[![Latest Release](https://img.shields.io/github/v/release/mrbridgefarm/Brogaard-Suite?style=flat-square&color=0ea5e9)](https://github.com/mrbridgefarm/Brogaard-Suite/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue?style=flat-square)](LICENSE)
 
 **A unified, frosted-glass Webmail, Calendar, and Contacts client built for Mailcow / SOGo — designed for Desktop, Tablet, and Mobile PWA with true offline support.**

@@ -6,7 +6,24 @@ on:
       - main
     tags:
       - 'v*'
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.env.example'
+      - 'compose.example.yaml'
+      - 'compose.yaml'
   workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Optional version number without v (e.g. 1.0.2). Leave blank to auto-increment.'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish as a GitHub Release'
+        required: false
+        type: boolean
+        default: true
 
 concurrency:
   group: docker-multiarch
@@ -26,6 +43,66 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Resolve release version
+        id: rel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_VERSION: ${{ inputs.release_version }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+        run: |
+          RELEASES_JSON="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft 2>/dev/null || echo '[]')"
+          NEXT_VERSION="$(python3 -c '
+          import json, re, sys
+          with open("package.json", "r", encoding="utf-8") as f:
+              pkg_ver = str(json.load(f).get("version", "1.0.0"))
+          parts = [int(x) if x.isdigit() else 0 for x in pkg_ver.split(".")[:3]]
+          while len(parts) < 3:
+              parts.append(0)
+          base_maj, base_min, base_pat = parts
+          try:
+              releases = json.loads(sys.argv[1])
+          except Exception:
+              releases = []
+          max_pat = base_pat - 1
+          if isinstance(releases, list):
+              for rel in releases:
+                  if not isinstance(rel, dict) or rel.get("isDraft"):
+                      continue
+                  tag = str(rel.get("tagName", "")).strip()
+                  m = re.match(r"^v?\.?(\d+)\.(\d+)\.(\d+)", tag, re.I)
+                  if not m:
+                      continue
+                  maj, min_, pat = int(m.group(1)), int(m.group(2)), int(m.group(3))
+                  if maj == base_maj and min_ == base_min and pat >= max_pat:
+                      max_pat = pat
+          print(f"{base_maj}.{base_min}.{max_pat + 1}")
+          ' "$RELEASES_JSON")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            SHOULD_PUBLISH="true"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            VERSION="$NEXT_VERSION"
+            SHOULD_PUBLISH="true"
+          else
+            CLEAN_INPUT="${INPUT_VERSION#v}"
+            if [ -n "$CLEAN_INPUT" ]; then
+              VERSION="$CLEAN_INPUT"
+            else
+              VERSION="$NEXT_VERSION"
+            fi
+            SHOULD_PUBLISH="$INPUT_PUBLISH"
+          fi
+          TAG="v${VERSION}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version=${VERSION}, tag=${TAG}, publish=${SHOULD_PUBLISH}"
 
       - name: Set up QEMU (for ARM64 emulation)
         uses: docker/setup-qemu-action@v4
@@ -47,7 +124,7 @@ jobs:
           images: ${{ env.REGISTRY }}/${{ github.repository }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
-            type=semver,pattern={{version}}
+            type=raw,value=${{ steps.rel.outputs.version }},enable=${{ steps.rel.outputs.should_publish == 'true' }}
 
       - name: Build and push Multi-Arch image (linux/amd64 + linux/arm64)
         uses: docker/build-push-action@v7
@@ -62,41 +139,19 @@ jobs:
           cache-to: type=gha,mode=max
 
       - name: Publish GitHub Release
-        if: github.ref_type == 'tag' && startsWith(github.ref_name, 'v')
+        if: steps.rel.outputs.should_publish == 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-          RELEASE_TAG: ${{ github.ref_name }}
+          RELEASE_TAG: ${{ steps.rel.outputs.tag }}
         run: |
-          if [ "$RELEASE_TAG" = "v1.0.0" ]; then
-            REL_IDS="$(gh api "repos/${GITHUB_REPOSITORY}/releases?per_page=100" --jq '.[].id' 2>/dev/null || true)"
-            for REL_ID in $REL_IDS; do
-              gh api --method DELETE "repos/${GITHUB_REPOSITORY}/releases/${REL_ID}" >/dev/null 2>&1 || true
-            done
-            cat <<'EOF' > /tmp/v1-release-notes.md
-          ## Brogaard Suite v1.0.0
-
-          Unified frosted-glass **Webmail**, **Calendar** (CalDAV), and **Contacts** (CardDAV) client for Mailcow / SOGo — licensed under **GNU AGPLv3** — packaged as a lightweight Multi-Arch Docker image (`linux/amd64` & `linux/arm64`) with Desktop, Tablet, and Mobile PWA support.
-
-          ### Docker Image
-          - `ghcr.io/mrbridgefarm/brogaard-suite:latest`
-          - `ghcr.io/mrbridgefarm/brogaard-suite:1.0.0`
-
-          ### License
-          - GNU Affero General Public License v3.0 ([AGPL-3.0](LICENSE))
-          EOF
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --repo "$GITHUB_REPOSITORY" \
+              --target "${{ github.sha }}" \
               --title "Brogaard Suite $RELEASE_TAG" \
-              --notes-file /tmp/v1-release-notes.md
-          else
-            if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-              gh release create "$RELEASE_TAG" \
-                --repo "$GITHUB_REPOSITORY" \
-                --title "Brogaard Suite $RELEASE_TAG" \
-                --generate-notes
-            fi
+              --generate-notes
           fi
 
       - name: Clean up old GHCR image versions
@@ -107,7 +162,7 @@ jobs:
           packages: brogaard-suite
           delete-untagged: true
           delete-tags: '*'
-          exclude-tags: 'latest, 1.0.0, *.*.*'
+          exclude-tags: 'latest, *.*.*'
           dry-run: false
 
       - name: Clean up previous workflow runs

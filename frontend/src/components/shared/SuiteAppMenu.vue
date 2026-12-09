@@ -2,7 +2,6 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
 import {
   X,
-  Keyboard,
   Palette,
   Globe,
   Check,
@@ -194,7 +193,7 @@ onBeforeUnmount(() => {
           ? 'bg-white/15 border-white/40 ring-2 ring-blue-400/50'
           : 'border-white/15 bg-black/25 hover:bg-white/10 hover:border-white/30'
       "
-      :title="`Brogaard Suite — ${L('Menu (Sprog, Sync, Tema & Hjælp)', 'Menu (Language, Sync, Theme & Help)')} · ${suiteStore.username} (${
+      :title="`Brogaard Suite — ${L('Menu (Konto, Sprog, Sync & Tema)', 'Menu (Account, Language, Sync & Theme)')} · ${suiteStore.username} (${
         suiteStore.connectionStatus === 'online'
           ? 'Online'
           : suiteStore.connectionStatus === 'mailcow_offline'
@@ -699,7 +698,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="max-h-64 lg:max-h-72 overflow-y-auto pr-0.5 space-y-2.5">
+          <div class="space-y-2.5">
             <div v-for="group in themeGroups" :key="group.key" class="space-y-1.5">
               <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 {{ group.title }}
@@ -760,91 +759,6 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <!-- Hurtige Genveje & Hjælp (modul-specifik) -->
-      <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2.5">
-        <div class="flex items-center gap-1.5 font-bold text-slate-200 border-b border-white/10 pb-1.5">
-          <Keyboard class="w-4 h-4 text-blue-400" />
-          <span>{{ L('Hurtige Genveje & Hjælp', 'Keyboard Shortcuts & Help') }}</span>
-        </div>
-
-        <div
-          v-if="suiteStore.activeModule === 'mail'"
-          class="grid grid-cols-2 gap-y-1.5 text-[11px] text-slate-300"
-        >
-          <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-          <span>{{ L('Ny e-mail:', 'New email:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + N</kbd>
-          <span>{{ L('Send e-mail (i editor):', 'Send email (in editor):') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Enter</kbd>
-          <span>{{ L('Næste / Forrige mail:', 'Next / Previous email:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">↓ / ↑</kbd>
-          <span>{{ L('Kopiér / Klip mail:', 'Copy / Cut email:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl+C / Ctrl+X</kbd>
-          <span>{{ L('Indsæt i aktiv mappe:', 'Paste into active folder:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + V</kbd>
-          <span>{{ L('Fortryd handling:', 'Undo action:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Z</kbd>
-          <span>{{ L('Markér alle i mappe:', 'Select all in folder:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + A</kbd>
-          <span>{{ L('Slet til papirkurv:', 'Move to Trash:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Delete</kbd>
-        </div>
-
-        <template v-else-if="suiteStore.activeModule === 'calendar'">
-          <div class="grid grid-cols-2 gap-y-1.5 text-[11px] text-slate-300">
-            <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-            <span>{{ L('Ny begivenhed:', 'New event:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + N</kbd>
-            <span>{{ L('Kopiér begivenhed:', 'Copy event:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + C</kbd>
-            <span>{{ L('Klip begivenhed:', 'Cut event:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + X</kbd>
-            <span>{{ L('Indsæt på valgt dag:', 'Paste on selected date:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + V</kbd>
-            <span>{{ L('Fortryd handling:', 'Undo action:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + Z</kbd>
-            <span>{{ L('Slet til papirkurv:', 'Move to Trash:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Delete</kbd>
-            <span>{{ L('Markér flere aftaler:', 'Select multiple events:') }}</span>
-            <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">{{ L('Ctrl + Klik', 'Ctrl + Click') }}</kbd>
-            <span>{{ L('Opret / Redigér:', 'Create / Edit:') }}</span>
-            <span class="justify-self-end text-[10px] text-slate-400">{{ L('Dobbeltklik', 'Double-click') }}</span>
-            <span>{{ L('Kontekstmenu:', 'Context menu:') }}</span>
-            <span class="justify-self-end text-[10px] text-slate-400">{{ L('Højreklik', 'Right-click') }}</span>
-          </div>
-
-          <div class="pt-2 border-t border-white/10 flex items-start gap-2 text-[11px] text-slate-400">
-            <ShieldCheck class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <span>
-              <strong class="text-slate-200">{{ L('Mødesikkerhed aktiv:', 'Meeting safeguard active:') }}</strong>
-              {{ L('Møder med andre inviterede deltagere spærres automatisk for', 'Meetings with invited attendees automatically lock') }}
-              <code class="text-slate-300">Ctrl+C</code>.
-            </span>
-          </div>
-        </template>
-
-        <div
-          v-else
-          class="grid grid-cols-2 gap-y-1.5 text-[11px] text-slate-300"
-        >
-          <span>{{ L('Skift Mail / Kalender / Kontakter:', 'Switch Mail / Calendar / Contacts:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + 1 / 2 / 3</kbd>
-          <span>{{ L('Ny kontakt:', 'New contact:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Alt + N</kbd>
-          <span>{{ L('Markér alle viste:', 'Select all visible:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Ctrl + A</kbd>
-          <span>{{ L('Vælg område (fra-til):', 'Select range:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">{{ L('Shift + Klik', 'Shift + Click') }}</kbd>
-          <span>{{ L('Vælg flere enkeltvis:', 'Toggle multiple:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">{{ L('Ctrl + Klik', 'Ctrl + Click') }}</kbd>
-          <span>{{ L('Næste / Forrige kontakt:', 'Next / Previous contact:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">↓ / ↑</kbd>
-          <span>{{ L('Ryd markering:', 'Clear selection:') }}</span>
-          <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Esc</kbd>
-        </div>
-      </div>
               </div>
             </div>
           </div>
