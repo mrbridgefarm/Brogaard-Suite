@@ -33,7 +33,7 @@ import {
   sendTestMailNotification
 } from '../../services/notifications';
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     align?: 'left' | 'right';
   }>(),
@@ -94,6 +94,7 @@ function toggleMenu() {
   isOpen.value = !isOpen.value;
   if (isOpen.value) {
     refreshNotificationPermissionState();
+    isThemesOpen.value = typeof window !== 'undefined' && window.innerWidth >= 1024;
   }
 }
 
@@ -167,6 +168,8 @@ function chooseTheme(id: ThemePreference) {
 
 function handleKeydown(e: KeyboardEvent) {
   if (e.key === 'Escape' && isOpen.value) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
     isOpen.value = false;
   }
 }
@@ -215,67 +218,74 @@ onBeforeUnmount(() => {
       ></span>
     </button>
 
-    <div
-      v-if="isOpen"
-      class="fixed inset-0 z-40"
-    ></div>
-
-    <div
-      v-if="isOpen"
-      class="absolute mt-2 w-[340px] sm:w-[420px] max-w-[calc(100vw-20px)] max-h-[80vh] overflow-y-auto rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/15 shadow-2xl p-3.5 z-50 text-xs space-y-3"
-      :class="props.align === 'right' ? 'right-0' : 'left-0'"
-    >
-      <!-- Header -->
-      <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="relative w-8 h-8 rounded-xl border border-white/15 bg-black/35 flex items-center justify-center shrink-0">
-            <img src="/suite-icon.svg" alt="Brogaard Suite" class="w-5 h-5" />
-            <span
-              class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-slate-900"
-              :class="
-                suiteStore.connectionStatus === 'online'
-                  ? 'bg-emerald-400'
-                  : suiteStore.connectionStatus === 'mailcow_offline'
-                    ? 'bg-amber-400'
-                    : 'bg-rose-500'
-              "
-            ></span>
-          </div>
-          <div class="min-w-0">
-            <div class="font-bold text-slate-100 leading-tight">Brogaard Suite</div>
-            <div class="text-[10.5px] text-slate-400 truncate flex items-center gap-1.5">
-              <span class="truncate">{{ suiteStore.username }}</span>
-              <span>·</span>
-              <span
-                :class="
-                  suiteStore.connectionStatus === 'online'
-                    ? 'text-emerald-400'
-                    : suiteStore.connectionStatus === 'mailcow_offline'
-                      ? 'text-amber-400'
-                      : 'text-rose-400'
-                "
-              >
-                {{
-                  suiteStore.connectionStatus === 'online'
-                    ? 'Online'
-                    : suiteStore.connectionStatus === 'mailcow_offline'
-                      ? L('Mailserveren svarer ikke', 'Mail server unreachable')
-                      : 'Offline'
-                }}
-              </span>
+    <Teleport to="body">
+      <div
+        v-if="isOpen"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="L('Brogaard Suite indstillinger og menu', 'Brogaard Suite settings and menu')"
+        class="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2.5 sm:p-5 bg-slate-950/45 backdrop-blur-[2px]"
+      >
+        <div class="w-full max-w-[96vw] sm:max-w-2xl lg:max-w-4xl xl:max-w-5xl max-h-[92vh] sm:max-h-[86vh] flex flex-col overflow-hidden rounded-2xl bg-slate-900/95 backdrop-blur-xl border border-white/15 shadow-2xl text-xs">
+          <!-- Fast header (altid synlig øverst så X ikke scroller væk) -->
+          <div class="shrink-0 px-4 py-3 border-b border-white/10 bg-slate-900/95 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="relative w-8 h-8 rounded-xl border border-white/15 bg-black/35 flex items-center justify-center shrink-0">
+                <img src="/suite-icon.svg" alt="Brogaard Suite" class="w-5 h-5" />
+                <span
+                  class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ring-2 ring-slate-900"
+                  :class="
+                    suiteStore.connectionStatus === 'online'
+                      ? 'bg-emerald-400'
+                      : suiteStore.connectionStatus === 'mailcow_offline'
+                        ? 'bg-amber-400'
+                        : 'bg-rose-500'
+                  "
+                ></span>
+              </div>
+              <div class="min-w-0">
+                <div class="font-bold text-slate-100 leading-tight">Brogaard Suite</div>
+                <div class="text-[10.5px] text-slate-400 truncate flex items-center gap-1.5">
+                  <span class="truncate">{{ suiteStore.username }}</span>
+                  <span>·</span>
+                  <span
+                    :class="
+                      suiteStore.connectionStatus === 'online'
+                        ? 'text-emerald-400'
+                        : suiteStore.connectionStatus === 'mailcow_offline'
+                          ? 'text-amber-400'
+                          : 'text-rose-400'
+                    "
+                  >
+                    {{
+                      suiteStore.connectionStatus === 'online'
+                        ? 'Online'
+                        : suiteStore.connectionStatus === 'mailcow_offline'
+                          ? L('Mailserveren svarer ikke', 'Mail server unreachable')
+                          : 'Offline'
+                    }}
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <button
-          type="button"
-          class="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-white/10 transition shrink-0"
-          :title="L('Luk menu', 'Close menu')"
-          @click="isOpen = false"
-        >
-          <X class="w-4 h-4" />
-        </button>
-      </div>
+            <button
+              type="button"
+              class="px-2.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 hover:text-white transition shrink-0 flex items-center gap-1.5 text-[11px] font-medium"
+              :title="L('Luk (Esc)', 'Close (Esc)')"
+              :aria-label="L('Luk menu', 'Close menu')"
+              @click="isOpen = false"
+            >
+              <span class="hidden sm:inline">{{ L('Luk', 'Close') }}</span>
+              <X class="w-4 h-4" />
+            </button>
+          </div>
+
+          <!-- Scrollbart indhold: dynamisk 2 kolonner på bred skærm, 1 kolonne på mobil -->
+          <div class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-3.5 items-start">
+              <!-- Venstre kolonne: Konto, Sprog, Auto-sync & Notifikationer -->
+              <div class="lg:col-span-5 space-y-3">
 
       <!-- Konto & Sikkerhed (2FA, Skift kodeord, App-kodeord & Midlertidige kaldenavne) -->
       <div class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-1.5">
@@ -537,7 +547,10 @@ onBeforeUnmount(() => {
           <span>{{ L('Send test-notifikation', 'Send test notification') }}</span>
         </button>
       </div>
+              </div>
 
+              <!-- Højre kolonne: Tema & Hurtige Genveje -->
+              <div class="lg:col-span-7 space-y-3">
       <!-- Tema / Theme -->
       <div class="rounded-xl bg-black/25 border border-white/10 overflow-hidden">
         <button
@@ -686,7 +699,7 @@ onBeforeUnmount(() => {
             </div>
           </div>
 
-          <div class="max-h-80 overflow-y-auto pr-0.5 space-y-2.5">
+          <div class="max-h-64 lg:max-h-72 overflow-y-auto pr-0.5 space-y-2.5">
             <div v-for="group in themeGroups" :key="group.key" class="space-y-1.5">
               <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 {{ group.title }}
@@ -832,6 +845,11 @@ onBeforeUnmount(() => {
           <kbd class="justify-self-end px-2 py-0.5 bg-slate-800 border border-slate-700 text-slate-100 rounded text-[10px] font-semibold">Esc</kbd>
         </div>
       </div>
-    </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </Teleport>
   </div>
 </template>
