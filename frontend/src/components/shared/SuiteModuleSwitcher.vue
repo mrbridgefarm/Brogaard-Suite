@@ -1,0 +1,89 @@
+<script setup lang="ts">
+import { Mail, Calendar, Users } from 'lucide-vue-next';
+import { useSuiteStore } from '../../stores/suiteStore';
+import { useMailStore } from '../../stores/mailStore';
+import { useContactsStore } from '../../stores/contactsStore';
+import { useTheme } from '../../composables/useTheme';
+import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
+import SuiteAppMenu from './SuiteAppMenu.vue';
+
+const suiteStore = useSuiteStore();
+const mailStore = useMailStore();
+const contactsStore = useContactsStore();
+const { currentTheme } = useTheme();
+const { isMobile } = useViewport();
+const { L } = useI18n();
+</script>
+
+<template>
+  <div class="flex items-center gap-2 shrink-0">
+    <!-- Klikbart Brogaard Suite-ikon (Tema, Sprog & Hjælp) -->
+    <SuiteAppMenu />
+
+    <!-- Segmenteret Modulskifter: Mail / Kalender / Kontakter (skjules på mobil eller når kun ét modul er aktiveret) -->
+    <nav
+      v-if="!isMobile && suiteStore.enabledModules.length > 1"
+      :aria-label="L('Brogaard Suite Moduler', 'Brogaard Suite Modules')"
+      class="flex items-center p-0.5 rounded-xl border text-xs transition shrink-0"
+      :class="currentTheme.wallpaper ? 'bg-black/30 border-white/15' : 'bg-slate-950 border-slate-800'"
+    >
+      <button
+        v-if="suiteStore.isAnyModuleEnabled('mail')"
+        type="button"
+        class="relative px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium transition"
+        :class="
+          suiteStore.activeModule === 'mail'
+            ? 'dav-theme-btn font-semibold shadow-sm'
+            : 'text-slate-300/85 hover:text-white hover:bg-white/10'
+        "
+        :aria-current="suiteStore.activeModule === 'mail' ? 'page' : undefined"
+        title="Mail (Alt+1)"
+        @click="suiteStore.setActiveModule('mail')"
+      >
+        <Mail class="w-3.5 h-3.5 shrink-0" />
+        <span class="hidden sm:inline">Mail</span>
+        <span
+          v-if="mailStore.inboxUnreadCount > 0"
+          class="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-bold leading-tight shadow-sm"
+        >
+          {{ mailStore.inboxUnreadCount > 99 ? '99+' : mailStore.inboxUnreadCount }}
+        </span>
+      </button>
+
+      <button
+        v-if="suiteStore.isAnyModuleEnabled('calendar')"
+        type="button"
+        class="px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium transition"
+        :class="
+          suiteStore.activeModule === 'calendar'
+            ? 'dav-theme-btn font-semibold shadow-sm'
+            : 'text-slate-300/85 hover:text-white hover:bg-white/10'
+        "
+        :aria-current="suiteStore.activeModule === 'calendar' ? 'page' : undefined"
+        :title="L('Kalender (Alt+2)', 'Calendar (Alt+2)')"
+        @click="suiteStore.setActiveModule('calendar')"
+      >
+        <Calendar class="w-3.5 h-3.5 shrink-0" />
+        <span class="hidden sm:inline">{{ L('Kalender', 'Calendar') }}</span>
+      </button>
+
+      <button
+        v-if="suiteStore.isAnyModuleEnabled('contacts')"
+        type="button"
+        class="px-2.5 py-1 rounded-lg flex items-center gap-1.5 font-medium transition"
+        :class="
+          suiteStore.activeModule === 'contacts'
+            ? 'dav-theme-btn font-semibold shadow-sm'
+            : 'text-slate-300/85 hover:text-white hover:bg-white/10'
+        "
+        :aria-current="suiteStore.activeModule === 'contacts' ? 'page' : undefined"
+        :title="L(`Kontakter (Alt+3) — ${contactsStore.contacts.length} kontakter`, `Contacts (Alt+3) — ${contactsStore.contacts.length} contacts`)"
+        @click="suiteStore.setActiveModule('contacts')"
+      >
+        <Users class="w-3.5 h-3.5 shrink-0" />
+        <span class="hidden sm:inline">{{ L('Kontakter', 'Contacts') }}</span>
+      </button>
+    </nav>
+  </div>
+</template>

@@ -1,0 +1,511 @@
+<script setup lang="ts">
+import { ref, computed } from 'vue';
+import {
+  Calendar as CalendarIcon,
+  ChevronLeft,
+  ChevronRight,
+  Search,
+  Undo2,
+  RefreshCw,
+  WifiOff,
+  Plus,
+  Share2,
+  Lock,
+  X,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Pencil
+} from 'lucide-vue-next';
+import { useCalendarStore } from '../../stores/calendarStore';
+import { useSuiteStore } from '../../stores/suiteStore';
+import { useTheme } from '../../composables/useTheme';
+import { useViewport } from '../../composables/useViewport';
+import { useI18n } from '../../i18n';
+import ThemePicker from '../shared/ThemePicker.vue';
+import SuiteModuleSwitcher from '../shared/SuiteModuleSwitcher.vue';
+import SuiteTopActions from '../shared/SuiteTopActions.vue';
+import SuiteAppMenu from '../shared/SuiteAppMenu.vue';
+import type { CalendarEvent, CalendarViewType } from '../../types/calendar';
+
+const props = defineProps<{
+  titleText: string;
+  sidebarCollapsed: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'prev'): void;
+  (e: 'next'): void;
+  (e: 'today'): void;
+  (e: 'change-view', view: CalendarViewType): void;
+  (e: 'jump-to-date', dateIso: string): void;
+  (e: 'toggle-sidebar'): void;
+}>();
+
+const store = useCalendarStore();
+const suiteStore = useSuiteStore();
+const { currentTheme } = useTheme();
+const { isMobile } = useViewport();
+const { dateLocale, L } = useI18n();
+const isSearchFocused = ref(false);
+
+const showSearchDropdown = computed(
+  () => isSearchFocused.value && store.searchQuery.trim().length > 0
+);
+
+function goToSearchResultDay(ev: CalendarEvent) {
+  store.selectedEventIds = [ev.id];
+  store.selectedDateStr = ev.start.slice(0, 10);
+  emit('jump-to-date', ev.start);
+  isSearchFocused.value = false;
+}
+
+function editSearchResult(ev: CalendarEvent) {
+  store.selectedEventIds = [ev.id];
+  store.selectedDateStr = ev.start.slice(0, 10);
+  emit('jump-to-date', ev.start);
+  store.openEditEventModal(ev);
+  isSearchFocused.value = false;
+}
+
+function handleSearchBlur() {
+  window.setTimeout(() => {
+    isSearchFocused.value = false;
+  }, 180);
+}
+
+function formatShortDateTime(ev: CalendarEvent): string {
+  const dt = new Date(ev.start);
+  if (ev.allDay) {
+    return (
+      dt.toLocaleDateString(dateLocale.value, { day: '2-digit', month: 'short', year: 'numeric' }) +
+      L(' (Heldag)', ' (All-day)')
+    );
+  }
+  return dt.toLocaleString(dateLocale.value, {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+</script>
+
+<template>
+  <!-- Desktop TopBar (uændret 1-linje layout) -->
+  <header
+    v-if="!isMobile"
+    class="px-3 sm:px-4 flex items-center justify-between gap-3 select-none relative z-30 transition-all duration-300"
+    :class="
+      currentTheme.wallpaper
+        ? 'mx-2.5 mt-2.5 h-14 rounded-2xl border backdrop-blur-xl shadow-lg'
+        : 'h-16 bg-slate-900/95 border-b border-slate-800'
+    "
+    :style="
+      currentTheme.wallpaper
+        ? { backgroundColor: currentTheme.surface, borderColor: currentTheme.border }
+        : undefined
+    "
+  >
+    <!-- Venstre: Sidebar Toggle, Suite Modulskifter & Kalender-navigation -->
+    <div class="flex items-center gap-2.5 shrink-0">
+      <button
+        type="button"
+        class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition"
+        :title="props.sidebarCollapsed ? L('Vis sidepanel', 'Show sidebar') : L('Skjul sidepanel (mere plads til kalenderen)', 'Hide sidebar (more space for calendar)')"
+        @click="emit('toggle-sidebar')"
+      >
+        <PanelLeftOpen v-if="props.sidebarCollapsed" class="w-4 h-4 text-blue-400" />
+        <PanelLeftClose v-else class="w-4 h-4" />
+      </button>
+
+      <SuiteModuleSwitcher v-if="!store.isPublicShareMode" />
+
+      <div v-else class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl border flex items-center justify-center dav-theme-badge transition-colors">
+          <CalendarIcon class="w-5 h-5" />
+        </div>
+        <div>
+          <div class="font-bold text-slate-100 leading-tight tracking-tight flex items-center gap-2">
+            {{ store.session?.shareLabel || L('Delt Kalender', 'Shared Calendar') }}
+            <span
+              class="inline-flex items-center gap-1 text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded border bg-amber-500/15 text-amber-300 border-amber-500/30"
+            >
+              <Lock class="w-2.5 h-2.5" /> {{ L('Kun visning (Delt link)', 'View only (Shared link)') }}
+            </span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">
+            {{ L('Delt af', 'Shared by') }} {{ store.session?.username }}
+          </p>
+        </div>
+      </div>
+
+      <div class="h-6 w-px bg-slate-800 hidden md:block"></div>
+
+      <!-- I dag & frem/tilbage -->
+      <div class="flex items-center gap-1.5">
+        <button
+          type="button"
+          class="px-2.5 py-1.5 text-xs font-medium rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition"
+          @click="emit('today')"
+        >
+          {{ L('I dag', 'Today') }}
+        </button>
+        <div class="flex items-center bg-slate-800/80 rounded-lg border border-slate-700/80 p-0.5">
+          <button
+            type="button"
+            class="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition"
+            :title="L('Forrige periode', 'Previous period')"
+            @click="emit('prev')"
+          >
+            <ChevronLeft class="w-4 h-4" />
+          </button>
+          <button
+            type="button"
+            class="p-1.5 rounded-md hover:bg-slate-700 text-slate-300 transition"
+            :title="L('Næste periode', 'Next period')"
+            @click="emit('next')"
+          >
+            <ChevronRight class="w-4 h-4" />
+          </button>
+        </div>
+        <h1 class="text-sm sm:text-base font-semibold text-slate-100 capitalize ml-1.5 truncate max-w-[170px]">
+          {{ props.titleText }}
+        </h1>
+      </div>
+    </div>
+
+    <!-- Midt: Øjeblikkelig Lokal Søgning -->
+    <div class="relative flex-1 max-w-xs xl:max-w-md min-w-[130px]">
+      <div class="relative flex items-center">
+        <Search class="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
+        <input
+          v-model="store.searchQuery"
+          type="text"
+          :placeholder="L('Lyn-søg i kalenderen (titel, lokation)...', 'Quick-search calendar (title, location)...')"
+          class="w-full pl-9 pr-8 py-1.5 text-sm rounded-xl text-slate-100 focus:outline-none transition"
+          :class="
+            currentTheme.wallpaper
+              ? 'bg-black/30 border border-white/15 placeholder-slate-300/60 focus:border-white/35 focus:ring-1 focus:ring-white/25'
+              : 'bg-slate-950/90 border border-slate-800 placeholder-slate-500 focus:border-blue-500 focus:ring-1 focus:ring-blue-500'
+          "
+          @focus="isSearchFocused = true"
+          @blur="handleSearchBlur"
+        />
+        <button
+          v-if="store.searchQuery"
+          type="button"
+          class="absolute right-2.5 text-slate-400 hover:text-slate-200"
+          @click="store.searchQuery = ''"
+        >
+          <X class="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div
+        v-if="showSearchDropdown"
+        class="absolute left-0 right-0 mt-1.5 bg-slate-900/95 backdrop-blur-xl border border-slate-700/80 rounded-xl shadow-2xl max-h-80 overflow-y-auto z-50 divide-y divide-slate-800/80"
+      >
+        <div
+          v-if="store.searchResults.length === 0"
+          class="p-4 text-xs text-slate-400 text-center"
+        >
+          {{ L(`Ingen begivenheder matcher "${store.searchQuery}"`, `No events match "${store.searchQuery}"`) }}
+        </div>
+        <div
+          v-for="ev in store.searchResults"
+          :key="ev.id"
+          class="w-full px-3.5 py-2.5 hover:bg-slate-800/90 flex items-center justify-between gap-2.5 transition cursor-pointer"
+          @mousedown.prevent="goToSearchResultDay(ev)"
+        >
+          <div class="flex items-center gap-2.5 min-w-0 flex-1">
+            <span
+              class="w-2.5 h-2.5 rounded-full shrink-0"
+              :style="{ backgroundColor: store.getCalendarById(ev.calendarId)?.color || '#3b82f6' }"
+            ></span>
+            <div class="truncate">
+              <div class="text-xs font-medium text-slate-100 truncate">{{ ev.title }}</div>
+              <div class="text-[11px] text-slate-400 truncate">
+                {{ formatShortDateTime(ev) }} • {{ store.getCalendarById(ev.calendarId)?.name }}
+                <span v-if="ev.location"> • {{ ev.location }}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              class="px-2 py-1 rounded-lg bg-blue-600/20 hover:bg-blue-600 border border-blue-500/40 text-blue-300 hover:text-white text-[10.5px] font-semibold transition"
+              :title="L('Hop til dagen i kalenderen', 'Jump to day in calendar')"
+              @mousedown.stop.prevent="goToSearchResultDay(ev)"
+            >
+              {{ L('Gå til dag', 'Go to day') }}
+            </button>
+            <button
+              v-if="!store.isCalendarReadOnly(ev.calendarId)"
+              type="button"
+              class="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-[10.5px] font-medium transition"
+              :title="L('Åbn og redigér begivenheden', 'Open and edit event')"
+              @mousedown.stop.prevent="editSearchResult(ev)"
+            >
+              <Pencil class="w-3 h-3" />
+              <span>{{ L('Redigér', 'Edit') }}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Højre -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button
+        v-if="!store.isPublicShareMode"
+        type="button"
+        :disabled="store.undoStack.length === 0"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition disabled:opacity-40 disabled:cursor-not-allowed bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-700"
+        :title="L('Fortryd seneste handling (Ctrl+Z)', 'Undo last action (Ctrl+Z)')"
+        @click="store.triggerUndo()"
+      >
+        <Undo2 class="w-3.5 h-3.5" />
+        <span class="hidden 2xl:inline">{{ L('Fortryd', 'Undo') }}</span>
+        <span
+          v-if="store.undoStack.length > 0"
+          class="px-1.5 py-0.2 rounded-full bg-blue-500/30 text-blue-300 text-[10px]"
+        >
+          {{ store.undoStack.length }}
+        </span>
+      </button>
+
+      <!-- Visningsskift -->
+      <div
+        class="flex items-center p-0.5 rounded-lg border text-xs transition"
+        :class="currentTheme.wallpaper ? 'bg-black/30 border-white/15' : 'bg-slate-950 border-slate-800'"
+      >
+        <button
+          type="button"
+          class="px-2 py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'multiMonthYear' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'multiMonthYear')"
+        >
+          {{ L('År', 'Year') }}
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'dayGridMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'dayGridMonth')"
+        >
+          {{ L('Måned', 'Month') }}
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'timeGridWeek' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'timeGridWeek')"
+        >
+          {{ L('Uge', 'Week') }}
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'timeGridDay' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'timeGridDay')"
+        >
+          {{ L('Dag', 'Day') }}
+        </button>
+        <button
+          type="button"
+          class="px-2 py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'listMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'listMonth')"
+        >
+          {{ L('Liste', 'List') }}
+        </button>
+      </div>
+
+      <button
+        v-if="!store.isPublicShareMode"
+        type="button"
+        class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition"
+        :title="L('Del kalender med 3. part via offentligt Read-Only link', 'Share calendar with third parties via public Read-Only link')"
+        @click="store.openShareModal()"
+      >
+        <Share2 class="w-3.5 h-3.5 text-blue-400" />
+        <span class="hidden 2xl:inline">{{ L('Del', 'Share') }}</span>
+      </button>
+
+      <ThemePicker v-if="store.isPublicShareMode" variant="topbar" />
+
+      <!-- 1-kliks Sync / Opdatér -->
+      <button
+        type="button"
+        :disabled="store.isSyncing"
+        class="p-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-60 text-slate-200 transition flex items-center gap-1.5 text-xs"
+        :title="
+          store.isPublicShareMode
+            ? store.isOnline
+              ? L('Online — Klik for at opdatere nu', 'Online — Click to refresh now')
+              : 'Offline'
+            : `${
+                store.isOnline
+                  ? L('Online — Klik for at synkronisere nu', 'Online — Click to sync now')
+                  : L('Offline — Ændringer gemmes i kø i IndexedDB', 'Offline — Changes queued in IndexedDB')
+              } (${store.autoRefreshMinutes > 0 ? `Auto: ${store.autoRefreshMinutes}m` : L('Manuel sync', 'Manual sync')})`
+        "
+        @click="store.syncWithServer(false)"
+      >
+        <RefreshCw class="w-3.5 h-3.5" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
+        <WifiOff v-if="!store.isOnline" class="w-3.5 h-3.5 text-amber-400" />
+        <span
+          v-if="!store.isPublicShareMode && store.syncQueue.length > 0"
+          class="px-1.5 rounded-full bg-amber-500/30 text-amber-300 text-[10px]"
+        >
+          {{ store.syncQueue.length }}
+        </span>
+      </button>
+
+      <button
+        v-if="!store.isPublicShareMode"
+        type="button"
+        class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg dav-theme-btn text-xs font-semibold shadow-sm transition"
+        @click="store.openCreateEventModal()"
+      >
+        <Plus class="w-4 h-4" />
+        <span class="hidden sm:inline">{{ L('Ny begivenhed', 'New event') }}</span>
+      </button>
+
+      <SuiteTopActions v-if="!store.isPublicShareMode" />
+    </div>
+  </header>
+
+  <!-- Mobil TopBar: Slank edge-to-edge topbar (visningslinje flyttes i bunden i enkelt-app-tilstand) -->
+  <header
+    v-else
+    class="px-2 py-1.5 flex flex-col gap-1.5 select-none relative z-30 transition-all duration-300 border-b"
+    :class="
+      currentTheme.wallpaper
+        ? 'backdrop-blur-xl'
+        : 'bg-slate-900/95 border-slate-800'
+    "
+    :style="
+      currentTheme.wallpaper
+        ? { backgroundColor: currentTheme.surface, borderColor: currentTheme.border }
+        : undefined
+    "
+  >
+    <!-- Linje 1: Hamburger/Kalendere + Periode + I dag / Sync / Menu -->
+    <div class="flex items-center justify-between gap-1 w-full min-h-[38px]">
+      <div class="flex items-center gap-1 min-w-0 flex-1">
+        <button
+          type="button"
+          class="p-2 rounded-lg hover:bg-white/10 text-slate-200 transition shrink-0"
+          :title="props.sidebarCollapsed ? L('Vis kalendere', 'Show calendars') : L('Skjul kalendere', 'Hide calendars')"
+          @click="emit('toggle-sidebar')"
+        >
+          <PanelLeftOpen v-if="props.sidebarCollapsed" class="w-4 h-4 text-sky-400" />
+          <PanelLeftClose v-else class="w-4 h-4" />
+        </button>
+
+        <button
+          type="button"
+          class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 transition shrink-0"
+          :title="L('Forrige periode', 'Previous period')"
+          @click="emit('prev')"
+        >
+          <ChevronLeft class="w-4 h-4" />
+        </button>
+
+        <h1 class="text-[15px] font-bold text-slate-100 capitalize truncate min-w-0">
+          {{ props.titleText }}
+        </h1>
+
+        <button
+          type="button"
+          class="p-1.5 rounded-lg hover:bg-white/10 text-slate-300 transition shrink-0"
+          :title="L('Næste periode', 'Next period')"
+          @click="emit('next')"
+        >
+          <ChevronRight class="w-4 h-4" />
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button
+          type="button"
+          class="px-2 py-1 text-[11px] font-semibold rounded-lg bg-slate-800/90 hover:bg-slate-700 text-slate-200 border border-slate-700/80 transition shrink-0"
+          @click="emit('today')"
+        >
+          {{ L('I dag', 'Today') }}
+        </button>
+
+        <button
+          type="button"
+          :disabled="store.isSyncing"
+          class="p-2 rounded-lg hover:bg-white/10 disabled:opacity-60 text-slate-200 transition flex items-center gap-1 text-xs"
+          :title="store.isOnline ? L('Online — Klik for at synkronisere nu', 'Online — Click to sync now') : 'Offline'"
+          @click="store.syncWithServer(false)"
+        >
+          <RefreshCw class="w-4 h-4" :class="{ 'animate-spin text-blue-400': store.isSyncing }" />
+          <WifiOff v-if="!store.isOnline" class="w-3.5 h-3.5 text-amber-400" />
+          <span
+            v-if="!store.isPublicShareMode && store.syncQueue.length > 0"
+            class="px-1.5 rounded-full bg-amber-500/30 text-amber-300 text-[10px]"
+          >
+            {{ store.syncQueue.length }}
+          </span>
+        </button>
+
+        <SuiteAppMenu v-if="!store.isPublicShareMode" align="right" />
+        <ThemePicker v-else variant="topbar" />
+      </div>
+    </div>
+
+    <!-- Linje 2 (kun når hele Suite'n med bundnav for Mail/Kalender/Kontakter vises) -->
+    <div v-if="suiteStore.enabledModules.length > 1" class="flex items-center gap-1.5 w-full">
+      <div
+        class="flex-1 flex items-center p-0.5 rounded-lg border text-[11px] transition min-w-0"
+        :class="currentTheme.wallpaper ? 'bg-black/30 border-white/15' : 'bg-slate-950 border-slate-800'"
+      >
+        <button
+          type="button"
+          class="flex-1 text-center py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'multiMonthYear' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'multiMonthYear')"
+        >
+          {{ L('År', 'Year') }}
+        </button>
+        <button
+          type="button"
+          class="flex-1 text-center py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'dayGridMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'dayGridMonth')"
+        >
+          {{ L('Måned', 'Month') }}
+        </button>
+        <button
+          type="button"
+          class="flex-1 text-center py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'timeGridWeek' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'timeGridWeek')"
+        >
+          {{ L('Uge', 'Week') }}
+        </button>
+        <button
+          type="button"
+          class="flex-1 text-center py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'timeGridDay' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'timeGridDay')"
+        >
+          {{ L('Dag', 'Day') }}
+        </button>
+        <button
+          type="button"
+          class="flex-1 text-center py-1 rounded-md font-medium transition"
+          :class="store.currentView === 'listMonth' ? 'dav-theme-btn font-semibold' : 'text-slate-300/80 hover:text-white'"
+          @click="emit('change-view', 'listMonth')"
+        >
+          {{ L('Liste', 'List') }}
+        </button>
+      </div>
+    </div>
+  </header>
+</template>

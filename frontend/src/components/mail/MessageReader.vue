@@ -1,0 +1,864 @@
+<script setup lang="ts">
+import { ref, computed, watch } from 'vue';
+import DOMPurify from 'dompurify';
+import {
+  Reply,
+  ReplyAll,
+  Forward,
+  Pencil,
+  Trash2,
+  Star,
+  MailOpen,
+  Paperclip,
+  Download,
+  Calendar,
+  CalendarPlus,
+  Mail,
+  Sun,
+  Moon,
+  Copy,
+  Scissors,
+  Filter,
+  ShieldAlert,
+  ShieldCheck,
+  Image as ImageIcon,
+  FileCode,
+  UserPlus,
+  CheckCircle2,
+  AlertTriangle,
+  ChevronLeft,
+  X
+} from 'lucide-vue-next';
+import { useMailStore } from '../../stores/mailStore';
+import { useSuiteStore } from '../../stores/suiteStore';
+import { useCalendarStore } from '../../stores/calendarStore';
+import { useContactsStore } from '../../stores/contactsStore';
+import { useTheme } from '../../composables/useTheme';
+import { useI18n } from '../../i18n';
+import { getAttachmentDownloadUrl } from '../../services/mailApi';
+import type { MailAddress } from '../../types/mail';
+
+const props = defineProps<{
+  showMobileBack?: boolean;
+}>();
+
+const emit = defineEmits<{
+  (e: 'mobile-back'): void;
+}>();
+
+const store = useMailStore();
+const suiteStore = useSuiteStore();
+const calendarStore = useCalendarStore();
+const contactsStore = useContactsStore();
+const { currentTheme } = useTheme();
+const { dateLocale, L } = useI18n();
+
+const preferPlainText = ref(false);
+const allowRemoteImages = ref(true);
+const inviteCalendarId = ref('');
+const isAddingInvite = ref(false);
+const addedInviteToCalendar = ref(false);
+
+const msg = computed(() => store.activeMessageDetail);
+const hasActiveMessage = computed(() => Boolean(msg.value || store.activeMessageId));
+const isLightPaper = computed(() => store.readerThemeMode === 'LIGHT_PAPER');
+
+watch(
+  () => msg.value?.id,
+  () => {
+    preferPlainText.value = false;
+    addedInviteToCalendar.value = false;
+    if (!inviteCalendarId.value && calendarStore.defaultWritableCalendar) {
+      inviteCalendarId.value = calendarStore.defaultWritableCalendar.id;
+    }
+  }
+);
+
+watch(
+  () => calendarStore.defaultWritableCalendar?.id,
+  (calId) => {
+    if (calId && !inviteCalendarId.value) {
+      inviteCalendarId.value = calId;
+    }
+  },
+  { immediate: true }
+);
+
+const primarySender = computed(() => msg.value?.from?.[0] || null);
+const senderAlreadyInContacts = computed(() => {
+  if (!primarySender.value?.address) return true;
+  return contactsStore.hasContactWithEmail(primarySender.value.address);
+});
+
+const senderExistingContact = computed(() => {
+  if (!primarySender.value?.address) return null;
+  return contactsStore.findContactByEmail(primarySender.value.address);
+});
+
+const senderNameMatchContact = computed(() => {
+  if (senderExistingContact.value || !primarySender.value?.name) return null;
+  return contactsStore.findBestWritableNameMatch(primarySender.value.name);
+});
+
+const senderEmailImageCandidates = computed<string[]>(() => {
+  const atts = msg.value?.attachments || [];
+  const results: string[] = [];
+  const seen = new Set<string>();
+  for (const att of atts) {
+    if (!att.contentBase64) continue;
+    if (!/^image\/(jpeg|jpg|png|webp|gif)$/i.test(att.contentType || '')) continue;
+    // Ignorér 1×1 tracking pixels eller kæmpe råfiler
+    if (att.size > 0 && (att.size < 1500 || att.size > 3 * 1024 * 1024)) continue;
+    const mime = (att.contentType || 'image/jpeg').split(';')[0].trim().toLowerCase();
+    const dataUrl = `data:${mime};base64,${att.contentBase64}`;
+    if (seen.has(dataUrl)) continue;
+    seen.add(dataUrl);
+    results.push(dataUrl);
+    if (results.length >= 6) break;
+  }
+  return results;
+});
+
+const inviteConflicts = computed(() => {
+  const invite = msg.value?.calendarInvite;
+  if (!invite?.start) return [];
+  return calendarStore.findConflictingEvents(invite.start, invite.end);
+});
+
+function formatIcsDateLabel(raw?: string): string {
+  if (!raw) return '';
+  const compact = raw.trim().match(/^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?$/);
+  let dt: Date;
+  if (compact) {
+    const [, y, m, d, hh, mm, ss, z] = compact;
+    dt = hh
+      ? new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}${z || ''}`)
+      : new Date(`${y}-${m}-${d}T00:00:00`);
+  } else {
+    dt = new Date(raw);
+  }
+  if (Number.isNaN(dt.getTime())) return raw;
+  return dt.toLocaleString(dateLocale.value, {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+async function addInviteToCalendar() {
+  const rawIcs = msg.value?.calendarInvite?.rawIcs;
+  if (!rawIcs) return;
+  const targetCal =
+    inviteCalendarId.value || calendarStore.defaultWritableCalendar?.id || '';
+  if (!targetCal) {
+    suiteStore.notify(
+      L('Ingen skrivbar kalender', 'No writable calendar'),
+      L('Åbn Kalender og vælg eller opret en skrivbar kalender først.', 'Open Calendar and select or create a writable calendar first.'),
+      'warning'
+    );
+    return;
+  }
+
+  isAddingInvite.value = true;
+  try {
+    await calendarStore.importIcsFile(targetCal, rawIcs);
+    addedInviteToCalendar.value = true;
+    void calendarStore.syncWithServer(true);
+  } catch (err: any) {
+    suiteStore.notify(
+      L('Kunne ikke tilføje invitation', 'Could not add invitation'),
+      err?.message || L('Fejl ved import af .ics til CalDAV.', 'Error importing .ics to CalDAV.'),
+      'error'
+    );
+  } finally {
+    isAddingInvite.value = false;
+  }
+}
+
+function parseCssRgb(colorStr: string): { r: number; g: number; b: number } | null {
+  const c = colorStr.trim().toLowerCase();
+  if (c === 'black' || c === '#000' || c === '#000000' || c === 'windowtext') {
+    return { r: 0, g: 0, b: 0 };
+  }
+  if (c === 'white' || c === '#fff' || c === '#ffffff') {
+    return { r: 255, g: 255, b: 255 };
+  }
+  const hex6 = c.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+  if (hex6) {
+    return {
+      r: parseInt(hex6[1], 16),
+      g: parseInt(hex6[2], 16),
+      b: parseInt(hex6[3], 16)
+    };
+  }
+  const hex3 = c.match(/^#([0-9a-f])([0-9a-f])([0-9a-f])$/i);
+  if (hex3) {
+    return {
+      r: parseInt(hex3[1] + hex3[1], 16),
+      g: parseInt(hex3[2] + hex3[2], 16),
+      b: parseInt(hex3[3] + hex3[3], 16)
+    };
+  }
+  const rgbMatch = c.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+  if (rgbMatch) {
+    return {
+      r: Number(rgbMatch[1]),
+      g: Number(rgbMatch[2]),
+      b: Number(rgbMatch[3])
+    };
+  }
+  return null;
+}
+
+function getLuminance(rgb: { r: number; g: number; b: number }): number {
+  return (0.299 * rgb.r + 0.587 * rgb.g + 0.114 * rgb.b) / 255;
+}
+
+function applySmartDarkModeContrastFix(cleanHtml: string, blockExternalImgs: boolean): string {
+  if (typeof DOMParser === 'undefined') return cleanHtml;
+
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(`<div>${cleanHtml}</div>`, 'text/html');
+  const root = doc.body.firstElementChild as HTMLElement | null;
+  if (!root) return cleanHtml;
+
+  const hasLightAncestorBg = (el: HTMLElement | null): boolean => {
+    let curr: HTMLElement | null = el;
+    while (curr && curr !== root) {
+      const bgStyle = curr.style?.backgroundColor || curr.getAttribute('bgcolor') || '';
+      if (bgStyle && bgStyle !== 'transparent' && bgStyle !== 'inherit') {
+        const rgb = parseCssRgb(bgStyle);
+        if (rgb && getLuminance(rgb) > 0.48) {
+          return true;
+        }
+      }
+      curr = curr.parentElement;
+    }
+    return false;
+  };
+
+  const allElements = root.querySelectorAll('*');
+  allElements.forEach((node) => {
+    const el = node as HTMLElement;
+
+    if (blockExternalImgs && el.tagName === 'IMG') {
+      const src = el.getAttribute('src') || '';
+      if (/^https?:\/\//i.test(src)) {
+        el.removeAttribute('src');
+        el.setAttribute('alt', L('[Eksternt billede blokeret]', '[External image blocked]'));
+      }
+    }
+
+    if (!isLightPaper.value) {
+      const inlineColor = el.style?.color || el.getAttribute('color') || '';
+      if (inlineColor) {
+        const rgb = parseCssRgb(inlineColor);
+        if (rgb && getLuminance(rgb) < 0.38 && !hasLightAncestorBg(el)) {
+          if (el.style?.color) {
+            el.style.color = '#f1f5f9';
+          }
+          if (el.hasAttribute('color')) {
+            el.setAttribute('color', '#f1f5f9');
+          }
+        }
+      }
+    }
+
+    if (el.tagName === 'A' && el.getAttribute('href')) {
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener noreferrer');
+    }
+  });
+
+  return root.innerHTML;
+}
+
+const hasRemoteImages = computed(() => {
+  if (!msg.value?.htmlBody) return false;
+  return /<img[^>]+src=["']https?:\/\//i.test(msg.value.htmlBody);
+});
+
+const processedHtml = computed(() => {
+  if (!msg.value?.htmlBody) return '';
+  const clean = DOMPurify.sanitize(msg.value.htmlBody, {
+    USE_PROFILES: { html: true },
+    ADD_ATTR: ['target', 'rel'],
+    FORBID_TAGS: ['script', 'iframe', 'object', 'embed', 'form']
+  });
+  return applySmartDarkModeContrastFix(clean, !allowRemoteImages.value);
+});
+
+const downloadableAttachments = computed(() => {
+  if (!msg.value?.attachments) return [];
+  return msg.value.attachments.filter((a) => !a.isInline);
+});
+
+const imageAttachments = computed(() =>
+  downloadableAttachments.value.filter((a) =>
+    a.contentType.toLowerCase().startsWith('image/')
+  )
+);
+
+function toggleReaderTheme() {
+  store.setReaderThemeMode(isLightPaper.value ? 'SMART_DARK' : 'LIGHT_PAPER');
+}
+
+function formatAddressList(list?: MailAddress[]): string {
+  if (!list || list.length === 0) return '';
+  return list
+    .map((a) => (a.name ? `${a.name} <${a.address}>` : a.address))
+    .join(', ');
+}
+
+function formatFullDateTime(iso: string): string {
+  const dt = new Date(iso);
+  return dt.toLocaleString(dateLocale.value, {
+    weekday: 'short',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function formatBytes(bytes: number): string {
+  if (!bytes || bytes < 1024) return `${bytes || 0} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(1)} KB`;
+  return `${(kb / 1024).toFixed(1)} MB`;
+}
+
+function downloadIcsInvite() {
+  if (!msg.value?.calendarInvite?.rawIcs) return;
+  const blob = new Blob([msg.value.calendarInvite.rawIcs], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${(msg.value.calendarInvite.summary || 'invitation').replace(/[^a-z0-9-_]/gi, '_')}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+</script>
+
+<template>
+  <main
+    class="flex-1 flex flex-col min-w-0 h-full overflow-hidden transition-all duration-300"
+    :class="
+      currentTheme.wallpaper
+        ? hasActiveMessage
+          ? 'rounded-2xl border backdrop-blur-lg shadow-xl'
+          : 'bg-transparent'
+        : 'bg-slate-950'
+    "
+    :style="
+      currentTheme.wallpaper && hasActiveMessage
+        ? { backgroundColor: currentTheme.gridBg, borderColor: currentTheme.border }
+        : undefined
+    "
+  >
+    <!-- Når ingen e-mail er åbnet (viser ren baggrund ved tema med baggrundsbillede) -->
+    <div
+      v-if="!msg"
+      class="flex-1 flex flex-col items-center justify-center p-8 text-center select-none"
+    >
+      <div
+        v-if="store.isLoadingMessage && store.activeMessageId"
+        class="px-4 py-2 rounded-xl bg-black/35 border border-white/10 text-xs text-slate-300 backdrop-blur-md"
+      >
+        {{ L('Indlæser e-mail...', 'Loading email...') }}
+      </div>
+      <template v-else-if="!currentTheme.wallpaper">
+        <div class="w-14 h-14 rounded-2xl bg-slate-900/80 border border-white/10 flex items-center justify-center text-slate-500 mb-3">
+          <Mail class="w-7 h-7" />
+        </div>
+        <h3 class="text-sm font-bold text-slate-200">{{ L('Vælg en e-mail for at læse den', 'Select an email to read it') }}</h3>
+        <p class="text-xs text-slate-400 mt-1 max-w-sm">
+          {{ L('Brug piletasterne', 'Use arrow keys') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↑</kbd> / <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">↓</kbd> {{ L('til at bladre, eller tryk', 'to browse, or press') }} <kbd class="px-1.5 py-0.5 bg-black/40 border border-white/15 rounded text-slate-200">Alt+N</kbd> {{ L('for at skrive en ny e-mail.', 'to compose a new email.') }}
+        </p>
+      </template>
+    </div>
+
+    <!-- Når en e-mail er valgt -->
+    <template v-else>
+      <div
+        class="h-11 px-2.5 sm:px-4 border-b flex items-center justify-between gap-2 shrink-0 select-none overflow-x-auto"
+        :class="currentTheme.wallpaper ? 'bg-black/25 border-white/10' : 'bg-slate-900/80 border-slate-800'"
+      >
+        <div class="flex items-center gap-1.5">
+          <button
+            v-if="props.showMobileBack"
+            type="button"
+            class="flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 text-xs font-semibold shrink-0 transition"
+            @click="emit('mobile-back')"
+          >
+            <ChevronLeft class="w-4 h-4" />
+            <span>{{ L('Tilbage', 'Back') }}</span>
+          </button>
+
+          <button
+            v-if="store.isDraftMessage(msg)"
+            type="button"
+            class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold shadow transition"
+            :title="L('Fortsæt med at skrive på denne kladde', 'Continue editing this draft')"
+            @click="store.editDraftMessage(msg)"
+          >
+            <Pencil class="w-3.5 h-3.5" />
+            <span>{{ L('Redigér kladde', 'Edit draft') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold transition"
+            :class="
+              store.isDraftMessage(msg)
+                ? 'bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium'
+                : 'dav-theme-btn'
+            "
+            :title="L('Besvar', 'Reply')"
+            @click="store.openComposeModal('REPLY', msg)"
+          >
+            <Reply class="w-3.5 h-3.5" />
+            <span>{{ L('Besvar', 'Reply') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+            :title="L('Besvar alle', 'Reply all')"
+            @click="store.openComposeModal('REPLY_ALL', msg)"
+          >
+            <ReplyAll class="w-3.5 h-3.5 text-blue-400" />
+            <span class="hidden sm:inline">{{ L('Besvar alle', 'Reply all') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+            :title="L('Videresend', 'Forward')"
+            @click="store.openComposeModal('FORWARD', msg)"
+          >
+            <Forward class="w-3.5 h-3.5 text-emerald-400" />
+            <span class="hidden sm:inline">{{ L('Videresend', 'Forward') }}</span>
+          </button>
+
+          <div class="h-4 w-px bg-slate-800 mx-0.5 hidden md:block"></div>
+
+          <!-- Opret kalenderaftale direkte fra e-mail -->
+          <button
+            v-if="suiteStore.isAnyModuleEnabled('calendar')"
+            type="button"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+            :title="L('Opret en kalenderaftale ud fra denne e-mail', 'Create a calendar event from this email')"
+            @click="suiteStore.createEventFromMail(msg)"
+          >
+            <CalendarPlus class="w-3.5 h-3.5 text-sky-400" />
+            <span class="hidden xl:inline">{{ L('Opret aftale', 'Create event') }}</span>
+          </button>
+
+          <button
+            type="button"
+            class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium transition"
+            :title="L('Opret Sieve-filterregel på mailserveren ud fra denne afsender', 'Create Sieve filter rule on the mail server from this sender')"
+            @click="store.openSieveModal(msg)"
+          >
+            <Filter class="w-3.5 h-3.5 text-purple-400" />
+            <span class="hidden lg:inline">{{ L('Opret filter', 'Create filter') }}</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition"
+            :class="isLightPaper
+              ? 'bg-amber-500/15 border-amber-500/40 text-amber-200'
+              : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'"
+            :title="isLightPaper ? L('Aktiv: Lys papir-baggrund (Klik for Smart Dark Mode)', 'Active: Light paper background (Click for Smart Dark Mode)') : L('Aktiv: Smart Dark Mode med auto-kontrast (Klik for Lys papir-baggrund)', 'Active: Smart Dark Mode with auto-contrast (Click for Light paper background)')"
+            @click="toggleReaderTheme"
+          >
+            <Sun v-if="isLightPaper" class="w-3.5 h-3.5 text-amber-300" />
+            <Moon v-else class="w-3.5 h-3.5 text-blue-400" />
+            <span class="hidden xl:inline">{{ isLightPaper ? L('Lys baggrund', 'Light paper') : 'Smart Dark' }}</span>
+          </button>
+
+          <button
+            v-if="msg.htmlBody"
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+            :title="preferPlainText ? L('Vis formateret HTML', 'Show formatted HTML') : L('Vis kun rå tekst', 'Show plain text only')"
+            @click="preferPlainText = !preferPlainText"
+          >
+            <FileCode class="w-3.5 h-3.5" :class="preferPlainText ? 'text-amber-400' : 'text-slate-400'" />
+          </button>
+
+          <button
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+            :title="L('Kopiér til udklipsholder (Ctrl+C)', 'Copy to clipboard (Ctrl+C)')"
+            @click="store.copyOrCutSelection('COPY', [msg])"
+          >
+            <Copy class="w-3.5 h-3.5 text-emerald-400" />
+          </button>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+            :title="L('Klip til udklipsholder (Ctrl+X)', 'Cut to clipboard (Ctrl+X)')"
+            @click="store.copyOrCutSelection('CUT', [msg])"
+          >
+            <Scissors class="w-3.5 h-3.5 text-amber-400" />
+          </button>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+            :title="msg.seen ? L('Markér som ulæst', 'Mark as unread') : L('Markér som læst', 'Mark as read')"
+            @click="store.toggleSeenForMessages([msg])"
+          >
+            <MailOpen class="w-3.5 h-3.5 text-blue-400" />
+          </button>
+          <button
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 transition"
+            :title="L('Stjernemarkér', 'Star message')"
+            @click="store.toggleFlaggedForMessages([msg])"
+          >
+            <Star
+              class="w-3.5 h-3.5"
+              :class="msg.flagged ? 'fill-amber-400 text-amber-400' : ''"
+            />
+          </button>
+          <button
+            type="button"
+            class="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border text-xs font-medium transition"
+            :class="store.activeFolder?.specialUse === 'junk'
+              ? 'bg-emerald-500/15 hover:bg-emerald-500/25 border-emerald-500/40 text-emerald-300'
+              : 'bg-slate-800 hover:bg-orange-500/20 border-slate-700 hover:border-orange-500/40 text-slate-200 hover:text-orange-300'"
+            :title="store.activeFolder?.specialUse === 'junk'
+              ? L('Markér som Ikke-spam (flyt til Indbakke og træn spamfilteret)', 'Mark as Not spam (move to Inbox and train spam filter)')
+              : L('Markér som Spam (flyt til Spam-mappen så spamfilteret lærer af det)', 'Mark as Spam (move to Spam folder to train spam filter)')"
+            @click="store.markMessagesAsSpam([msg])"
+          >
+            <ShieldCheck v-if="store.activeFolder?.specialUse === 'junk'" class="w-3.5 h-3.5 text-emerald-400" />
+            <ShieldAlert v-else class="w-3.5 h-3.5 text-orange-400" />
+            <span class="hidden lg:inline">
+              {{ store.activeFolder?.specialUse === 'junk' ? L('Ikke spam', 'Not spam') : 'Spam' }}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-rose-500/20 border border-slate-700 hover:border-rose-500/40 text-slate-300 hover:text-rose-300 transition"
+            :title="L('Flyt til papirkurv (Del) • Hold Shift for permanent sletning (Shift+Del)', 'Move to Trash (Del) • Hold Shift to delete permanently (Shift+Del)')"
+            @click="store.deleteSelectedMessages([msg], $event.shiftKey)"
+          >
+            <Trash2 class="w-3.5 h-3.5" />
+          </button>
+
+          <button
+            v-if="!props.showMobileBack"
+            type="button"
+            class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition"
+            :title="L('Luk læserude (Esc)', 'Close reading pane (Esc)')"
+            @click="store.clearActiveMessage()"
+          >
+            <X class="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      <!-- Besked-hoved -->
+      <div class="px-5 py-3.5 bg-slate-900/40 border-b border-slate-800 space-y-2 shrink-0">
+        <div class="flex items-start justify-between gap-4">
+          <h1 class="text-base sm:text-lg font-bold text-slate-100 leading-snug break-words">
+            {{ msg.subject }}
+          </h1>
+          <span class="text-xs text-slate-400 whitespace-nowrap shrink-0">
+            {{ formatFullDateTime(msg.date) }}
+          </span>
+        </div>
+
+        <div class="space-y-1 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Fra:', 'From:') }}</span>
+            <span class="text-slate-100 font-semibold break-all">
+              {{ formatAddressList(msg.from) }}
+            </span>
+            <template v-if="primarySender?.address && suiteStore.isAnyModuleEnabled('contacts') && !senderAlreadyInContacts">
+              <button
+                v-if="senderNameMatchContact"
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/45 text-blue-200 text-[10.5px] font-semibold transition"
+                :title="L(`Tilføj e-mailen og evt. foto til eksisterende kontakt '${senderNameMatchContact.fullName}'`, `Add email and optional photo to existing contact '${senderNameMatchContact.fullName}'`)"
+                @click="
+                  suiteStore.mergeSenderIntoContact(
+                    senderNameMatchContact,
+                    primarySender.name,
+                    primarySender.address,
+                    senderEmailImageCandidates
+                  )
+                "
+              >
+                <UserPlus class="w-3 h-3" />
+                <span>{{ L('Flet med', 'Merge with') }} {{ senderNameMatchContact.fullName }}</span>
+              </button>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-300 text-[10.5px] font-semibold transition"
+                :title="
+                  senderNameMatchContact
+                    ? L('Opret som ny kontakt eller vælg en anden kontakt at flette med', 'Create as a new contact or choose another contact to merge with')
+                    : L('Gem som ny kontakt eller tilføj til eksisterende kontakt i CardDAV', 'Save as new contact or merge into an existing CardDAV contact')
+                "
+                @click="
+                  suiteStore.saveSenderAsContact(
+                    primarySender.name,
+                    primarySender.address,
+                    senderEmailImageCandidates
+                  )
+                "
+              >
+                <UserPlus class="w-3 h-3" />
+                <span>{{ senderNameMatchContact ? L('Ny / anden kontakt', 'New / other contact') : L('Gem / Flet i kontakter', 'Save / Merge contact') }}</span>
+              </button>
+            </template>
+          </div>
+          <div
+            v-if="(msg.to && msg.to.length > 0) || !msg.cc || msg.cc.length === 0"
+            class="flex items-baseline gap-2"
+          >
+            <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Til:', 'To:') }}</span>
+            <span class="text-slate-300 break-all">
+              {{
+                msg.to && msg.to.length > 0
+                  ? formatAddressList(msg.to)
+                  : L('(Skjulte modtagere)', '(Undisclosed recipients)')
+              }}
+            </span>
+          </div>
+          <div v-if="msg.cc && msg.cc.length > 0" class="flex items-baseline gap-2">
+            <span class="text-slate-500 font-medium w-10 shrink-0">{{ L('Kopi:', 'Cc:') }}</span>
+            <span class="text-slate-400 break-all">
+              {{ formatAddressList(msg.cc) }}
+            </span>
+          </div>
+          <div v-if="msg.bcc && msg.bcc.length > 0" class="flex items-baseline gap-2">
+            <span class="text-slate-500 font-medium w-10 shrink-0">Bcc:</span>
+            <span class="text-slate-400 break-all">
+              {{ formatAddressList(msg.bcc) }}
+            </span>
+          </div>
+        </div>
+
+        <!-- Kladde-handlingsbjælke -->
+        <div
+          v-if="store.isDraftMessage(msg)"
+          class="px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 flex flex-wrap items-center justify-between gap-2 text-xs"
+        >
+          <span class="flex items-center gap-2 text-amber-200 font-medium">
+            <Pencil class="w-3.5 h-3.5 text-amber-300 shrink-0" />
+            <span>{{ L('Dette er en gemt kladde — du kan fortsætte med at redigere og sende den.', 'This is a saved draft — you can continue editing and sending it.') }}</span>
+          </span>
+          <div class="flex items-center gap-1.5">
+            <button
+              type="button"
+              class="px-3 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-[11px] transition"
+              @click="store.editDraftMessage(msg)"
+            >
+              {{ L('Fortsæt redigering', 'Continue editing') }}
+            </button>
+            <button
+              type="button"
+              class="px-2.5 py-1 rounded-lg bg-black/25 hover:bg-rose-500/25 border border-white/15 hover:border-rose-400/40 text-slate-200 hover:text-rose-200 font-medium text-[11px] transition"
+              @click="store.deleteSelectedMessages([msg], $event.shiftKey)"
+            >
+              {{ L('Kassér', 'Discard') }}
+            </button>
+          </div>
+        </div>
+
+        <!-- Eksterne billeder kontrolbjælke -->
+        <div
+          v-if="hasRemoteImages && !preferPlainText"
+          class="px-3 py-1.5 rounded-lg bg-slate-900 border border-slate-800 flex items-center justify-between gap-2 text-[11px]"
+        >
+          <span class="flex items-center gap-1.5 text-slate-400">
+            <ShieldAlert class="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <span>{{ allowRemoteImages ? L('Eksterne billeder vises i denne e-mail', 'External images are shown in this email') : L('Eksterne billeder er skjult mod tracking', 'External images are hidden for tracking protection') }}</span>
+          </span>
+          <button
+            type="button"
+            class="text-blue-400 hover:text-blue-300 font-semibold"
+            @click="allowRemoteImages = !allowRemoteImages"
+          >
+            {{ allowRemoteImages ? L('Skjul eksterne billeder', 'Hide external images') : L('Vis eksterne billeder', 'Show external images') }}
+          </button>
+        </div>
+
+        <!-- Kalender-invitation (.ics) med direkte CalDAV konflikt-tjek & 1-kliks import -->
+        <div
+          v-if="msg.calendarInvite"
+          class="p-3 rounded-xl bg-blue-600/15 border border-blue-500/40 flex flex-wrap items-center justify-between gap-3"
+        >
+          <div class="flex items-start gap-2.5 min-w-0 flex-1">
+            <div class="w-8 h-8 rounded-lg bg-blue-600/30 flex items-center justify-center text-blue-300 shrink-0 mt-0.5">
+              <Calendar class="w-4 h-4" />
+            </div>
+            <div class="min-w-0 space-y-0.5">
+              <div class="text-xs font-bold text-slate-100 truncate">
+                📅 {{ L('Kalenderinvitation:', 'Calendar invitation:') }} {{ msg.calendarInvite.summary }}
+              </div>
+              <div class="text-[11px] text-blue-200 truncate">
+                <span v-if="msg.calendarInvite.start">{{ formatIcsDateLabel(msg.calendarInvite.start) }} • </span>
+                <span v-if="msg.calendarInvite.location">{{ msg.calendarInvite.location }} • </span>
+                <span v-if="msg.calendarInvite.organizer">{{ L('Arrangør:', 'Organizer:') }} {{ msg.calendarInvite.organizer }}</span>
+              </div>
+              <div
+                v-if="suiteStore.isAnyModuleEnabled('calendar') && msg.calendarInvite.start"
+                class="pt-0.5"
+              >
+                <span
+                  v-if="inviteConflicts.length > 0"
+                  class="inline-flex items-center gap-1 text-[10.5px] font-semibold text-amber-300"
+                >
+                  <AlertTriangle class="w-3 h-3 shrink-0" />
+                  {{ L(`Konflikt med ${inviteConflicts.length} aftale(r): "${inviteConflicts[0].title}"`, `Conflicts with ${inviteConflicts.length} event(s): "${inviteConflicts[0].title}"`) }}
+                </span>
+                <span
+                  v-else
+                  class="inline-flex items-center gap-1 text-[10.5px] font-medium text-emerald-300"
+                >
+                  <CheckCircle2 class="w-3 h-3 shrink-0" />
+                  {{ L('Tidspunktet er ledigt i din kalender', 'Time slot is free in your calendar') }}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <template v-if="suiteStore.isAnyModuleEnabled('calendar') && calendarStore.writableCalendars.length > 0">
+              <select
+                v-if="calendarStore.writableCalendars.length > 1 && !addedInviteToCalendar"
+                v-model="inviteCalendarId"
+                class="px-2 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-200 focus:outline-none"
+              >
+                <option
+                  v-for="cal in calendarStore.writableCalendars"
+                  :key="cal.id"
+                  :value="cal.id"
+                >
+                  {{ cal.name }}
+                </option>
+              </select>
+
+              <button
+                v-if="!addedInviteToCalendar"
+                type="button"
+                :disabled="isAddingInvite"
+                class="px-3 py-1.5 rounded-lg dav-theme-btn text-xs font-semibold flex items-center gap-1.5 shadow transition disabled:opacity-50"
+                @click="addInviteToCalendar"
+              >
+                <CalendarPlus class="w-3.5 h-3.5" />
+                <span>{{ isAddingInvite ? L('Tilføjer...', 'Adding...') : L('Tilføj til kalender', 'Add to calendar') }}</span>
+              </button>
+
+              <button
+                v-else
+                type="button"
+                class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow transition"
+                @click="suiteStore.setActiveModule('calendar')"
+              >
+                <Calendar class="w-3.5 h-3.5" />
+                <span>{{ L('Åbn i Kalender', 'Open in Calendar') }}</span>
+              </button>
+            </template>
+
+            <button
+              type="button"
+              class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 transition"
+              :title="L('Download .ics fil', 'Download .ics file')"
+              @click="downloadIcsInvite"
+            >
+              <Download class="w-3.5 h-3.5 text-blue-400" />
+              <span>.ics</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Vedhæftede filer -->
+        <div
+          v-if="downloadableAttachments.length > 0"
+          class="pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2"
+        >
+          <span class="flex items-center gap-1 text-[11px] text-slate-400 font-medium">
+            <Paperclip class="w-3.5 h-3.5 text-blue-400" />
+            {{ L('Vedhæftninger', 'Attachments') }} ({{ downloadableAttachments.length }}):
+          </span>
+          <a
+            v-for="att in downloadableAttachments"
+            :key="att.id"
+            :href="getAttachmentDownloadUrl(msg.folder, msg.uid, att.id)"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 transition"
+          >
+            <Download class="w-3 h-3 text-blue-400" />
+            <span class="truncate max-w-[180px]">{{ att.filename }}</span>
+            <span class="text-[10px] text-slate-400">({{ formatBytes(att.size) }})</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- Brødtekst -->
+      <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4">
+        <div
+          v-if="store.isLoadingMessage"
+          class="text-xs text-slate-400 animate-pulse"
+        >
+          {{ L('Henter fuld besked fra IMAP-serveren...', 'Fetching full message from IMAP server...') }}
+        </div>
+
+        <div
+          v-if="msg.htmlBody && !preferPlainText"
+          class="mail-html-body rounded-xl p-5 text-sm leading-relaxed overflow-x-auto transition-colors"
+          :class="isLightPaper
+            ? 'bg-white text-slate-900 shadow-inner border border-slate-200'
+            : 'bg-slate-900/65 text-slate-100 border border-slate-800/90'"
+          v-html="processedHtml"
+        ></div>
+
+        <pre
+          v-else
+          class="whitespace-pre-wrap font-sans text-sm leading-relaxed rounded-xl p-5 transition-colors"
+          :class="isLightPaper
+            ? 'bg-white text-slate-900 shadow-inner border border-slate-200'
+            : 'bg-slate-900/50 text-slate-100 border border-slate-800/80'"
+        >{{ msg.textBody || L('(Tom besked)', '(Empty message)') }}</pre>
+
+        <div v-if="imageAttachments.length > 0" class="pt-3 border-t border-slate-800 space-y-2">
+          <div class="flex items-center gap-1.5 text-xs font-semibold text-slate-400">
+            <ImageIcon class="w-3.5 h-3.5 text-blue-400" />
+            <span>{{ L('Forhåndsvisning af vedhæftede billeder', 'Attached image previews') }}</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div
+              v-for="imgAtt in imageAttachments"
+              :key="imgAtt.id"
+              class="p-2 rounded-xl bg-slate-900 border border-slate-800 space-y-1.5"
+            >
+              <img
+                :src="getAttachmentDownloadUrl(msg.folder, msg.uid, imgAtt.id)"
+                :alt="imgAtt.filename"
+                class="rounded-lg max-h-64 w-auto mx-auto object-contain"
+              />
+              <div class="text-[11px] text-slate-400 text-center truncate">
+                {{ imgAtt.filename }}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+  </main>
+</template>
