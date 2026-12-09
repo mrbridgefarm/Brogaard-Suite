@@ -452,14 +452,23 @@ async function resolveAllowedTempAliasDomains(
   };
 }
 
-function generateRandomTempLocalPart(length = 10): string {
-  const alphabet = 'abcdefghijklmnopqrstuvwxyz0123456789';
-  const bytes = crypto.randomBytes(length);
+function generateReadableWord(syllables: number): string {
+  const consonants = 'bcdfghjklmnprstvwxz';
+  const vowels = 'aeiou';
   let out = '';
-  for (let i = 0; i < length; i++) {
-    out += alphabet[bytes[i] % alphabet.length];
+  for (let i = 0; i < syllables; i += 1) {
+    out += consonants[crypto.randomInt(consonants.length)];
+    out += vowels[crypto.randomInt(vowels.length)];
   }
   return out;
+}
+
+function generateReadableTempLocalPart(): string {
+  // Matcher Mailcows egen readable_random_string()-logik til midlertidige aliases (f.eks. kafeno.le, soreda.mi)
+  const firstSyllables = crypto.randomInt(2, 5); // 2-4 stavelser (4-8 tegn)
+  const minSecond = firstSyllables <= 2 ? 2 : 1; // samlet mindst 4 stavelser (8+ tegn)
+  const secondSyllables = crypto.randomInt(minSecond, 4); // 1-3 stavelser (2-6 tegn)
+  return `${generateReadableWord(firstSyllables)}.${generateReadableWord(secondSyllables)}`;
 }
 
 function buildManagedTempPrivateComment(
@@ -707,7 +716,15 @@ export async function createMailcowTempAlias(
     throw new Error('Ugyldigt eller ikke-tilladt domæne til midlertidigt alias.');
   }
 
-  const localPart = generateRandomTempLocalPart(10);
+  let localPart = generateReadableTempLocalPart();
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const candidateDisplay = `${localPart}@${targetDomain}`.toLowerCase();
+    const candidateStorage = `${localPart}@${storageDomain}`.toLowerCase();
+    if (!beforeSet.has(candidateDisplay) && !beforeSet.has(candidateStorage)) {
+      break;
+    }
+    localPart = generateReadableTempLocalPart();
+  }
   const storageAddress = `${localPart}@${storageDomain}`;
   const displayAddress = `${localPart}@${targetDomain}`;
   const expUnixSec = permanent ? 0 : Math.floor(Date.now() / 1000) + validityHours * 3600;
