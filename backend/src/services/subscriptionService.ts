@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import type { CalDavCredentials, CalendarInfoDTO } from './davClient.js';
 import { CalendarEventDTO, parseIcsToEvents, normalizeDanishText } from './icalMapper.js';
 
@@ -145,6 +147,62 @@ export function assertSafeExternalFeedUrl(rawUrl: string): URL {
   }
 
   return urlObj;
+}
+
+function isPrivateOrReservedIp(rawIp: string): boolean {
+  let ip = rawIp.trim().toLowerCase();
+  if (!ip) return true;
+  if (ip.startsWith('[') && ip.endsWith(']')) {
+    ip = ip.slice(1, -1);
+  }
+  const zoneIdx = ip.indexOf('%');
+  if (zoneIdx !== -1) {
+    ip = ip.slice(0, zoneIdx);
+  }
+  if (/^::ffff:/i.test(ip)) {
+    const mapped = ip.slice(7);
+    if (net.isIPv4(mapped)) {
+      ip = mapped;
+    }
+  }
+  if (net.isIPv4(ip)) {
+    const parts = ip.split('.').map(Number);
+    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
+    if (parts[0] >= 224) return true;
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    if (ip === '::1' || ip === '::') return true;
+    if (/^(fc|fd|fe[89ab]|ff)/i.test(ip)) return true;
+    return false;
+  }
+  return true;
+}
+
+async function assertSafeResolvedHost(urlObj: URL): Promise<void> {
+  const cleanHost = urlObj.hostname.trim().replace(/^\[|\]$/g, '');
+  if (!cleanHost) {
+    throw new Error('Ugyldig værtsadresse for kalender-abonnement.');
+  }
+  if (net.isIP(cleanHost) !== 0) {
+    if (isPrivateOrReservedIp(cleanHost)) {
+      throw new Error('Abonnements-URL må ikke pege på lokale eller interne IP-adresser.');
+    }
+    return;
+  }
+  const resolved = await dns.lookup(cleanHost, { all: true });
+  if (!resolved || resolved.length === 0) {
+    throw new Error('Kunne ikke slå domænet op for kalender-abonnement.');
+  }
+  for (const entry of resolved) {
+    if (isPrivateOrReservedIp(entry.address)) {
+      throw new Error('Abonnements-URL opløses til en lokal eller intern netværksadresse.');
+    }
+  }
 }
 
 function pad2(n: number): string {
@@ -293,6 +351,7 @@ async function fetchUrlWithSafeRedirects(startUrl: URL): Promise<{ res: Response
   let res: Response | null = null;
 
   for (let hop = 0; hop < 5; hop++) {
+    await assertSafeResolvedHost(currentUrlObj);
     res = await fetch(currentUrlObj.toString(), {
       method: 'GET',
       redirect: 'manual',

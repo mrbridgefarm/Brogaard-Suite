@@ -60,7 +60,14 @@ export function createSuiteApp(options?: { publicDir?: string }): Express {
   app.set('trust proxy', trustProxySetting);
 
   // Sikkerhedsheaders på alle HTTP-svar (OWASP best practices)
-  app.use((_req, res, next) => {
+  app.use((req, res, next) => {
+    const forwardedProto = String(req.headers['x-forwarded-proto'] || '')
+      .split(',')[0]
+      .trim()
+      .toLowerCase();
+    if (req.secure || forwardedProto === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY');
     res.setHeader('Referrer-Policy', 'no-referrer');

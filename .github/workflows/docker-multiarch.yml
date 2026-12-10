@@ -13,6 +13,8 @@ on:
       - '.env.example'
       - 'compose.example.yaml'
       - 'compose.yaml'
+  schedule:
+    - cron: '0 3 * * 0'
   workflow_dispatch:
     inputs:
       release_version:
@@ -86,6 +88,9 @@ jobs:
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#v}"
             SHOULD_PUBLISH="true"
+          elif [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            VERSION=""
+            SHOULD_PUBLISH="false"
           elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
             VERSION="$NEXT_VERSION"
             SHOULD_PUBLISH="true"
@@ -98,11 +103,24 @@ jobs:
             fi
             SHOULD_PUBLISH="$INPUT_PUBLISH"
           fi
-          TAG="v${VERSION}"
+          TAG="${VERSION:+v${VERSION}}"
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
-          echo "Resolved release version=${VERSION}, tag=${TAG}, publish=${SHOULD_PUBLISH}"
+          echo "Resolved release version=${VERSION:-none}, tag=${TAG:-none}, publish=${SHOULD_PUBLISH}"
+
+      - name: Run production npm audit (backend & frontend)
+        continue-on-error: true
+        shell: bash
+        run: |
+          for DIR in backend frontend; do
+            TMP_DIR="/tmp/audit-${DIR}"
+            rm -rf "$TMP_DIR"
+            mkdir -p "$TMP_DIR"
+            cp "${DIR}/package.json" "${TMP_DIR}/package.json"
+            echo "=== npm audit (${DIR}) ==="
+            (cd "$TMP_DIR" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null && npm audit --omit=dev --audit-level=high)
+          done
 
       - name: Set up QEMU (for ARM64 emulation)
         uses: docker/setup-qemu-action@v4
@@ -133,6 +151,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
