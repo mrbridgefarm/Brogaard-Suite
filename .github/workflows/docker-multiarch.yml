@@ -1,0 +1,238 @@
+name: Build Multi-Arch Docker Image (x86_64 & ARM64)
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths-ignore:
+      - 'README.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.env.example'
+      - 'compose.example.yaml'
+      - 'compose.yaml'
+  schedule:
+    - cron: '0 3 * * 0'
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: 'Optional version number without v (e.g. 1.0.2). Leave blank to auto-increment.'
+        required: false
+        default: ''
+      publish_release:
+        description: 'Publish as a GitHub Release'
+        required: false
+        type: boolean
+        default: true
+
+concurrency:
+  group: docker-multiarch
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  DOCKER_BUILD_NO_SUMMARY: 'true'
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+      actions: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Resolve release version
+        id: rel
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          INPUT_VERSION: ${{ inputs.release_version }}
+          INPUT_PUBLISH: ${{ inputs.publish_release }}
+          GITHUB_EVENT_NAME: ${{ github.event_name }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+        run: |
+          RELEASES_JSON="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName,isDraft 2>/dev/null || echo '[]')"
+          NEXT_VERSION="$(python3 -c '
+          import json, re, sys
+          with open("package.json", "r", encoding="utf-8") as f:
+              pkg_ver = str(json.load(f).get("version", "1.0.0"))
+          parts = [int(x) if x.isdigit() else 0 for x in pkg_ver.split(".")[:3]]
+          while len(parts) < 3:
+              parts.append(0)
+          base_maj, base_min, base_pat = parts
+          try:
+              releases = json.loads(sys.argv[1])
+          except Exception:
+              releases = []
+          max_pat = base_pat - 1
+          if isinstance(releases, list):
+              for rel in releases:
+                  if not isinstance(rel, dict) or rel.get("isDraft"):
+                      continue
+                  tag = str(rel.get("tagName", "")).strip()
+                  m = re.match(r"^v?\.?(\d+)\.(\d+)\.(\d+)", tag, re.I)
+                  if not m:
+                      continue
+                  maj, min_, pat = int(m.group(1)), int(m.group(2)), int(m.group(3))
+                  if maj == base_maj and min_ == base_min and pat >= max_pat:
+                      max_pat = pat
+          print(f"{base_maj}.{base_min}.{max_pat + 1}")
+          ' "$RELEASES_JSON")"
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            SHOULD_PUBLISH="true"
+          elif [ "$GITHUB_EVENT_NAME" = "schedule" ]; then
+            VERSION=""
+            SHOULD_PUBLISH="false"
+          elif [ "$GITHUB_EVENT_NAME" = "push" ]; then
+            VERSION="$NEXT_VERSION"
+            SHOULD_PUBLISH="true"
+          else
+            CLEAN_INPUT="${INPUT_VERSION#v}"
+            if [ -n "$CLEAN_INPUT" ]; then
+              VERSION="$CLEAN_INPUT"
+            else
+              VERSION="$NEXT_VERSION"
+            fi
+            SHOULD_PUBLISH="$INPUT_PUBLISH"
+          fi
+          TAG="${VERSION:+v${VERSION}}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "should_publish=${SHOULD_PUBLISH}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version=${VERSION:-none}, tag=${TAG:-none}, publish=${SHOULD_PUBLISH}"
+
+      - name: Run production npm audit (backend & frontend)
+        continue-on-error: true
+        shell: bash
+        run: |
+          for DIR in backend frontend; do
+            TMP_DIR="/tmp/audit-${DIR}"
+            rm -rf "$TMP_DIR"
+            mkdir -p "$TMP_DIR"
+            cp "${DIR}/package.json" "${TMP_DIR}/package.json"
+            echo "=== npm audit (${DIR}) ==="
+            (cd "$TMP_DIR" && npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null && npm audit --omit=dev --audit-level=high)
+          done
+
+      - name: Set up QEMU (for ARM64 emulation)
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' || steps.rel.outputs.should_publish == 'true' }}
+            type=raw,value=${{ steps.rel.outputs.version }},enable=${{ steps.rel.outputs.should_publish == 'true' }}
+
+      - name: Build and push Multi-Arch image (linux/amd64 + linux/arm64)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          pull: true
+          no-cache: ${{ github.event_name == 'schedule' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+
+      - name: Publish GitHub Release
+        if: steps.rel.outputs.should_publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --target "${{ github.sha }}" \
+              --title "Brogaard Suite $RELEASE_TAG" \
+              --generate-notes
+          fi
+
+      - name: Clean up old GitHub releases and tags
+        if: steps.rel.outputs.should_publish == 'true'
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          RELEASE_TAG: ${{ steps.rel.outputs.tag }}
+        run: |
+          OLD_RELS="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq ".[] | select(.tagName != \"${RELEASE_TAG}\") | .tagName" 2>/dev/null || true)"
+          for TAG in $OLD_RELS; do
+            gh release delete "$TAG" --repo "$GITHUB_REPOSITORY" --yes --cleanup-tag >/dev/null 2>&1 || true
+          done
+          OLD_TAGS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/tags?per_page=100" --jq ".[] | select(.name != \"${RELEASE_TAG}\") | .name" 2>/dev/null || true)"
+          for TAG in $OLD_TAGS; do
+            gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/tags/${TAG}" >/dev/null 2>&1 || true
+          done
+          echo "Release/tag cleanup complete (kept ${RELEASE_TAG})."
+
+      - name: Clean up old GHCR image versions
+        continue-on-error: true
+        uses: dataaxiom/ghcr-cleanup-action@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          packages: brogaard-suite
+          delete-untagged: true
+          delete-tags: '*'
+          exclude-tags: "latest, ${{ steps.rel.outputs.version || '*.*.*' }}"
+          dry-run: false
+
+      - name: Clean up Actions runs, artifacts, and caches
+        if: always()
+        continue-on-error: true
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          CURRENT_RUN_ID: ${{ github.run_id }}
+        run: |
+          RUN_IDS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/runs?per_page=100" --jq ".workflow_runs[] | select(.id != ${CURRENT_RUN_ID} and .status == \"completed\") | .id" 2>/dev/null || true)"
+          DELETED_RUNS=0
+          for ID in $RUN_IDS; do
+            if gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/runs/${ID}" >/dev/null 2>&1; then
+              DELETED_RUNS=$((DELETED_RUNS + 1))
+            fi
+          done
+
+          ARTIFACT_IDS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/artifacts?per_page=100" --jq '.artifacts[].id' 2>/dev/null || true)"
+          DELETED_ARTIFACTS=0
+          for ID in $ARTIFACT_IDS; do
+            if gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/artifacts/${ID}" >/dev/null 2>&1; then
+              DELETED_ARTIFACTS=$((DELETED_ARTIFACTS + 1))
+            fi
+          done
+
+          CACHE_IDS="$(gh api --paginate "repos/${GITHUB_REPOSITORY}/actions/caches?per_page=100" --jq '.actions_caches[].id' 2>/dev/null || true)"
+          DELETED_CACHES=0
+          for ID in $CACHE_IDS; do
+            if gh api --method DELETE "repos/${GITHUB_REPOSITORY}/actions/caches/${ID}" >/dev/null 2>&1; then
+              DELETED_CACHES=$((DELETED_CACHES + 1))
+            fi
+          done
+
+          echo "Actions cleanup complete: deleted ${DELETED_RUNS} run(s), ${DELETED_ARTIFACTS} artifact(s), ${DELETED_CACHES} cache(s)."
