@@ -158,7 +158,7 @@ In **Automatic** mode, each browser displays the active season or holiday based 
 | **North Sea Dusk** | — | Warm coastal sand dunes with amber horizon accents | — |
 | **Nordic Forest** | — | Pine woods in morning mist with emerald-teal accents | — |
 | **Arctic Night** | — | Mountain lake & subtle aurora over dark slate glass | — |
-| **80s Neon** | — | Synthwave & retro grid with cyan/magenta neon glass | — |
+| **Purple City** | — | Purple twilight city skyline & river lights with violet glass | — |
 | **3D Cyberpunk City** | — | Neon lights & futuristic skyline with electric cyan accents | — |
 | **Vice City Dusk** | — | 3D palms & neon sunset with rose-coral contrast | — |
 | **Dark 3D Glass** | — | Abstract 3D glass & light with indigo accents | — |

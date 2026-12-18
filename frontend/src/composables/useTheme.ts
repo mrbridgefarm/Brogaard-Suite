@@ -13,7 +13,7 @@ export type ThemeId =
   | 'vesterhavet'
   | 'nordic-forest'
   | 'arctic-night'
-  | 'neon-80s'
+  | 'purple-city'
   | 'cyberpunk-city'
   | 'vice-sunset'
   | 'dark-3d-glass'
@@ -293,23 +293,23 @@ export const THEMES: AppTheme[] = [
     appOverlay: 'rgba(5, 9, 18, 0.42)'
   },
   {
-    id: 'neon-80s',
-    name: "80'er Neon",
-    nameEn: '80s Neon',
-    subtitle: 'Synthwave & retro-gitter',
-    subtitleEn: 'Synthwave & retro grid',
-    wallpaper: '/themes/neon-80s.svg',
-    swatch: '#ec1c9c',
-    accent: '#e11d91',
-    accentHover: '#f43fb0',
+    id: 'purple-city',
+    name: 'Purple City',
+    nameEn: 'Purple City',
+    subtitle: 'Lilla skumringsby & flodlys',
+    subtitleEn: 'Purple twilight skyline & river lights',
+    wallpaper: '/themes/purple-city.jpg',
+    swatch: '#a855f7',
+    accent: '#9333ea',
+    accentHover: '#a855f7',
     accentText: '#ffffff',
-    accentSoft: 'rgba(236, 28, 156, 0.22)',
-    surface: 'rgba(13, 8, 28, 0.76)',
-    gridBg: 'rgba(9, 5, 22, 0.78)',
-    loginCard: 'rgba(14, 8, 30, 0.34)',
-    border: 'rgba(34, 211, 238, 0.28)',
-    loginOverlay: 'linear-gradient(180deg, rgba(8, 3, 22, 0.14) 0%, rgba(8, 3, 22, 0.34) 100%)',
-    appOverlay: 'rgba(7, 3, 20, 0.36)'
+    accentSoft: 'rgba(168, 85, 247, 0.22)',
+    surface: 'rgba(14, 10, 28, 0.76)',
+    gridBg: 'rgba(10, 7, 22, 0.78)',
+    loginCard: 'rgba(16, 11, 32, 0.34)',
+    border: 'rgba(192, 132, 252, 0.24)',
+    loginOverlay: 'linear-gradient(180deg, rgba(10, 6, 22, 0.14) 0%, rgba(10, 6, 22, 0.36) 100%)',
+    appOverlay: 'rgba(9, 6, 20, 0.38)'
   },
   {
     id: 'cyberpunk-city',
@@ -488,8 +488,9 @@ interface LastBrowserThemeRecord {
 
 function normalizeThemePref(raw: unknown): ThemePreference {
   if (raw === 'auto') return 'auto';
-  if (typeof raw === 'string' && THEMES.some((t) => t.id === raw)) {
-    return raw as ThemeId;
+  const migrated = raw === 'neon-80s' ? 'purple-city' : raw;
+  if (typeof migrated === 'string' && THEMES.some((t) => t.id === migrated)) {
+    return migrated as ThemeId;
   }
   return 'auto';
 }

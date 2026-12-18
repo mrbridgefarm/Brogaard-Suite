@@ -21,7 +21,7 @@ export const VALID_THEME_PREFS = new Set<string>([
   'vesterhavet',
   'nordic-forest',
   'arctic-night',
-  'neon-80s',
+  'purple-city',
   'cyberpunk-city',
   'vice-sunset',
   'dark-3d-glass',
@@ -48,8 +48,12 @@ function normalizeSendDelaySeconds(raw: unknown): 0 | 6 | 10 | undefined {
   return undefined;
 }
 
+function migrateThemeId(raw: string): string {
+  return raw === 'neon-80s' ? 'purple-city' : raw;
+}
+
 function normalizePrefsEntry(raw: any): UserSuitePrefs {
-  const rawTheme = typeof raw?.themeId === 'string' ? raw.themeId.trim() : '';
+  const rawTheme = migrateThemeId(typeof raw?.themeId === 'string' ? raw.themeId.trim() : '');
   const themeId = VALID_THEME_PREFS.has(rawTheme) ? rawTheme : 'auto';
   const animationsEnabled =
     typeof raw?.animationsEnabled === 'boolean' ? raw.animationsEnabled : undefined;
@@ -139,7 +143,7 @@ export function updateUserSuitePrefs(
   const next: UserSuitePrefs = { ...current };
 
   if (patch.themeId !== undefined) {
-    const clean = patch.themeId.trim();
+    const clean = migrateThemeId(patch.themeId.trim());
     if (VALID_THEME_PREFS.has(clean)) {
       next.themeId = clean;
     }
