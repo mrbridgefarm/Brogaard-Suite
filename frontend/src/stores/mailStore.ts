@@ -2,6 +2,7 @@ import { defineStore } from 'pinia';
 import { ref, computed, watch } from 'vue';
 import { db } from '../db/database';
 import { useSuiteStore } from './suiteStore';
+import { apiUpdateUserPreferences } from '../services/authApi';
 import { L, dateLocale } from '../i18n';
 import { sendNewMailNotification } from '../services/notifications';
 import type {
@@ -344,12 +345,25 @@ export const useMailStore = defineStore('mail', () => {
     savedSendDelay === '0' ? 0 : savedSendDelay === '10' ? 10 : 6
   );
 
+  function applyServerSendDelay(seconds?: number) {
+    const resolved: SendDelaySeconds = seconds === 0 ? 0 : seconds === 10 ? 10 : 6;
+    sendDelaySeconds.value = resolved;
+    try {
+      localStorage.setItem(SEND_DELAY_KEY, String(resolved));
+    } catch {
+      // Ignorér
+    }
+  }
+
   function setSendDelaySeconds(seconds: SendDelaySeconds) {
     sendDelaySeconds.value = seconds;
     try {
       localStorage.setItem(SEND_DELAY_KEY, String(seconds));
     } catch {
       // Ignorér
+    }
+    if (suiteStore.isAuthenticated) {
+      void apiUpdateUserPreferences({ sendDelaySeconds: seconds });
     }
   }
 
@@ -2819,6 +2833,7 @@ export const useMailStore = defineStore('mail', () => {
     toggleThreadView,
     threadViewEnabled,
     sendDelaySeconds,
+    applyServerSendDelay,
     setSendDelaySeconds,
     pendingUndoComposeRestore,
     queueSendMailWithUndo,

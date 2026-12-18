@@ -640,7 +640,12 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
     return;
   }
 
-  const patch: { themeId?: string; animationsEnabled?: boolean; glassTransparency?: number } = {};
+  const patch: {
+    themeId?: string;
+    animationsEnabled?: boolean;
+    glassTransparency?: number;
+    sendDelaySeconds?: 0 | 6 | 10;
+  } = {};
   if (req.body?.themeId !== undefined) {
     if (typeof req.body.themeId !== 'string' || !VALID_THEME_PREFS.has(req.body.themeId.trim())) {
       res.status(400).json({ ok: false, error: 'Ugyldigt temavalg.' });
@@ -660,6 +665,14 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
       return;
     }
     patch.glassTransparency = Math.min(100, Math.max(0, Math.round(req.body.glassTransparency)));
+  }
+  if (req.body?.sendDelaySeconds !== undefined) {
+    const d = req.body.sendDelaySeconds;
+    if (d !== 0 && d !== 6 && d !== 10) {
+      res.status(400).json({ ok: false, error: 'Ugyldig afsendelsesforsinkelse.' });
+      return;
+    }
+    patch.sendDelaySeconds = d;
   }
 
   const preferences = updateUserSuitePrefs(session.username, patch);

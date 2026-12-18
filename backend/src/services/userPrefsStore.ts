@@ -6,6 +6,7 @@ export interface UserSuitePrefs {
   themeId: string;
   animationsEnabled?: boolean;
   glassTransparency?: number;
+  sendDelaySeconds?: 0 | 6 | 10;
 }
 
 export const VALID_THEME_PREFS = new Set<string>([
@@ -42,16 +43,23 @@ function normalizeGlassTransparency(raw: unknown): number | undefined {
   return Math.min(100, Math.max(0, Math.round(raw)));
 }
 
+function normalizeSendDelaySeconds(raw: unknown): 0 | 6 | 10 | undefined {
+  if (raw === 0 || raw === 6 || raw === 10) return raw;
+  return undefined;
+}
+
 function normalizePrefsEntry(raw: any): UserSuitePrefs {
   const rawTheme = typeof raw?.themeId === 'string' ? raw.themeId.trim() : '';
   const themeId = VALID_THEME_PREFS.has(rawTheme) ? rawTheme : 'auto';
   const animationsEnabled =
     typeof raw?.animationsEnabled === 'boolean' ? raw.animationsEnabled : undefined;
   const glassTransparency = normalizeGlassTransparency(raw?.glassTransparency);
+  const sendDelaySeconds = normalizeSendDelaySeconds(raw?.sendDelaySeconds);
   return {
     themeId,
     ...(animationsEnabled !== undefined ? { animationsEnabled } : {}),
-    ...(glassTransparency !== undefined ? { glassTransparency } : {})
+    ...(glassTransparency !== undefined ? { glassTransparency } : {}),
+    ...(sendDelaySeconds !== undefined ? { sendDelaySeconds } : {})
   };
 }
 
@@ -61,7 +69,8 @@ function cloneAllPrefs(data: AllUserSuitePrefs): AllUserSuitePrefs {
     copy[k] = {
       themeId: v.themeId,
       ...(v.animationsEnabled !== undefined ? { animationsEnabled: v.animationsEnabled } : {}),
-      ...(v.glassTransparency !== undefined ? { glassTransparency: v.glassTransparency } : {})
+      ...(v.glassTransparency !== undefined ? { glassTransparency: v.glassTransparency } : {}),
+      ...(v.sendDelaySeconds !== undefined ? { sendDelaySeconds: v.sendDelaySeconds } : {})
     };
   }
   return copy;
@@ -115,7 +124,12 @@ export function getUserSuitePrefs(username: string): UserSuitePrefs {
 
 export function updateUserSuitePrefs(
   username: string,
-  patch: { themeId?: string; animationsEnabled?: boolean; glassTransparency?: number }
+  patch: {
+    themeId?: string;
+    animationsEnabled?: boolean;
+    glassTransparency?: number;
+    sendDelaySeconds?: number;
+  }
 ): UserSuitePrefs {
   const userKey = canonicalUserKey(username);
   if (!userKey) return { themeId: 'auto' };
@@ -136,6 +150,10 @@ export function updateUserSuitePrefs(
   const normalizedGlass = normalizeGlassTransparency(patch.glassTransparency);
   if (normalizedGlass !== undefined) {
     next.glassTransparency = normalizedGlass;
+  }
+  const normalizedDelay = normalizeSendDelaySeconds(patch.sendDelaySeconds);
+  if (normalizedDelay !== undefined) {
+    next.sendDelaySeconds = normalizedDelay;
   }
 
   all[userKey] = normalizePrefsEntry(next);

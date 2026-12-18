@@ -14,6 +14,7 @@ export interface UserSuitePreferences {
   themeId: string;
   animationsEnabled?: boolean;
   glassTransparency?: number;
+  sendDelaySeconds?: 0 | 6 | 10;
 }
 
 export interface SuiteSessionResponse {
@@ -162,6 +163,7 @@ export async function apiUpdateUserPreferences(patch: {
   themeId?: string;
   animationsEnabled?: boolean;
   glassTransparency?: number;
+  sendDelaySeconds?: 0 | 6 | 10;
 }): Promise<UserSuitePreferences | null> {
   try {
     const res = await fetch('/api/auth/preferences', {

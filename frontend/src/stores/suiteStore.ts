@@ -435,6 +435,7 @@ export const useSuiteStore = defineStore('suite', () => {
         isLoginModalOpen.value = false;
         applyCapabilities(sess.capabilities);
         syncUserThemeOnLogin(sess.username, sess.preferences);
+        mailStore.applyServerSendDelay(sess.preferences?.sendDelaySeconds);
         saveOfflineSessionMeta({
           username: sess.username,
           enabledModules: cfg.enabledModules,
@@ -563,6 +564,7 @@ export const useSuiteStore = defineStore('suite', () => {
     const mailStore = useMailStore();
     const calendarStore = useCalendarStore();
     const contactsStore = useContactsStore();
+    mailStore.applyServerSendDelay(res.preferences?.sendDelaySeconds);
 
     await Promise.all([
       enabledModules.value.includes('mail')

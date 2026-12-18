@@ -735,8 +735,8 @@ onBeforeUnmount(() => {
         <p class="text-[10.5px] text-slate-400 leading-relaxed px-0.5">
           {{
             L(
-              'Giver et kort vindue til at fortryde afsendelse af en mail, før den sendes til serveren.',
-              'Gives you a short window to undo sending an email before it is sent to the server.'
+              'Giver et kort vindue til at fortryde afsendelse af en mail, før den sendes. Gemmes på din konto på tværs af enheder.',
+              'Gives you a short window to undo sending an email before it is sent. Saved to your account across devices.'
             )
           }}
         </p>
