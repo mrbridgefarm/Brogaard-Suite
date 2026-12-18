@@ -21,6 +21,7 @@ import {
   sendCalendarInviteViaSmtp,
   saveDraftToImap
 } from '../services/mailClient.js';
+import { buildItipReplyIcs } from '../services/icalMapper.js';
 import {
   listScheduledMails,
   scheduleMail,
