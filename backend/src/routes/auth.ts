@@ -25,7 +25,11 @@ import {
 import {
   getUserSuitePrefs,
   updateUserSuitePrefs,
-  VALID_THEME_PREFS
+  saveUserCustomWallpaper,
+  readUserCustomWallpaper,
+  deleteUserCustomWallpaper,
+  VALID_THEME_PREFS,
+  type CustomThemeConfig
 } from '../services/userPrefsStore.js';
 import {
   isPasswordChangeEnabled,
@@ -645,6 +649,7 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
     animationsEnabled?: boolean;
     glassTransparency?: number;
     sendDelaySeconds?: 0 | 6 | 10;
+    customTheme?: Partial<Pick<CustomThemeConfig, 'accentColor' | 'surfaceColor' | 'borderColor'>>;
   } = {};
   if (req.body?.themeId !== undefined) {
     if (typeof req.body.themeId !== 'string' || !VALID_THEME_PREFS.has(req.body.themeId.trim())) {
@@ -674,8 +679,87 @@ authRouter.put('/preferences', (req: Request, res: Response) => {
     }
     patch.sendDelaySeconds = d;
   }
+  if (req.body?.customTheme !== undefined) {
+    const rawCustom = req.body.customTheme;
+    if (!rawCustom || typeof rawCustom !== 'object' || Array.isArray(rawCustom)) {
+      res.status(400).json({ ok: false, error: 'Ugyldigt brugerdefineret tema.' });
+      return;
+    }
+    const customPatch: Partial<Pick<CustomThemeConfig, 'accentColor' | 'surfaceColor' | 'borderColor'>> = {};
+    for (const field of ['accentColor', 'surfaceColor', 'borderColor'] as const) {
+      if (rawCustom[field] !== undefined) {
+        if (typeof rawCustom[field] !== 'string' || !/^#[0-9a-f]{6}$/i.test(rawCustom[field].trim())) {
+          res.status(400).json({ ok: false, error: `Ugyldig farvekode for ${field}.` });
+          return;
+        }
+        customPatch[field] = rawCustom[field].trim().toLowerCase();
+      }
+    }
+    patch.customTheme = customPatch;
+  }
 
   const preferences = updateUserSuitePrefs(session.username, patch);
+  res.json({ ok: true, preferences });
+});
+
+/**
+ * GET /api/auth/preferences/custom-wallpaper
+ * Serverer brugerens eget uploadede baggrundsbillede.
+ */
+authRouter.get('/preferences/custom-wallpaper', (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Kræver aktivt login.' });
+    return;
+  }
+  const found = readUserCustomWallpaper(session.username);
+  if (!found) {
+    res.status(404).json({ ok: false, error: 'Intet brugerdefineret baggrundsbillede fundet.' });
+    return;
+  }
+  res.setHeader('Content-Type', found.mime);
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader(
+    'Cache-Control',
+    req.query.v ? 'private, max-age=31536000, immutable' : 'private, no-cache'
+  );
+  res.send(found.buffer);
+});
+
+/**
+ * POST /api/auth/preferences/custom-wallpaper
+ * Gemmer et personligt baggrundsbillede (JPG/PNG/WebP) på brugerens konto.
+ */
+authRouter.post('/preferences/custom-wallpaper', (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Kræver aktivt login.' });
+    return;
+  }
+  const dataUrl = typeof req.body?.dataUrl === 'string' ? req.body.dataUrl : '';
+  const activate = req.body?.activate !== false;
+  try {
+    const preferences = saveUserCustomWallpaper(session.username, dataUrl, activate);
+    res.json({ ok: true, preferences });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke gemme baggrundsbillede.'
+    });
+  }
+});
+
+/**
+ * DELETE /api/auth/preferences/custom-wallpaper
+ * Fjerner brugerens eget baggrundsbillede (beholder brugerdefinerede farver).
+ */
+authRouter.delete('/preferences/custom-wallpaper', (req: Request, res: Response) => {
+  const session = getSessionFromCookie(req);
+  if (!session) {
+    res.status(401).json({ ok: false, error: 'Kræver aktivt login.' });
+    return;
+  }
+  const preferences = deleteUserCustomWallpaper(session.username);
   res.json({ ok: true, preferences });
 });
 

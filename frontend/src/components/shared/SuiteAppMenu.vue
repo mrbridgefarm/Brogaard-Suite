@@ -20,7 +20,11 @@ import {
   HardDrive,
   RefreshCw,
   Keyboard,
-  Send
+  Send,
+  Upload,
+  SlidersHorizontal,
+  RotateCcw,
+  Image as ImageIcon
 } from 'lucide-vue-next';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
 import { useMailStore, type SendDelaySeconds } from '../../stores/mailStore';
@@ -62,14 +66,87 @@ const {
   themePreference,
   seasonalTheme,
   currentTheme,
+  customTheme,
+  customThemeConfig,
   animationsEnabled,
   glassTransparency,
   setTheme,
   toggleAnimations,
   setGlassTransparency,
+  setCustomThemeColors,
+  resetCustomThemeColors,
+  uploadCustomWallpaper,
+  removeCustomWallpaper,
   getThemeName,
   getThemeSubtitle
 } = useTheme();
+const isCustomEditorOpen = ref(false);
+const isUploadingWallpaper = ref(false);
+const customWallpaperInput = ref<HTMLInputElement | null>(null);
+const customColorPresets = [
+  { id: 'violet', label: 'Lilla', accentColor: '#7c3aed', surfaceColor: '#0f172a', borderColor: '#a855f7' },
+  { id: 'ocean', label: 'Havblå', accentColor: '#0284c7', surfaceColor: '#091526', borderColor: '#38bdf8' },
+  { id: 'emerald', label: 'Smaragd', accentColor: '#059669', surfaceColor: '#071a16', borderColor: '#34d399' },
+  { id: 'rose', label: 'Rosa', accentColor: '#e11d48', surfaceColor: '#1a0c18', borderColor: '#fb7185' },
+  { id: 'amber', label: 'Rav', accentColor: '#d97706', surfaceColor: '#17110a', borderColor: '#fbbf24' }
+];
+function selectCustomThemeCard() {
+  chooseTheme('custom');
+  if (!customThemeConfig.value.wallpaperVersion) {
+    isCustomEditorOpen.value = true;
+  }
+}
+function triggerWallpaperPicker() {
+  customWallpaperInput.value?.click();
+}
+async function handleCustomWallpaperChange(e: Event) {
+  const input = e.target as HTMLInputElement;
+  const file = input.files?.[0];
+  input.value = '';
+  if (!file || isUploadingWallpaper.value) return;
+  isUploadingWallpaper.value = true;
+  try {
+    await uploadCustomWallpaper(file);
+    isCustomEditorOpen.value = true;
+    suiteStore.notify(
+      L('Baggrundsbillede gemt', 'Wallpaper saved'),
+      L('Dit brugerdefinerede tema er opdateret og synkroniseret.', 'Your custom theme has been updated and synced.'),
+      'success'
+    );
+  } catch (err: any) {
+    suiteStore.notify(
+      L('Kunne ikke uploade billede', 'Could not upload image'),
+      err?.message || L('Prøv et mindre JPG-, PNG- eller WebP-billede.', 'Try a smaller JPG, PNG, or WebP image.'),
+      'error'
+    );
+  } finally {
+    isUploadingWallpaper.value = false;
+  }
+}
+async function handleRemoveCustomWallpaper() {
+  if (isUploadingWallpaper.value) return;
+  isUploadingWallpaper.value = true;
+  try {
+    await removeCustomWallpaper();
+    suiteStore.notify(
+      L('Billede fjernet', 'Wallpaper removed'),
+      L('Dine brugerdefinerede farver er bevaret.', 'Your custom colors were kept.'),
+      'info'
+    );
+  } catch (err: any) {
+    suiteStore.notify(
+      L('Kunne ikke fjerne billede', 'Could not remove wallpaper'),
+      err?.message || L('Prøv igen.', 'Please try again.'),
+      'error'
+    );
+  } finally {
+    isUploadingWallpaper.value = false;
+  }
+}
+function onCustomColorInput(field: 'accentColor' | 'surfaceColor' | 'borderColor', e: Event) {
+  const val = (e.target as HTMLInputElement).value;
+  setCustomThemeColors({ [field]: val }, true);
+}
 const glassPresets = computed<Array<{ value: number; label: string }>>(() => [
   { value: 0, label: L('Tæt', 'Solid') },
   { value: 50, label: L('Standard', 'Default') },
@@ -90,7 +167,7 @@ const themeGroups = computed(() => [
   },
   {
     key: 'classic',
-    title: L('Klassiske & 3D Temaer', 'Classic & 3D Themes'),
+    title: L('Klassiske Temaer', 'Classic Themes'),
     items: classicThemes.value
   }
 ]);
@@ -112,6 +189,9 @@ function toggleMenu() {
     refreshNotificationPermissionState();
     void refreshWebPushStatus();
     isThemesOpen.value = typeof window !== 'undefined' && window.innerWidth >= 1024;
+    if (themePreference.value === 'custom') {
+      isCustomEditorOpen.value = true;
+    }
     if (suiteStore.isAnyModuleEnabled('mail') && suiteStore.isOnline) {
       void mailStore.refreshQuota(true);
     }
@@ -846,7 +926,7 @@ onBeforeUnmount(() => {
             </span>
           </span>
           <span class="flex items-center gap-1.5 shrink-0 text-[10.5px] text-slate-400">
-            <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10">{{ themes.length }}</span>
+            <span class="px-1.5 py-0.5 rounded bg-white/5 border border-white/10">{{ themes.length + 1 }}</span>
             <ChevronDown
               class="w-3.5 h-3.5 transition-transform duration-200"
               :class="{ 'rotate-180': isThemesOpen }"
@@ -1024,6 +1104,209 @@ onBeforeUnmount(() => {
                     Auto
                   </span>
                 </button>
+              </div>
+            </div>
+
+            <!-- Brugerdefineret Tema (Eget billede & egne farver på brugerniveau) -->
+            <div class="space-y-1.5 pt-1 border-t border-white/10">
+              <div class="px-1 text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                {{ L('Eget Tema', 'Custom Theme') }}
+              </div>
+
+              <div
+                class="w-full px-2 py-2 rounded-xl flex items-center justify-between gap-2 transition border"
+                :class="
+                  themePreference === 'custom'
+                    ? 'bg-white/10 border-white/20 text-white'
+                    : 'bg-white/[0.03] hover:bg-white/[0.07] border-white/10 text-slate-300'
+                "
+              >
+                <button
+                  type="button"
+                  class="flex items-center gap-2.5 min-w-0 flex-1 text-left"
+                  @click="selectCustomThemeCard()"
+                >
+                  <div
+                    class="w-10 h-7 rounded-md shrink-0 border border-white/15 bg-cover bg-center relative overflow-hidden flex items-center justify-center"
+                    :style="
+                      customTheme.wallpaper
+                        ? { backgroundImage: `url(${customTheme.wallpaper})` }
+                        : {
+                            background: `linear-gradient(135deg, ${customThemeConfig.surfaceColor} 0%, ${customThemeConfig.accentColor}66 100%)`
+                          }
+                    "
+                  >
+                    <span
+                      class="w-2.5 h-2.5 rounded-full border border-white/40 shadow"
+                      :style="{ backgroundColor: customThemeConfig.accentColor }"
+                    ></span>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate">{{ L('Brugerdefineret tema', 'Custom Theme') }}</div>
+                    <div class="text-[10px] text-slate-400 truncate">
+                      {{
+                        customThemeConfig.wallpaperVersion
+                          ? L('Eget billede & farver', 'Custom image & colors')
+                          : L('Vælg eget billede & farver', 'Upload image & pick colors')
+                      }}
+                    </div>
+                  </div>
+                </button>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                  <Check v-if="themePreference === 'custom'" class="w-4 h-4 text-white" />
+                  <button
+                    type="button"
+                    class="px-2 py-1 rounded-lg bg-white/10 hover:bg-white/15 border border-white/10 text-[10px] font-semibold text-slate-100 flex items-center gap-1 transition"
+                    @click="isCustomEditorOpen = !isCustomEditorOpen"
+                  >
+                    <SlidersHorizontal class="w-3 h-3" />
+                    <span>{{ isCustomEditorOpen ? L('Skjul', 'Hide') : L('Tilpas', 'Customize') }}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div
+                v-if="isCustomEditorOpen"
+                class="p-2.5 rounded-xl bg-slate-950/75 border border-white/10 space-y-3"
+              >
+                <input
+                  ref="customWallpaperInput"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  class="hidden"
+                  @change="handleCustomWallpaperChange"
+                />
+
+                <!-- Baggrundsbillede upload -->
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-200">
+                    <span class="flex items-center gap-1.5">
+                      <ImageIcon class="w-3.5 h-3.5 text-sky-400" />
+                      <span>{{ L('Baggrundsbillede', 'Wallpaper image') }}</span>
+                    </span>
+                    <span class="text-[10px] font-normal text-slate-400">JPG / PNG / WebP</span>
+                  </div>
+
+                  <div class="flex flex-wrap items-center gap-2">
+                    <div
+                      class="w-16 h-10 rounded-lg border border-white/15 bg-cover bg-center shrink-0 flex items-center justify-center overflow-hidden"
+                      :style="
+                        customTheme.wallpaper
+                          ? { backgroundImage: `url(${customTheme.wallpaper})` }
+                          : { backgroundColor: customThemeConfig.surfaceColor }
+                      "
+                    >
+                      <ImageIcon v-if="!customTheme.wallpaper" class="w-4 h-4 text-slate-500" />
+                    </div>
+
+                    <button
+                      type="button"
+                      :disabled="isUploadingWallpaper"
+                      class="px-2.5 py-1.5 rounded-lg dav-theme-btn text-[11px] font-semibold flex items-center gap-1.5 disabled:opacity-50 transition"
+                      @click="triggerWallpaperPicker"
+                    >
+                      <Upload class="w-3.5 h-3.5" />
+                      <span>
+                        {{
+                          isUploadingWallpaper
+                            ? L('Uploader...', 'Uploading...')
+                            : customThemeConfig.wallpaperVersion
+                              ? L('Skift billede', 'Change image')
+                              : L('Upload billede', 'Upload image')
+                        }}
+                      </span>
+                    </button>
+
+                    <button
+                      v-if="customThemeConfig.wallpaperVersion"
+                      type="button"
+                      :disabled="isUploadingWallpaper"
+                      class="px-2 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-200 text-[11px] font-medium flex items-center gap-1 disabled:opacity-50 transition"
+                      @click="handleRemoveCustomWallpaper"
+                    >
+                      <Trash2 class="w-3 h-3" />
+                      <span>{{ L('Fjern', 'Remove') }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Farvevælgere -->
+                <div class="space-y-2 pt-2 border-t border-white/10">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-semibold text-slate-200">
+                      {{ L('Farver', 'Colors') }}
+                    </span>
+                    <button
+                      type="button"
+                      class="text-[10px] text-slate-400 hover:text-white flex items-center gap-1 transition"
+                      @click="resetCustomThemeColors"
+                    >
+                      <RotateCcw class="w-3 h-3" />
+                      <span>{{ L('Nulstil', 'Reset') }}</span>
+                    </button>
+                  </div>
+
+                  <div class="grid grid-cols-3 gap-2">
+                    <label class="p-1.5 rounded-lg bg-white/5 border border-white/10 flex flex-col gap-1 cursor-pointer hover:bg-white/10 transition">
+                      <span class="text-[10px] text-slate-300">{{ L('Accentfarve', 'Accent') }}</span>
+                      <div class="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          :value="customThemeConfig.accentColor"
+                          class="w-6 h-5 rounded border border-white/20 bg-transparent cursor-pointer shrink-0 p-0"
+                          @input="onCustomColorInput('accentColor', $event)"
+                        />
+                        <span class="text-[10px] font-mono text-slate-300 truncate">{{ customThemeConfig.accentColor }}</span>
+                      </div>
+                    </label>
+
+                    <label class="p-1.5 rounded-lg bg-white/5 border border-white/10 flex flex-col gap-1 cursor-pointer hover:bg-white/10 transition">
+                      <span class="text-[10px] text-slate-300">{{ L('Glasflade', 'Surface') }}</span>
+                      <div class="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          :value="customThemeConfig.surfaceColor"
+                          class="w-6 h-5 rounded border border-white/20 bg-transparent cursor-pointer shrink-0 p-0"
+                          @input="onCustomColorInput('surfaceColor', $event)"
+                        />
+                        <span class="text-[10px] font-mono text-slate-300 truncate">{{ customThemeConfig.surfaceColor }}</span>
+                      </div>
+                    </label>
+
+                    <label class="p-1.5 rounded-lg bg-white/5 border border-white/10 flex flex-col gap-1 cursor-pointer hover:bg-white/10 transition">
+                      <span class="text-[10px] text-slate-300">{{ L('Kantfarve', 'Border') }}</span>
+                      <div class="flex items-center gap-1.5">
+                        <input
+                          type="color"
+                          :value="customThemeConfig.borderColor"
+                          class="w-6 h-5 rounded border border-white/20 bg-transparent cursor-pointer shrink-0 p-0"
+                          @input="onCustomColorInput('borderColor', $event)"
+                        />
+                        <span class="text-[10px] font-mono text-slate-300 truncate">{{ customThemeConfig.borderColor }}</span>
+                      </div>
+                    </label>
+                  </div>
+
+                  <!-- Hurtige farvesæt -->
+                  <div class="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <span class="text-[10px] text-slate-400 mr-0.5">{{ L('Hurtigvalg:', 'Presets:') }}</span>
+                    <button
+                      v-for="p in customColorPresets"
+                      :key="p.id"
+                      type="button"
+                      class="px-2 py-0.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-[10px] text-slate-200 flex items-center gap-1 transition"
+                      @click="setCustomThemeColors({ accentColor: p.accentColor, surfaceColor: p.surfaceColor, borderColor: p.borderColor }, true)"
+                    >
+                      <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: p.accentColor }"></span>
+                      <span>{{ p.label }}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="text-[10px] text-slate-400">
+                  {{ L('Billede og farver gemmes på din konto og synkroniseres på tværs af enheder.', 'Wallpaper and colors are saved to your account and synced across devices.') }}
+                </div>
               </div>
             </div>
           </div>

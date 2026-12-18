@@ -10,11 +10,19 @@ import type {
 } from '../types/suite';
 import type { DefaultLanguageConfig } from '../i18n';
 
+export interface CustomThemeConfig {
+  accentColor: string;
+  surfaceColor: string;
+  borderColor: string;
+  wallpaperVersion?: number;
+}
+
 export interface UserSuitePreferences {
   themeId: string;
   animationsEnabled?: boolean;
   glassTransparency?: number;
   sendDelaySeconds?: 0 | 6 | 10;
+  customTheme?: CustomThemeConfig;
 }
 
 export interface SuiteSessionResponse {
@@ -164,6 +172,7 @@ export async function apiUpdateUserPreferences(patch: {
   animationsEnabled?: boolean;
   glassTransparency?: number;
   sendDelaySeconds?: 0 | 6 | 10;
+  customTheme?: Partial<Pick<CustomThemeConfig, 'accentColor' | 'surfaceColor' | 'borderColor'>>;
 }): Promise<UserSuitePreferences | null> {
   try {
     const res = await fetch('/api/auth/preferences', {
@@ -180,6 +189,35 @@ export async function apiUpdateUserPreferences(patch: {
   } catch {
     return null;
   }
+}
+
+export async function apiUploadCustomWallpaper(
+  dataUrl: string,
+  activate = true
+): Promise<UserSuitePreferences> {
+  const res = await fetch('/api/auth/preferences/custom-wallpaper', {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json; charset=utf-8' },
+    body: JSON.stringify({ dataUrl, activate })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.ok === false || !data?.preferences) {
+    throw new Error(data?.error || 'Kunne ikke uploade baggrundsbillede.');
+  }
+  return data.preferences as UserSuitePreferences;
+}
+
+export async function apiDeleteCustomWallpaper(): Promise<UserSuitePreferences> {
+  const res = await fetch('/api/auth/preferences/custom-wallpaper', {
+    method: 'DELETE',
+    credentials: 'include'
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || data?.ok === false || !data?.preferences) {
+    throw new Error(data?.error || 'Kunne ikke fjerne baggrundsbillede.');
+  }
+  return data.preferences as UserSuitePreferences;
 }
 
 export async function apiGetPasswordPolicy(): Promise<PasswordPolicy> {

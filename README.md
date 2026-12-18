@@ -86,7 +86,7 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 - **Wide 2-Column Suite Menu & Live Mailbox Quota:** Clicking the Brogaard Suite app icon opens a responsive 2-column settings overlay with a pinned close header (`X` / `Esc`), full-height theme gallery, and live Mail storage quota bar (via IMAP `GETQUOTA` / Mailcow fallback).
 - **True Background Web Push (Closed App):** Zero-dependency RFC 8291 (`aes128gcm`) & RFC 8292 (`ES256` VAPID JWT) Web Push integrated into the backend and Service Worker (`/push-sw.js`) delivers new-mail and CalDAV reminder notifications to Desktop and Mobile PWAs even when the browser tab/app is closed.
 - **PWA App Icon Badging (`setAppBadge`):** Displays the live inbox unread count directly on the installed desktop taskbar / Android PWA app icon — updated both while open and from background Web Push payloads.
-- **Per-User Server-Synced Preferences:** Theme selection, ambient animations toggle, glass transparency (`0%–100%`), and **Undo Send Delay (`Off` / `6s` / `10s`)** are saved per user on the server (`/app/data/user_prefs.json`) so every browser and device behaves identically.
+- **Per-User Server-Synced Preferences:** Theme selection, **Custom Theme** (uploaded wallpaper & custom accent/surface/border colors), ambient animations toggle, glass transparency (`0%–100%`), and **Undo Send Delay (`Off` / `6s` / `10s`)** are saved per user on the server (`/app/data/user_prefs.json` + `/app/data/custom_wallpapers/`) so every browser and device behaves identically.
 - **Server-Side Default Language & Bilingual UI:** Configure `DEFAULT_LANGUAGE` as `da` (Danish), `en` (English), or `auto`, and switch anytime from the login card or Suite menu.
 - **Unified Auto-Sync Across All Modules:** Configure one background polling interval (`1m`, `2m`, `5m`, `10m`, or `Manual`) inside the Suite menu for **Mail**, **Calendar**, and **Contacts** together.
 - **Built-In TOTP 2FA, Password Change & App Passwords:** Opt in to QR-code Two-Factor Authentication with 8 recovery codes and 30-day trusted-device cookies; with a Read-Write `MAILCOW_API_KEY`, change your Mailcow/SOGo password (against Mailcow's live password policy) and create/toggle/delete **Mailcow App Passwords**.
@@ -142,7 +142,7 @@ Brogaard Suite adapts across desktop browsers, tablets, iOS Safari, and Android 
 
 ---
 
-## 17 Built-In Frosted-Glass Themes (Including Automatic Seasons & Holidays)
+## 13 Built-In Frosted-Glass Themes + Per-User Custom Theme
 
 In **Automatic** mode, each browser displays the active season or holiday based on the date (with GPU-accelerated ambient effects). Manual theme choices, animation toggles, glass transparency (`0%–100%`), and send-delay settings are saved server-side per user (`user_prefs.json`) and remembered in the browser across sessions. Ambient animations respect `prefers-reduced-motion`.
 
@@ -159,12 +159,9 @@ In **Automatic** mode, each browser displays the active season or holiday based 
 | **Nordic Forest** | — | Pine woods in morning mist with emerald-teal accents | — |
 | **Arctic Night** | — | Mountain lake & subtle aurora over dark slate glass | — |
 | **Purple City** | — | Purple twilight city skyline & river lights with violet glass | — |
-| **3D Cyberpunk City** | — | Neon lights & futuristic skyline with electric cyan accents | — |
 | **Vice City Dusk** | — | 3D palms & neon sunset with rose-coral contrast | — |
-| **Dark 3D Glass** | — | Abstract 3D glass & light with indigo accents | — |
-| **Retro 3D Supercar** | — | 80s supercar in neon night with crimson highlights | — |
-| **3D Deep Space** | — | Planets & cosmic nebula with warm orange accents | — |
 | **Classic Dark** | — | Clean distraction-free dark surface without wallpaper | — |
+| **Custom Theme** | — | User-uploaded wallpaper & custom accent, surface, and border colors synced per user | — |
 
 ---
 

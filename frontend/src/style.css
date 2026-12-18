@@ -261,19 +261,7 @@ html[data-theme="purple-city"] .fc .fc-day-today .fc-daygrid-day-number {
   box-shadow: 0 0 12px rgba(168, 85, 247, 0.55);
 }
 
-/* Målrettet 3D-tema glød og kantfinish */
-html[data-theme="cyberpunk-city"] .dav-theme-btn {
-  box-shadow: 0 0 14px rgba(6, 182, 212, 0.35);
-}
-
-html[data-theme="cyberpunk-city"] .dav-theme-btn:hover {
-  box-shadow: 0 0 20px rgba(34, 211, 238, 0.55);
-}
-
-html[data-theme="cyberpunk-city"] .dav-login-card {
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 0 1px rgba(34, 211, 238, 0.26), 0 0 26px rgba(236, 72, 153, 0.14);
-}
-
+/* Målrettet skumrings- og glas-tema glød */
 html[data-theme="vice-sunset"] .dav-theme-btn {
   box-shadow: 0 0 14px rgba(225, 29, 72, 0.36);
 }
@@ -286,40 +274,22 @@ html[data-theme="vice-sunset"] .dav-login-card {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 0 1px rgba(251, 113, 133, 0.28), 0 0 26px rgba(244, 63, 94, 0.16);
 }
 
-html[data-theme="dark-3d-glass"] .dav-theme-btn {
-  box-shadow: 0 0 14px rgba(79, 70, 229, 0.34);
+html[data-theme="custom"] .dav-theme-btn {
+  box-shadow: 0 0 16px var(--theme-accent-soft, rgba(168, 85, 247, 0.35));
 }
 
-html[data-theme="dark-3d-glass"] .dav-theme-btn:hover {
-  box-shadow: 0 0 20px rgba(99, 102, 241, 0.52);
+html[data-theme="custom"] .dav-theme-btn:hover {
+  box-shadow: 0 0 22px var(--theme-accent-soft, rgba(168, 85, 247, 0.55));
 }
 
-html[data-theme="dark-3d-glass"] .dav-login-card {
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(165, 180, 252, 0.24), 0 0 24px rgba(99, 102, 241, 0.14);
+html[data-theme="custom"] .fc {
+  --fc-border-color: var(--theme-border, rgba(168, 85, 247, 0.22));
+  --fc-today-bg-color: var(--theme-accent-soft, rgba(168, 85, 247, 0.14));
 }
 
-html[data-theme="retro-supercar"] .dav-theme-btn {
-  box-shadow: 0 0 14px rgba(220, 38, 38, 0.38);
-}
-
-html[data-theme="retro-supercar"] .dav-theme-btn:hover {
-  box-shadow: 0 0 20px rgba(239, 68, 68, 0.56);
-}
-
-html[data-theme="retro-supercar"] .dav-login-card {
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.50), inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 0 0 1px rgba(248, 113, 113, 0.26), 0 0 24px rgba(34, 211, 238, 0.12);
-}
-
-html[data-theme="deep-space-3d"] .dav-theme-btn {
-  box-shadow: 0 0 14px rgba(234, 88, 12, 0.36);
-}
-
-html[data-theme="deep-space-3d"] .dav-theme-btn:hover {
-  box-shadow: 0 0 20px rgba(249, 115, 22, 0.54);
-}
-
-html[data-theme="deep-space-3d"] .dav-login-card {
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.28), 0 0 0 1px rgba(125, 211, 252, 0.24), 0 0 26px rgba(249, 115, 22, 0.14);
+html[data-theme="custom"] .fc .fc-day-today .fc-daygrid-day-number {
+  background-color: var(--theme-accent, #7c3aed);
+  color: var(--theme-accent-text, #ffffff);
 }
 
 /* Årstids- og højtids-temaer */

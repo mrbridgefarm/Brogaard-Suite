@@ -1,6 +1,12 @@
 import { ref, computed, watch } from 'vue';
 import { L } from '../i18n';
-import { apiUpdateUserPreferences, type UserSuitePreferences } from '../services/authApi';
+import {
+  apiUpdateUserPreferences,
+  apiUploadCustomWallpaper,
+  apiDeleteCustomWallpaper,
+  type CustomThemeConfig,
+  type UserSuitePreferences
+} from '../services/authApi';
 
 export type ThemeId =
   | 'spring-blossom'
@@ -14,12 +20,15 @@ export type ThemeId =
   | 'nordic-forest'
   | 'arctic-night'
   | 'purple-city'
-  | 'cyberpunk-city'
   | 'vice-sunset'
-  | 'dark-3d-glass'
-  | 'retro-supercar'
-  | 'deep-space-3d'
-  | 'classic-dark';
+  | 'classic-dark'
+  | 'custom';
+
+export const DEFAULT_CUSTOM_THEME: CustomThemeConfig = {
+  accentColor: '#7c3aed',
+  surfaceColor: '#0f172a',
+  borderColor: '#a855f7'
+};
 
 export type ThemePreference = 'auto' | ThemeId;
 
@@ -312,25 +321,6 @@ export const THEMES: AppTheme[] = [
     appOverlay: 'rgba(9, 6, 20, 0.38)'
   },
   {
-    id: 'cyberpunk-city',
-    name: '3D Cyberpunk-by',
-    nameEn: '3D Cyberpunk City',
-    subtitle: 'Neonlys & fremtidsby',
-    subtitleEn: 'Neon lights & futuristic skyline',
-    wallpaper: '/themes/cyberpunk-city.jpg',
-    swatch: '#06b6d4',
-    accent: '#0891b2',
-    accentHover: '#06b6d4',
-    accentText: '#ffffff',
-    accentSoft: 'rgba(6, 182, 212, 0.22)',
-    surface: 'rgba(8, 15, 26, 0.74)',
-    gridBg: 'rgba(6, 12, 22, 0.78)',
-    loginCard: 'rgba(8, 16, 28, 0.32)',
-    border: 'rgba(34, 211, 238, 0.28)',
-    loginOverlay: 'linear-gradient(180deg, rgba(4, 10, 20, 0.16) 0%, rgba(4, 10, 20, 0.40) 100%)',
-    appOverlay: 'rgba(4, 10, 20, 0.40)'
-  },
-  {
     id: 'vice-sunset',
     name: 'Vice City Skumring',
     nameEn: 'Vice City Dusk',
@@ -348,63 +338,6 @@ export const THEMES: AppTheme[] = [
     border: 'rgba(251, 113, 133, 0.28)',
     loginOverlay: 'linear-gradient(180deg, rgba(16, 8, 22, 0.22) 0%, rgba(16, 8, 22, 0.44) 100%)',
     appOverlay: 'rgba(14, 7, 20, 0.48)'
-  },
-  {
-    id: 'dark-3d-glass',
-    name: 'Mørkt 3D-glas',
-    nameEn: 'Dark 3D Glass',
-    subtitle: 'Abstrakt 3D-glas & lys',
-    subtitleEn: 'Abstract 3D glass & light',
-    wallpaper: '/themes/dark-3d-glass.jpg',
-    swatch: '#818cf8',
-    accent: '#4f46e5',
-    accentHover: '#6366f1',
-    accentText: '#ffffff',
-    accentSoft: 'rgba(99, 102, 241, 0.24)',
-    surface: 'rgba(12, 14, 26, 0.74)',
-    gridBg: 'rgba(9, 11, 22, 0.78)',
-    loginCard: 'rgba(14, 16, 30, 0.30)',
-    border: 'rgba(165, 180, 252, 0.20)',
-    loginOverlay: 'linear-gradient(180deg, rgba(8, 10, 22, 0.16) 0%, rgba(8, 10, 22, 0.38) 100%)',
-    appOverlay: 'rgba(8, 10, 22, 0.38)'
-  },
-  {
-    id: 'retro-supercar',
-    name: 'Retro 3D-sportsvogn',
-    nameEn: 'Retro 3D Supercar',
-    subtitle: "80'er superbil i neonnat",
-    subtitleEn: '80s supercar in neon night',
-    wallpaper: '/themes/retro-supercar.jpg',
-    swatch: '#ef4444',
-    accent: '#dc2626',
-    accentHover: '#ef4444',
-    accentText: '#ffffff',
-    accentSoft: 'rgba(239, 68, 68, 0.22)',
-    surface: 'rgba(10, 14, 18, 0.75)',
-    gridBg: 'rgba(7, 10, 14, 0.79)',
-    loginCard: 'rgba(12, 15, 20, 0.32)',
-    border: 'rgba(248, 113, 113, 0.25)',
-    loginOverlay: 'linear-gradient(180deg, rgba(5, 8, 12, 0.16) 0%, rgba(5, 8, 12, 0.40) 100%)',
-    appOverlay: 'rgba(5, 8, 12, 0.40)'
-  },
-  {
-    id: 'deep-space-3d',
-    name: '3D Rummet',
-    nameEn: '3D Deep Space',
-    subtitle: 'Planeter & kosmisk tåge',
-    subtitleEn: 'Planets & cosmic nebula',
-    wallpaper: '/themes/deep-space-3d.jpg',
-    swatch: '#f97316',
-    accent: '#ea580c',
-    accentHover: '#f97316',
-    accentText: '#ffffff',
-    accentSoft: 'rgba(249, 115, 22, 0.22)',
-    surface: 'rgba(6, 11, 20, 0.74)',
-    gridBg: 'rgba(5, 9, 17, 0.78)',
-    loginCard: 'rgba(8, 13, 24, 0.28)',
-    border: 'rgba(125, 211, 252, 0.18)',
-    loginOverlay: 'linear-gradient(180deg, rgba(3, 6, 14, 0.16) 0%, rgba(3, 6, 14, 0.36) 100%)',
-    appOverlay: 'rgba(3, 6, 14, 0.36)'
   },
   {
     id: 'classic-dark',
@@ -473,10 +406,95 @@ function applyGlassTransparency(theme: AppTheme, transparency: number): AppTheme
   };
 }
 
+function sanitizeHexColor(raw: unknown, fallback: string): string {
+  if (typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim().toLowerCase();
+  return /^#[0-9a-f]{6}$/.test(trimmed) ? trimmed : fallback;
+}
+
+function sanitizeCustomThemeConfig(raw?: Partial<CustomThemeConfig> | null): CustomThemeConfig {
+  const accentColor = sanitizeHexColor(raw?.accentColor, DEFAULT_CUSTOM_THEME.accentColor);
+  const surfaceColor = sanitizeHexColor(raw?.surfaceColor, DEFAULT_CUSTOM_THEME.surfaceColor);
+  const borderColor = sanitizeHexColor(raw?.borderColor, DEFAULT_CUSTOM_THEME.borderColor);
+  const wallpaperVersion =
+    typeof raw?.wallpaperVersion === 'number' &&
+    Number.isFinite(raw.wallpaperVersion) &&
+    raw.wallpaperVersion > 0
+      ? Math.round(raw.wallpaperVersion)
+      : undefined;
+  return {
+    accentColor,
+    surfaceColor,
+    borderColor,
+    ...(wallpaperVersion !== undefined ? { wallpaperVersion } : {})
+  };
+}
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } {
+  const clean = sanitizeHexColor(hex, '#000000').slice(1);
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16)
+  };
+}
+
+function mixHex(hex: string, target: { r: number; g: number; b: number }, ratio: number): string {
+  const src = hexToRgb(hex);
+  const clamped = Math.min(1, Math.max(0, ratio));
+  const toHex = (n: number) => Math.round(n).toString(16).padStart(2, '0');
+  const r = src.r + (target.r - src.r) * clamped;
+  const g = src.g + (target.g - src.g) * clamped;
+  const b = src.b + (target.b - src.b) * clamped;
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function getContrastTextColor(hex: string): '#ffffff' | '#090d16' {
+  const { r, g, b } = hexToRgb(hex);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.56 ? '#090d16' : '#ffffff';
+}
+
+function rgbaFromHex(hex: string, alpha: number): string {
+  const { r, g, b } = hexToRgb(hex);
+  return `rgba(${r}, ${g}, ${b}, ${alpha.toFixed(2)})`;
+}
+
+function buildCustomAppTheme(cfg: CustomThemeConfig): AppTheme {
+  const accent = sanitizeHexColor(cfg.accentColor, DEFAULT_CUSTOM_THEME.accentColor);
+  const surfaceHex = sanitizeHexColor(cfg.surfaceColor, DEFAULT_CUSTOM_THEME.surfaceColor);
+  const borderHex = sanitizeHexColor(cfg.borderColor, DEFAULT_CUSTOM_THEME.borderColor);
+  const gridHex = mixHex(surfaceHex, { r: 2, g: 6, b: 23 }, 0.35);
+  const hasWallpaper = Boolean(cfg.wallpaperVersion);
+
+  return {
+    id: 'custom',
+    name: 'Brugerdefineret',
+    nameEn: 'Custom',
+    subtitle: hasWallpaper ? 'Eget billede & egne farver' : 'Egne farver',
+    subtitleEn: hasWallpaper ? 'Custom wallpaper & colors' : 'Custom colors',
+    wallpaper: cfg.wallpaperVersion
+      ? `/api/auth/preferences/custom-wallpaper?v=${cfg.wallpaperVersion}`
+      : null,
+    swatch: accent,
+    accent,
+    accentHover: mixHex(accent, { r: 255, g: 255, b: 255 }, 0.16),
+    accentText: getContrastTextColor(accent),
+    accentSoft: rgbaFromHex(accent, 0.22),
+    surface: rgbaFromHex(surfaceHex, hasWallpaper ? 0.76 : 0.94),
+    gridBg: rgbaFromHex(gridHex, hasWallpaper ? 0.80 : 0.96),
+    loginCard: rgbaFromHex(surfaceHex, hasWallpaper ? 0.34 : 0.90),
+    border: rgbaFromHex(borderHex, 0.28),
+    loginOverlay: `linear-gradient(180deg, ${rgbaFromHex(gridHex, 0.16)} 0%, ${rgbaFromHex(gridHex, 0.40)} 100%)`,
+    appOverlay: rgbaFromHex(gridHex, hasWallpaper ? 0.42 : 0.98)
+  };
+}
+
 interface CachedUserThemePrefs {
   themeId: ThemePreference;
   animationsEnabled?: boolean;
   glassTransparency?: number;
+  customTheme?: CustomThemeConfig;
 }
 
 interface LastBrowserThemeRecord {
@@ -488,6 +506,7 @@ interface LastBrowserThemeRecord {
 
 function normalizeThemePref(raw: unknown): ThemePreference {
   if (raw === 'auto') return 'auto';
+  if (raw === 'custom') return 'custom';
   const migrated = raw === 'neon-80s' ? 'purple-city' : raw;
   if (typeof migrated === 'string' && THEMES.some((t) => t.id === migrated)) {
     return migrated as ThemeId;
@@ -513,8 +532,9 @@ function readLastBrowserTheme(): {
       localStorage.removeItem(LAST_BROWSER_THEME_KEY);
       return null;
     }
+    const normalized = normalizeThemePref(parsed.themeId);
     return {
-      themeId: normalizeThemePref(parsed.themeId),
+      themeId: normalized === 'custom' ? 'auto' : normalized,
       animationsEnabled:
         typeof parsed.animationsEnabled === 'boolean' ? parsed.animationsEnabled : true,
       glassTransparency: normalizeGlassTransparency(parsed.glassTransparency)
@@ -531,8 +551,9 @@ function writeLastBrowserTheme(prefs: {
 }): void {
   if (typeof localStorage === 'undefined') return;
   try {
+    const normalized = normalizeThemePref(prefs.themeId);
     const record: LastBrowserThemeRecord = {
-      themeId: normalizeThemePref(prefs.themeId),
+      themeId: normalized === 'custom' ? 'auto' : normalized,
       animationsEnabled: Boolean(prefs.animationsEnabled),
       glassTransparency: normalizeGlassTransparency(prefs.glassTransparency),
       savedAt: Date.now()
@@ -560,6 +581,9 @@ function readCachedUserPrefs(username: string): CachedUserThemePrefs | null {
         : {}),
       ...(typeof entry.glassTransparency === 'number' && Number.isFinite(entry.glassTransparency)
         ? { glassTransparency: normalizeGlassTransparency(entry.glassTransparency) }
+        : {}),
+      ...(entry.customTheme && typeof entry.customTheme === 'object'
+        ? { customTheme: sanitizeCustomThemeConfig(entry.customTheme) }
         : {})
     };
   } catch {
@@ -582,6 +606,9 @@ function writeCachedUserPrefs(username: string, prefs: CachedUserThemePrefs) {
         : {}),
       ...(typeof prefs.glassTransparency === 'number' && Number.isFinite(prefs.glassTransparency)
         ? { glassTransparency: normalizeGlassTransparency(prefs.glassTransparency) }
+        : {}),
+      ...(prefs.customTheme
+        ? { customTheme: sanitizeCustomThemeConfig(prefs.customTheme) }
         : {})
     };
     localStorage.setItem(USER_THEME_CACHE_KEY, JSON.stringify(next));
@@ -602,7 +629,9 @@ const animationsEnabled = ref<boolean>(
 const glassTransparency = ref<number>(
   initialBrowserTheme ? initialBrowserTheme.glassTransparency : DEFAULT_GLASS_TRANSPARENCY
 );
+const customThemeConfig = ref<CustomThemeConfig>({ ...DEFAULT_CUSTOM_THEME });
 let glassSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let customThemeSyncTimer: ReturnType<typeof setTimeout> | null = null;
 
 const activeThemeId = computed<ThemeId>(() => {
   if (userThemePreference.value === 'auto') {
@@ -611,7 +640,12 @@ const activeThemeId = computed<ThemeId>(() => {
   return userThemePreference.value;
 });
 
+const customTheme = computed<AppTheme>(() => buildCustomAppTheme(customThemeConfig.value));
+
 const currentTheme = computed<AppTheme>(() => {
+  if (activeThemeId.value === 'custom' && authenticatedUsername.value) {
+    return applyGlassTransparency(customTheme.value, glassTransparency.value);
+  }
   const base = THEMES.find((t) => t.id === activeThemeId.value) || THEMES[0];
   return applyGlassTransparency(base, glassTransparency.value);
 });
@@ -680,13 +714,16 @@ export function syncUserThemeOnLogin(
   const resolvedAnim =
     typeof serverPrefs?.animationsEnabled === 'boolean' ? serverPrefs.animationsEnabled : true;
   const resolvedGlass = normalizeGlassTransparency(serverPrefs?.glassTransparency);
+  const resolvedCustom = sanitizeCustomThemeConfig(serverPrefs?.customTheme);
   userThemePreference.value = resolvedPref;
   animationsEnabled.value = resolvedAnim;
   glassTransparency.value = resolvedGlass;
+  customThemeConfig.value = resolvedCustom;
   writeCachedUserPrefs(userKey, {
     themeId: resolvedPref,
     animationsEnabled: resolvedAnim,
-    glassTransparency: resolvedGlass
+    glassTransparency: resolvedGlass,
+    customTheme: resolvedCustom
   });
   writeLastBrowserTheme({
     themeId: resolvedPref,
@@ -704,9 +741,11 @@ export function syncUserThemeOffline(username: string): void {
   const resolvedAnim =
     cached && typeof cached.animationsEnabled === 'boolean' ? cached.animationsEnabled : true;
   const resolvedGlass = cached ? normalizeGlassTransparency(cached.glassTransparency) : DEFAULT_GLASS_TRANSPARENCY;
+  const resolvedCustom = sanitizeCustomThemeConfig(cached?.customTheme);
   userThemePreference.value = resolvedPref;
   animationsEnabled.value = resolvedAnim;
   glassTransparency.value = resolvedGlass;
+  customThemeConfig.value = resolvedCustom;
   writeLastBrowserTheme({
     themeId: resolvedPref,
     animationsEnabled: resolvedAnim,
@@ -719,7 +758,12 @@ export function clearActiveUserTheme(): void {
     clearTimeout(glassSyncTimer);
     glassSyncTimer = null;
   }
+  if (customThemeSyncTimer) {
+    clearTimeout(customThemeSyncTimer);
+    customThemeSyncTimer = null;
+  }
   authenticatedUsername.value = null;
+  customThemeConfig.value = { ...DEFAULT_CUSTOM_THEME };
   const remembered = readLastBrowserTheme();
   userThemePreference.value = remembered ? remembered.themeId : 'auto';
   animationsEnabled.value = remembered ? remembered.animationsEnabled : true;
@@ -728,16 +772,81 @@ export function clearActiveUserTheme(): void {
     : DEFAULT_GLASS_TRANSPARENCY;
 }
 
+async function optimizeCustomWallpaperFile(file: File): Promise<string> {
+  const allowed = ['image/jpeg', 'image/png', 'image/webp'];
+  if (!allowed.includes(file.type)) {
+    throw new Error(L('Brug venligst JPG, PNG eller WebP.', 'Please upload a JPG, PNG, or WebP image.'));
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    throw new Error(L('Filen er for stor (maks 15 MB før komprimering).', 'File is too large (max 15 MB).'));
+  }
+
+  const readAsDataUrl = () =>
+    new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') resolve(reader.result);
+        else reject(new Error('Kunne ikke læse billedfil.'));
+      };
+      reader.onerror = () => reject(new Error('Kunne ikke læse billedfil.'));
+      reader.readAsDataURL(file);
+    });
+
+  const rawDataUrl = await readAsDataUrl();
+  if (typeof document === 'undefined' || typeof Image === 'undefined') {
+    return rawDataUrl;
+  }
+
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Kunne ikke indlæse billede.'));
+      el.src = rawDataUrl;
+    });
+    const maxW = 1920;
+    const maxH = 1080;
+    const scale = Math.min(1, maxW / img.width, maxH / img.height);
+    const w = Math.max(1, Math.round(img.width * scale));
+    const h = Math.max(1, Math.round(img.height * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return rawDataUrl;
+    ctx.fillStyle = '#0b1120';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const jpegUrl = canvas.toDataURL('image/jpeg', 0.86);
+    if (jpegUrl && jpegUrl.startsWith('data:image/jpeg;base64,')) {
+      return jpegUrl;
+    }
+    return rawDataUrl;
+  } catch {
+    if (file.size <= 4.5 * 1024 * 1024) {
+      return rawDataUrl;
+    }
+    throw new Error(L('Billedet kunne ikke behandles.', 'Could not process image.'));
+  }
+}
+
 export function useTheme() {
+  function syncCacheNow(userKey: string) {
+    writeCachedUserPrefs(userKey, {
+      themeId: userThemePreference.value,
+      animationsEnabled: animationsEnabled.value,
+      glassTransparency: glassTransparency.value,
+      customTheme: customThemeConfig.value
+    });
+  }
+
   function setTheme(pref: ThemePreference) {
-    if (pref !== 'auto' && !THEMES.some((t) => t.id === pref)) return;
+    const isCustom = pref === 'custom';
+    if (isCustom && !authenticatedUsername.value) return;
+    if (pref !== 'auto' && !isCustom && !THEMES.some((t) => t.id === pref)) return;
     userThemePreference.value = pref;
     if (authenticatedUsername.value) {
-      writeCachedUserPrefs(authenticatedUsername.value, {
-        themeId: pref,
-        animationsEnabled: animationsEnabled.value,
-        glassTransparency: glassTransparency.value
-      });
+      syncCacheNow(authenticatedUsername.value);
       writeLastBrowserTheme({
         themeId: pref,
         animationsEnabled: animationsEnabled.value,
@@ -750,11 +859,7 @@ export function useTheme() {
   function setAnimationsEnabled(enabled: boolean) {
     animationsEnabled.value = enabled;
     if (authenticatedUsername.value) {
-      writeCachedUserPrefs(authenticatedUsername.value, {
-        themeId: userThemePreference.value,
-        animationsEnabled: enabled,
-        glassTransparency: glassTransparency.value
-      });
+      syncCacheNow(authenticatedUsername.value);
       writeLastBrowserTheme({
         themeId: userThemePreference.value,
         animationsEnabled: enabled,
@@ -773,11 +878,7 @@ export function useTheme() {
     glassTransparency.value = normalized;
     if (authenticatedUsername.value) {
       const userKey = authenticatedUsername.value;
-      writeCachedUserPrefs(userKey, {
-        themeId: userThemePreference.value,
-        animationsEnabled: animationsEnabled.value,
-        glassTransparency: normalized
-      });
+      syncCacheNow(userKey);
       writeLastBrowserTheme({
         themeId: userThemePreference.value,
         animationsEnabled: animationsEnabled.value,
@@ -795,6 +896,65 @@ export function useTheme() {
     }
   }
 
+  function setCustomThemeColors(
+    patch: Partial<Pick<CustomThemeConfig, 'accentColor' | 'surfaceColor' | 'borderColor'>>,
+    activate = true
+  ) {
+    const merged = sanitizeCustomThemeConfig({
+      ...customThemeConfig.value,
+      ...patch
+    });
+    customThemeConfig.value = merged;
+    if (activate && authenticatedUsername.value) {
+      userThemePreference.value = 'custom';
+    }
+    if (authenticatedUsername.value) {
+      const userKey = authenticatedUsername.value;
+      syncCacheNow(userKey);
+      if (customThemeSyncTimer) {
+        clearTimeout(customThemeSyncTimer);
+      }
+      const colorsPayload = {
+        accentColor: merged.accentColor,
+        surfaceColor: merged.surfaceColor,
+        borderColor: merged.borderColor
+      };
+      customThemeSyncTimer = setTimeout(() => {
+        customThemeSyncTimer = null;
+        if (authenticatedUsername.value === userKey) {
+          void apiUpdateUserPreferences({
+            ...(activate ? { themeId: 'custom' } : {}),
+            customTheme: colorsPayload
+          });
+        }
+      }, 250);
+    }
+  }
+
+  function resetCustomThemeColors() {
+    setCustomThemeColors({ ...DEFAULT_CUSTOM_THEME }, false);
+  }
+
+  async function uploadCustomWallpaper(file: File): Promise<void> {
+    if (!authenticatedUsername.value) return;
+    const userKey = authenticatedUsername.value;
+    const dataUrl = await optimizeCustomWallpaperFile(file);
+    const updatedPrefs = await apiUploadCustomWallpaper(dataUrl, true);
+    if (authenticatedUsername.value !== userKey) return;
+    customThemeConfig.value = sanitizeCustomThemeConfig(updatedPrefs.customTheme);
+    userThemePreference.value = normalizeThemePref(updatedPrefs.themeId);
+    syncCacheNow(userKey);
+  }
+
+  async function removeCustomWallpaper(): Promise<void> {
+    if (!authenticatedUsername.value) return;
+    const userKey = authenticatedUsername.value;
+    const updatedPrefs = await apiDeleteCustomWallpaper();
+    if (authenticatedUsername.value !== userKey) return;
+    customThemeConfig.value = sanitizeCustomThemeConfig(updatedPrefs.customTheme);
+    syncCacheNow(userKey);
+  }
+
   function getThemeName(theme: AppTheme): string {
     return L(theme.name, theme.nameEn);
   }
@@ -810,12 +970,18 @@ export function useTheme() {
     seasonalThemeId,
     seasonalTheme,
     currentTheme,
+    customTheme,
+    customThemeConfig,
     animationsEnabled,
     glassTransparency,
     setTheme,
     setAnimationsEnabled,
     toggleAnimations,
     setGlassTransparency,
+    setCustomThemeColors,
+    resetCustomThemeColors,
+    uploadCustomWallpaper,
+    removeCustomWallpaper,
     getThemeName,
     getThemeSubtitle
   };
