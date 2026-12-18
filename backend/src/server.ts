@@ -10,6 +10,7 @@ import { caldavRouter } from './routes/caldav.js';
 import { carddavRouter } from './routes/carddav.js';
 import { pushRouter } from './routes/push.js';
 import { startWebPushBackgroundPoller } from './services/webPushService.js';
+import { startScheduledMailWorker } from './services/scheduledMailService.js';
 import { getEnabledModules, hasDefaultServerConfigured } from './services/sessionAuth.js';
 import { resetDataDirCache } from './services/cryptoStore.js';
 import {
@@ -203,6 +204,7 @@ export async function startSuiteServer(options: SuiteServerOptions = {}): Promis
   const connectHost = host === '0.0.0.0' || host === '::' ? '127.0.0.1' : host;
 
   const stopWebPushPoller = startWebPushBackgroundPoller();
+  const stopScheduledMailWorker = startScheduledMailWorker();
 
   let tempAliasCleanupTimer: ReturnType<typeof setTimeout> | null = null;
   let tempAliasCleanupInterval: ReturnType<typeof setInterval> | null = null;
@@ -227,6 +229,7 @@ export async function startSuiteServer(options: SuiteServerOptions = {}): Promis
     close: () =>
       new Promise<void>((resolve, reject) => {
         stopWebPushPoller();
+        stopScheduledMailWorker();
         if (tempAliasCleanupTimer) {
           clearTimeout(tempAliasCleanupTimer);
           tempAliasCleanupTimer = null;

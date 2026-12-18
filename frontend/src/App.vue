@@ -66,7 +66,24 @@ const isAnyModalOpen = computed(
     suiteStore.isShortcutsModalOpen
 );
 
-// Dynamisk browser-fanebladstitel med ulæste mails + aktivt modul
+function updatePwaAppBadge(count: number) {
+  if (typeof navigator === 'undefined') return;
+  const nav = navigator as Navigator & {
+    setAppBadge?: (contents?: number) => Promise<void>;
+    clearAppBadge?: () => Promise<void>;
+  };
+  try {
+    if (count > 0 && typeof nav.setAppBadge === 'function') {
+      void nav.setAppBadge(count).catch(() => {});
+    } else if (typeof nav.clearAppBadge === 'function') {
+      void nav.clearAppBadge().catch(() => {});
+    }
+  } catch {
+    // Ignorér hvis browser/platform ikke tillader App Badging
+  }
+}
+
+// Dynamisk browser-fanebladstitel & PWA app-ikon badge med ulæste mails + aktivt modul
 watch(
   [
     () => mailStore.inboxUnreadCount,
@@ -80,10 +97,12 @@ watch(
     if (typeof document === 'undefined') return;
     if (isShare) {
       document.title = shareLabel || L('Delt Kalender — Brogaard Suite', 'Shared Calendar — Brogaard Suite');
+      updatePwaAppBadge(0);
       return;
     }
     if (!authed) {
       document.title = 'Brogaard Suite';
+      updatePwaAppBadge(0);
       return;
     }
     const modLabel =
@@ -94,6 +113,7 @@ watch(
           : L('Kontakter', 'Contacts');
     const prefix = unread > 0 ? `(${unread}) ` : '';
     document.title = `${prefix}Brogaard Suite — ${modLabel}`;
+    updatePwaAppBadge(unread);
   },
   { immediate: true }
 );

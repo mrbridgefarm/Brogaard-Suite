@@ -6,6 +6,7 @@ self.addEventListener('push', (event) => {
     body: 'Ny opdatering',
     tag: 'brogaard-suite-push',
     url: '/',
+    unreadCount: undefined,
     data: { module: 'mail' }
   };
 
@@ -18,6 +19,7 @@ self.addEventListener('push', (event) => {
           body: parsed.body || payload.body,
           tag: parsed.tag || payload.tag,
           url: parsed.url || payload.url,
+          unreadCount: typeof parsed.unreadCount === 'number' ? parsed.unreadCount : undefined,
           data: parsed.data || payload.data
         };
       }
@@ -31,7 +33,7 @@ self.addEventListener('push', (event) => {
     }
   }
 
-  event.waitUntil(
+  const tasks = [
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: '/suite-icon.svg',
@@ -42,7 +44,21 @@ self.addEventListener('push', (event) => {
         ...(payload.data || {})
       }
     })
-  );
+  ];
+
+  if (typeof payload.unreadCount === 'number' && self.navigator) {
+    try {
+      if (payload.unreadCount > 0 && typeof self.navigator.setAppBadge === 'function') {
+        tasks.push(self.navigator.setAppBadge(payload.unreadCount).catch(() => {}));
+      } else if (typeof self.navigator.clearAppBadge === 'function') {
+        tasks.push(self.navigator.clearAppBadge().catch(() => {}));
+      }
+    } catch {
+      // Ignorér hvis App Badging ikke understøttes i Service Worker
+    }
+  }
+
+  event.waitUntil(Promise.all(tasks));
 });
 
 self.addEventListener('notificationclick', (event) => {

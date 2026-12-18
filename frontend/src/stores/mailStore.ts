@@ -10,6 +10,7 @@ import type {
   MailDetail,
   MailQuota,
   SenderAlias,
+  ScheduledMailItem,
   SieveOverview,
   SieveRule,
   SieveVacation,
@@ -35,6 +36,10 @@ import {
   deleteMessagesApi,
   reportSpamStatusApi,
   sendMailApi,
+  fetchScheduledMailsApi,
+  scheduleMailApi,
+  cancelScheduledMailApi,
+  sendScheduledMailNowApi,
   saveDraftApi,
   syncMailcowAliasesApi,
   upsertAliasApi,
@@ -304,6 +309,7 @@ export const useMailStore = defineStore('mail', () => {
 
   // Afsender-aliaser & midlertidige kaldenavne
   const aliases = ref<SenderAlias[]>([]);
+  const scheduledMails = ref<ScheduledMailItem[]>([]);
   const isAliasModalOpen = ref(false);
   const aliasModalTab = ref<'sender' | 'temp'>('sender');
   const isSyncingAliases = ref(false);
@@ -614,6 +620,7 @@ export const useMailStore = defineStore('mail', () => {
     if (activeFolderPath.value === resolveInboxPath()) {
       seedInboxSnapshot(messages.value);
     }
+    void loadScheduledMails();
   }
 
   function resetState() {
@@ -642,6 +649,7 @@ export const useMailStore = defineStore('mail', () => {
     activeMessageId.value = null;
     activeMessageDetail.value = null;
     aliases.value = [];
+    scheduledMails.value = [];
     searchQuery.value = '';
     searchOnlyAttachments.value = false;
     isGlobalSearchActive.value = false;
@@ -671,6 +679,7 @@ export const useMailStore = defineStore('mail', () => {
       }
 
       await loadFolderMessages(activeFolderPath.value, true, true);
+      void loadScheduledMails();
       lastSyncedAt.value = new Date().toLocaleTimeString(dateLocale.value, {
         hour: '2-digit',
         minute: '2-digit'
@@ -2420,6 +2429,98 @@ export const useMailStore = defineStore('mail', () => {
     }
   }
 
+  async function loadScheduledMails() {
+    if (!isAuthenticated.value || !suiteStore.isOnline) return;
+    try {
+      scheduledMails.value = await fetchScheduledMailsApi();
+    } catch {
+      // Ignorér stille hvis offline eller ikke understøttet
+    }
+  }
+
+  async function scheduleMail(params: SendMailParams, sendAtIso: string): Promise<boolean> {
+    isSendingMail.value = true;
+    try {
+      const item = await scheduleMailApi({
+        ...params,
+        sendAt: sendAtIso
+      });
+      await purgeReplacedDraftLocally(params.replaceDraft);
+      isComposeModalOpen.value = false;
+      scheduledMails.value = [...scheduledMails.value, item].sort(
+        (a, b) => new Date(a.sendAt).getTime() - new Date(b.sendAt).getTime()
+      );
+      const whenLabel = new Date(item.sendAt).toLocaleString(dateLocale.value, {
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      notify(
+        L('Afsendelse planlagt', 'Send scheduled'),
+        L(`E-mailen sendes automatisk ${whenLabel}.`, `Email will be sent automatically on ${whenLabel}.`),
+        'success'
+      );
+      return true;
+    } catch (err: any) {
+      notify(
+        L('Kunne ikke planlægge e-mail', 'Could not schedule email'),
+        err?.message || L('Planlagt afsendelse fejlede.', 'Scheduled send failed.'),
+        'error'
+      );
+      return false;
+    } finally {
+      isSendingMail.value = false;
+    }
+  }
+
+  async function cancelScheduledMail(id: string): Promise<boolean> {
+    try {
+      const ok = await cancelScheduledMailApi(id);
+      if (ok) {
+        scheduledMails.value = scheduledMails.value.filter((item) => item.id !== id);
+        notify(
+          L('Planlagt afsendelse annulleret', 'Scheduled send cancelled'),
+          L('E-mailen er fjernet fra afsendelseskøen.', 'The email was removed from the send queue.'),
+          'info'
+        );
+      }
+      return ok;
+    } catch (err: any) {
+      notify(
+        L('Fejl ved annullering', 'Cancellation error'),
+        err?.message || L('Kunne ikke annullere planlagt e-mail.', 'Could not cancel scheduled email.'),
+        'error'
+      );
+      return false;
+    }
+  }
+
+  async function sendScheduledMailNow(id: string): Promise<boolean> {
+    try {
+      const ok = await sendScheduledMailNowApi(id);
+      if (ok) {
+        scheduledMails.value = scheduledMails.value.filter((item) => item.id !== id);
+        notify(
+          L('Planlagt e-mail sendt', 'Scheduled email sent'),
+          L('E-mailen blev afsendt med det samme.', 'The email was sent immediately.'),
+          'success'
+        );
+        void syncWithServer(true);
+      }
+      return ok;
+    } catch (err: any) {
+      notify(
+        L('Afsendelse fejlede', 'Send failed'),
+        err?.message || L('Kunne ikke sende planlagt e-mail.', 'Could not send scheduled email.'),
+        'error'
+      );
+      void loadScheduledMails();
+      return false;
+    }
+  }
+
   async function saveDraft(params: {
     fromEmail: string;
     fromName?: string;
@@ -2702,6 +2803,11 @@ export const useMailStore = defineStore('mail', () => {
     filteredMessages,
     searchResults,
     aliases,
+    scheduledMails,
+    loadScheduledMails,
+    scheduleMail,
+    cancelScheduledMail,
+    sendScheduledMailNow,
     defaultAlias,
     isAliasModalOpen,
     aliasModalTab,

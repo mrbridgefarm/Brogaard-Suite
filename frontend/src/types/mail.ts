@@ -187,6 +187,22 @@ export interface ComposePrefill {
   textBody?: string;
 }
 
+export interface ScheduledMailItem {
+  id: string;
+  sendAt: string;
+  createdAt: string;
+  status: 'pending' | 'sending' | 'failed';
+  lastError?: string;
+  fromEmail: string;
+  fromName?: string;
+  to: string[];
+  cc: string[];
+  bcc: string[];
+  subject: string;
+  attachmentCount: number;
+  textPreview: string;
+}
+
 export type ComposeMode = 'NEW' | 'REPLY' | 'REPLY_ALL' | 'FORWARD' | 'DRAFT';
 export type LayoutMode = 'THREE_COL' | 'ROUNDCUBE_SPLIT';
 export type ReaderThemeMode = 'SMART_DARK' | 'LIGHT_PAPER';

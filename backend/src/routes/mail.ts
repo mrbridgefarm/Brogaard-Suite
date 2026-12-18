@@ -21,7 +21,12 @@ import {
   sendCalendarInviteViaSmtp,
   saveDraftToImap
 } from '../services/mailClient.js';
-import { buildItipReplyIcs } from '../services/icalMapper.js';
+import {
+  listScheduledMails,
+  scheduleMail,
+  cancelScheduledMail,
+  sendScheduledMailNow
+} from '../services/scheduledMailService.js';
 import {
   getAliasesForUser,
   upsertAliasForUser,
@@ -525,6 +530,138 @@ mailRouter.post('/send', sendMailLimiter, async (req: Request, res: Response) =>
     res.status(500).json({
       ok: false,
       error: err?.message || 'Kunne ikke sende e-mailen via SMTP-serveren.'
+    });
+  }
+});
+
+/**
+ * GET /api/mail/scheduled
+ * Returnerer brugerens planlagte e-mails i afsendelseskøen.
+ */
+mailRouter.get('/scheduled', (req: Request, res: Response) => {
+  try {
+    const creds = requireMailCredentials(req);
+    const items = listScheduledMails(creds.username);
+    res.json({ ok: true, items });
+  } catch (err: any) {
+    res.status(401).json({ ok: false, error: err?.message || 'Ikke logget ind.' });
+  }
+});
+
+/**
+ * POST /api/mail/schedule
+ * Lægger en e-mail i krypteret baggrundskø til senere automatisk afsendelse.
+ */
+mailRouter.post('/schedule', sendMailLimiter, (req: Request, res: Response) => {
+  try {
+    const creds = requireMailCredentials(req);
+    const to = Array.isArray(req.body?.to)
+      ? req.body.to.map((s: any) => String(s).trim()).filter(Boolean)
+      : [];
+    const cc = Array.isArray(req.body?.cc)
+      ? req.body.cc.map((s: any) => String(s).trim()).filter(Boolean)
+      : [];
+    const bcc = Array.isArray(req.body?.bcc)
+      ? req.body.bcc.map((s: any) => String(s).trim()).filter(Boolean)
+      : [];
+
+    if (to.length === 0 && cc.length === 0 && bcc.length === 0) {
+      res.status(400).json({ ok: false, error: 'Angiv mindst én modtager (Til, CC eller BCC).' });
+      return;
+    }
+
+    const sendAt = String(req.body?.sendAt || '').trim();
+    if (!sendAt) {
+      res.status(400).json({ ok: false, error: 'Vælg et afsendelsestidspunkt.' });
+      return;
+    }
+
+    const fromEmail = String(req.body?.fromEmail || creds.username).trim();
+    const fromName = String(req.body?.fromName || '').trim();
+    const saveAlias = req.body?.saveAlias !== false;
+
+    const payload: SendMailPayload = {
+      fromEmail,
+      fromName,
+      to,
+      cc,
+      bcc,
+      subject: String(req.body?.subject || '').trim(),
+      textBody: String(req.body?.textBody || ''),
+      htmlBody: req.body?.htmlBody ? String(req.body.htmlBody) : undefined,
+      inReplyTo: req.body?.inReplyTo ? String(req.body.inReplyTo) : undefined,
+      references: Array.isArray(req.body?.references) ? req.body.references.map(String) : undefined,
+      attachments: Array.isArray(req.body?.attachments) ? req.body.attachments : [],
+      saveToSent: req.body?.saveToSent !== false
+    };
+
+    const replyMeta =
+      req.body?.replyFolder && req.body?.replyUid
+        ? { folder: String(req.body.replyFolder), uid: Number(req.body.replyUid) }
+        : undefined;
+
+    const replaceDraft =
+      req.body?.replaceDraft?.folder && Number(req.body?.replaceDraft?.uid) > 0
+        ? {
+            folder: String(req.body.replaceDraft.folder).trim(),
+            uid: Number(req.body.replaceDraft.uid)
+          }
+        : undefined;
+
+    const item = scheduleMail(creds, sendAt, payload, {
+      replyMeta,
+      replaceDraft,
+      saveAlias
+    });
+    res.json({ ok: true, item });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke planlægge e-mailen.'
+    });
+  }
+});
+
+/**
+ * DELETE /api/mail/scheduled/:id
+ * Annullerer og fjerner en planlagt e-mail fra køen.
+ */
+mailRouter.delete('/scheduled/:id', (req: Request, res: Response) => {
+  try {
+    const creds = requireMailCredentials(req);
+    const id = String(req.params.id || '').trim();
+    const deleted = cancelScheduledMail(creds.username, id);
+    if (!deleted) {
+      res.status(404).json({ ok: false, error: 'Planlagt e-mail blev ikke fundet.' });
+      return;
+    }
+    res.json({ ok: true, deleted: true });
+  } catch (err: any) {
+    res.status(400).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke annullere den planlagte e-mail.'
+    });
+  }
+});
+
+/**
+ * POST /api/mail/scheduled/:id/send-now
+ * Afsend en planlagt e-mail med det samme.
+ */
+mailRouter.post('/scheduled/:id/send-now', sendMailLimiter, async (req: Request, res: Response) => {
+  try {
+    const creds = requireMailCredentials(req);
+    const id = String(req.params.id || '').trim();
+    const sent = await sendScheduledMailNow(creds.username, id);
+    if (!sent) {
+      res.status(404).json({ ok: false, error: 'Planlagt e-mail blev ikke fundet.' });
+      return;
+    }
+    res.json({ ok: true, sent: true });
+  } catch (err: any) {
+    res.status(500).json({
+      ok: false,
+      error: err?.message || 'Kunne ikke sende den planlagte e-mail.'
     });
   }
 });

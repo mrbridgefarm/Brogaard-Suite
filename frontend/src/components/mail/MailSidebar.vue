@@ -14,7 +14,8 @@ import {
   Pencil,
   Filter,
   X,
-  Smartphone
+  Smartphone,
+  Clock
 } from 'lucide-vue-next';
 import { useMailStore } from '../../stores/mailStore';
 import { useTheme } from '../../composables/useTheme';
@@ -34,7 +35,20 @@ const emit = defineEmits<{
 const store = useMailStore();
 const { currentTheme } = useTheme();
 const { isStandalonePwa, displayModeLabel } = useViewport();
-const { L } = useI18n();
+const { L, dateLocale } = useI18n();
+
+const showScheduledQueue = ref(true);
+
+function formatScheduledTime(iso: string): string {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return iso;
+  return dt.toLocaleString(dateLocale.value, {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
 
 const showNewFolderForm = ref(false);
 const newFolderName = ref('');
@@ -287,6 +301,64 @@ async function handleDropOnFolder(e: DragEvent, targetFolder: MailFolder) {
                 class="text-[10px] text-slate-500 font-medium"
               >
                 {{ folder.totalMessages }}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Planlagte e-mails i afsendelseskøen -->
+      <div v-if="store.scheduledMails.length > 0" class="pt-3 border-t border-slate-800 space-y-2">
+        <button
+          type="button"
+          class="w-full flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-sky-300 px-1"
+          @click="showScheduledQueue = !showScheduledQueue"
+        >
+          <span class="flex items-center gap-1.5">
+            <Clock class="w-3.5 h-3.5" />
+            <span>{{ L('Planlagt', 'Scheduled') }} ({{ store.scheduledMails.length }})</span>
+          </span>
+          <span class="text-[10px] text-slate-400 font-normal">
+            {{ showScheduledQueue ? L('Skjul', 'Hide') : L('Vis', 'Show') }}
+          </span>
+        </button>
+
+        <div v-if="showScheduledQueue" class="space-y-1.5">
+          <div
+            v-for="item in store.scheduledMails"
+            :key="item.id"
+            class="p-2 rounded-xl bg-slate-800/70 border border-slate-700/80 space-y-1"
+          >
+            <div class="flex items-start justify-between gap-1.5">
+              <div class="min-w-0">
+                <div class="text-xs font-medium text-slate-100 truncate">{{ item.subject }}</div>
+                <div class="text-[10.5px] text-slate-400 truncate">
+                  {{ item.to[0] || item.cc[0] || item.bcc[0] || '' }}
+                </div>
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  class="p-1 rounded hover:bg-blue-500/20 text-blue-300 transition"
+                  :title="L('Send med det samme', 'Send immediately')"
+                  @click="store.sendScheduledMailNow(item.id)"
+                >
+                  <Send class="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  class="p-1 rounded hover:bg-rose-500/20 text-slate-400 hover:text-rose-300 transition"
+                  :title="L('Annullér planlagt afsendelse', 'Cancel scheduled send')"
+                  @click="store.cancelScheduledMail(item.id)"
+                >
+                  <X class="w-3 h-3" />
+                </button>
+              </div>
+            </div>
+            <div class="flex items-center justify-between text-[10px]">
+              <span class="text-sky-300">{{ formatScheduledTime(item.sendAt) }}</span>
+              <span v-if="item.status === 'failed'" class="text-rose-400 truncate max-w-[110px]" :title="item.lastError">
+                {{ L('Fejlede', 'Failed') }}
               </span>
             </div>
           </div>

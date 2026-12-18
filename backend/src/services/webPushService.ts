@@ -34,6 +34,7 @@ export interface WebPushNotificationPayload {
   body: string;
   tag?: string;
   url?: string;
+  unreadCount?: number;
   data?: {
     module: 'mail' | 'calendar';
     folder?: string;
@@ -423,6 +424,7 @@ async function pollSubscribedUsersForPush(): Promise<void> {
             body,
             tag: `brogaard-mail-${newest.folder}-${newest.uid}`,
             url: '/mail',
+            unreadCount: inbox.unread,
             data: {
               module: 'mail',
               folder: newest.folder,

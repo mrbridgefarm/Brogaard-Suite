@@ -38,9 +38,10 @@ import {
   MailX,
   Check,
   HelpCircle,
-  XCircle
+  XCircle,
+  Send
 } from 'lucide-vue-next';
-import { useMailStore } from '../../stores/mailStore';
+import { useMailStore, type UndoComposeRestoreSnapshot } from '../../stores/mailStore';
 import { useSuiteStore } from '../../stores/suiteStore';
 import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
@@ -76,6 +77,9 @@ const isAddingInvite = ref(false);
 const addedInviteToCalendar = ref(false);
 const rsvpSending = ref<'ACCEPTED' | 'TENTATIVE' | 'DECLINED' | null>(null);
 const rsvpAnswered = ref<'ACCEPTED' | 'TENTATIVE' | 'DECLINED' | null>(null);
+const quickReplyText = ref('');
+const quickReplyAll = ref(false);
+const quickReplyMissingAttachment = ref(false);
 
 const msg = computed(() => store.activeMessageDetail);
 const hasActiveMessage = computed(() => Boolean(msg.value || store.activeMessageId));
@@ -88,6 +92,9 @@ watch(
     addedInviteToCalendar.value = false;
     rsvpSending.value = null;
     rsvpAnswered.value = null;
+    quickReplyText.value = '';
+    quickReplyAll.value = false;
+    quickReplyMissingAttachment.value = false;
     if (!inviteCalendarId.value && calendarStore.defaultWritableCalendar) {
       inviteCalendarId.value = calendarStore.defaultWritableCalendar.id;
     }
@@ -403,6 +410,138 @@ onMounted(() => {
 onUnmounted(() => {
   window.removeEventListener('keydown', handlePreviewKeyDown, true);
 });
+
+const canQuickReply = computed(() =>
+  Boolean(
+    msg.value &&
+      !store.isDraftMessage(msg.value) &&
+      (msg.value.replyTo?.length || msg.value.from?.length)
+  )
+);
+
+const quickReplyToList = computed<string[]>(() => {
+  if (!msg.value) return [];
+  const target = msg.value.replyTo && msg.value.replyTo.length > 0 ? msg.value.replyTo : msg.value.from;
+  return (target || []).map((a) => a.address).filter(Boolean);
+});
+
+const quickReplyExtraCcList = computed<string[]>(() => {
+  if (!msg.value) return [];
+  const myEmails = new Set(store.aliases.map((a) => a.email.toLowerCase().trim()));
+  myEmails.add(store.username.toLowerCase().trim());
+  const toSet = new Set(quickReplyToList.value.map((addr) => addr.toLowerCase().trim()));
+  const extras = [...(msg.value.to || []), ...(msg.value.cc || [])]
+    .map((a) => a.address)
+    .filter((addr) => {
+      const clean = addr?.toLowerCase().trim();
+      return Boolean(clean && !myEmails.has(clean) && !toSet.has(clean));
+    });
+  return Array.from(new Set(extras));
+});
+
+const quickReplyRecipientSummary = computed(() => {
+  if (!msg.value) return '';
+  const target = msg.value.replyTo && msg.value.replyTo.length > 0 ? msg.value.replyTo : msg.value.from;
+  const first = target?.[0];
+  const base = first ? first.name || first.address : '';
+  if (quickReplyAll.value && quickReplyExtraCcList.value.length > 0) {
+    return `${base} (+${quickReplyExtraCcList.value.length})`;
+  }
+  return base;
+});
+
+function expandQuickReplyToCompose() {
+  if (!msg.value) return;
+  const draft = quickReplyText.value;
+  quickReplyText.value = '';
+  quickReplyMissingAttachment.value = false;
+  store.openComposeModal(
+    quickReplyAll.value && quickReplyExtraCcList.value.length > 0 ? 'REPLY_ALL' : 'REPLY',
+    msg.value,
+    { textBody: draft }
+  );
+}
+
+function handleQuickReplySend(bypassAttachmentCheck = false) {
+  if (!msg.value) return;
+  const typed = quickReplyText.value.trim();
+  if (!typed) return;
+
+  if (
+    !bypassAttachmentCheck &&
+    /\b(vedhæft\w*|vedlagt\w*|bilag\w*|attach\w*|enclosed)\b/i.test(typed)
+  ) {
+    quickReplyMissingAttachment.value = true;
+    return;
+  }
+
+  quickReplyMissingAttachment.value = false;
+  const aliasObj = store.defaultAlias || store.aliases[0] || null;
+  const fromEmail = aliasObj?.email?.trim() || store.username;
+  const fromName = aliasObj?.displayName?.trim() || '';
+  const sig = aliasObj?.signature?.trim() ? `\n\n-- \n${aliasObj.signature.trim()}` : '';
+
+  const src = msg.value;
+  const quotedDate = new Date(src.date).toLocaleString(dateLocale.value);
+  const quotedSender = src.from[0]
+    ? src.from[0].name
+      ? `${src.from[0].name} <${src.from[0].address}>`
+      : src.from[0].address
+    : L('Afsender', 'Sender');
+  const quotedText = (src.textBody || '')
+    .split('\n')
+    .map((line) => `> ${line}`)
+    .join('\n');
+
+  const toList = quickReplyToList.value;
+  const ccList = quickReplyAll.value ? quickReplyExtraCcList.value : [];
+  const replySubject = /^re:/i.test(src.subject) ? src.subject : `Re: ${src.subject}`;
+  const fullTextBody = `${typed}${sig}\n\n${L(`Den ${quotedDate} skrev ${quotedSender}:`, `On ${quotedDate}, ${quotedSender} wrote:`)}\n${quotedText}`;
+  const escapeHtml = (raw: string) =>
+    raw.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const fullHtmlBody = `<div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; font-size: 14px; line-height: 1.5;">${escapeHtml(fullTextBody).replace(/\n/g, '<br>')}</div>`;
+  const refs = Array.from(new Set([...(src.references || []), src.messageId].filter(Boolean)));
+
+  const restoreSnapshot: UndoComposeRestoreSnapshot = {
+    fromEmail,
+    fromName,
+    customAliasMode: false,
+    to: toList.join(', '),
+    cc: ccList.join(', '),
+    bcc: '',
+    subject: replySubject,
+    textBody: fullTextBody,
+    htmlBody: '',
+    useRichHtml: true,
+    attachments: [],
+    inReplyTo: src.messageId,
+    references: refs,
+    replyFolder: src.folder,
+    replyUid: src.uid
+  };
+
+  store.queueSendMailWithUndo(
+    {
+      fromEmail,
+      fromName: fromName || undefined,
+      saveAlias: true,
+      to: toList,
+      cc: ccList,
+      bcc: [],
+      subject: replySubject,
+      textBody: fullTextBody,
+      htmlBody: fullHtmlBody,
+      inReplyTo: src.messageId,
+      references: refs,
+      replyFolder: src.folder,
+      replyUid: src.uid,
+      attachments: []
+    },
+    restoreSnapshot
+  );
+
+  quickReplyText.value = '';
+}
 
 function toggleReaderTheme() {
   store.setReaderThemeMode(isLightPaper.value ? 'SMART_DARK' : 'LIGHT_PAPER');
@@ -1301,6 +1440,105 @@ async function handleInviteRsvp(partstat: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED')
               <div class="text-[11px] text-slate-400 text-center truncate">
                 {{ imgAtt.filename }}
               </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Hurtigsvar i bunden af mailen -->
+        <div
+          v-if="canQuickReply"
+          class="pt-3 border-t border-slate-800/90"
+        >
+          <div
+            class="rounded-xl border p-3 space-y-2.5 transition"
+            :class="
+              currentTheme.wallpaper
+                ? 'bg-black/35 border-white/15 backdrop-blur-md'
+                : 'bg-slate-900/90 border-slate-800'
+            "
+          >
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2 min-w-0">
+                <Reply class="w-3.5 h-3.5 text-blue-400 shrink-0" />
+                <span class="text-slate-300 font-medium truncate">
+                  {{ L('Hurtigsvar til', 'Quick reply to') }} {{ quickReplyRecipientSummary }}
+                </span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  v-if="quickReplyExtraCcList.length > 0"
+                  type="button"
+                  class="px-2 py-0.5 rounded-md border text-[11px] transition"
+                  :class="
+                    quickReplyAll
+                      ? 'bg-blue-500/20 border-blue-400/40 text-blue-200 font-semibold'
+                      : 'bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700'
+                  "
+                  @click="quickReplyAll = !quickReplyAll"
+                >
+                  {{ quickReplyAll ? L('Svar alle', 'Reply all') : L('Kun afsender', 'Sender only') }}
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] text-slate-300 transition"
+                  :title="L('Åbn i fuldt skrivevindue (vedhæft filer, CC/BCC, formatering)', 'Open in full compose window (attachments, CC/BCC, formatting)')"
+                  @click="expandQuickReplyToCompose"
+                >
+                  <ExternalLink class="w-3 h-3" />
+                  <span>{{ L('Udvid', 'Expand') }}</span>
+                </button>
+              </div>
+            </div>
+
+            <textarea
+              v-model="quickReplyText"
+              rows="2"
+              :placeholder="L('Skriv et hurtigt svar... (Ctrl+Enter for at sende)', 'Write a quick reply... (Ctrl+Enter to send)')"
+              class="w-full px-3 py-2 rounded-lg bg-slate-950/90 border border-slate-800 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-blue-500 resize-y"
+              @input="quickReplyMissingAttachment = false"
+              @keydown.ctrl.enter.prevent="handleQuickReplySend()"
+              @keydown.meta.enter.prevent="handleQuickReplySend()"
+            ></textarea>
+
+            <div
+              v-if="quickReplyMissingAttachment"
+              class="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100"
+            >
+              <span class="flex items-center gap-1.5">
+                <AlertTriangle class="w-3.5 h-3.5 text-amber-400 shrink-0" />
+                <span>{{ L('Du nævner en vedhæftning, men har ingen fil vedhæftet.', 'You mention an attachment, but no file is attached.') }}</span>
+              </span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100"
+                  @click="expandQuickReplyToCompose"
+                >
+                  {{ L('Åbn for at vedhæfte', 'Open to attach') }}
+                </button>
+                <button
+                  type="button"
+                  class="px-2 py-1 rounded bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold"
+                  @click="handleQuickReplySend(true)"
+                >
+                  {{ L('Send alligevel', 'Send anyway') }}
+                </button>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] text-slate-500 hidden sm:inline">
+                {{ L('Med 6 sek. fortrydelsesvindue', 'Includes 6s undo window') }}
+              </span>
+              <button
+                type="button"
+                :disabled="!quickReplyText.trim() || store.isSendingMail"
+                class="ml-auto px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-45 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 transition"
+                @click="handleQuickReplySend()"
+              >
+                <Send class="w-3.5 h-3.5" />
+                <span>{{ L('Send svar', 'Send reply') }}</span>
+              </button>
             </div>
           </div>
         </div>

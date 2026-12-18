@@ -4,6 +4,7 @@ import type {
   MailDetail,
   MailQuota,
   SenderAlias,
+  ScheduledMailItem,
   SieveOverview,
   SieveRule,
   SieveVacation
@@ -225,6 +226,54 @@ export async function sendMailApi(params: {
     method: 'POST',
     body: JSON.stringify(params)
   });
+}
+
+export async function fetchScheduledMailsApi(): Promise<ScheduledMailItem[]> {
+  const res = await apiRequest<{ items: ScheduledMailItem[] }>('/scheduled');
+  return res.items || [];
+}
+
+export async function scheduleMailApi(params: {
+  sendAt: string;
+  fromEmail: string;
+  fromName?: string;
+  saveAlias?: boolean;
+  to: string[];
+  cc?: string[];
+  bcc?: string[];
+  subject: string;
+  textBody: string;
+  htmlBody?: string;
+  inReplyTo?: string;
+  references?: string[];
+  replyFolder?: string;
+  replyUid?: number;
+  replaceDraft?: { folder: string; uid: number };
+  attachments?: Array<{
+    filename: string;
+    contentType: string;
+    contentBase64: string;
+  }>;
+}): Promise<ScheduledMailItem> {
+  const res = await apiRequest<{ item: ScheduledMailItem }>('/schedule', {
+    method: 'POST',
+    body: JSON.stringify(params)
+  });
+  return res.item;
+}
+
+export async function cancelScheduledMailApi(id: string): Promise<boolean> {
+  const res = await apiRequest<{ deleted: boolean }>(`/scheduled/${encodeURIComponent(id)}`, {
+    method: 'DELETE'
+  });
+  return Boolean(res.deleted);
+}
+
+export async function sendScheduledMailNowApi(id: string): Promise<boolean> {
+  const res = await apiRequest<{ sent: boolean }>(`/scheduled/${encodeURIComponent(id)}/send-now`, {
+    method: 'POST'
+  });
+  return Boolean(res.sent);
 }
 
 export async function saveDraftApi(params: {

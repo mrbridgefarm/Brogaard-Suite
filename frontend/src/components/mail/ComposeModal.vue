@@ -22,7 +22,9 @@ import {
   FileText,
   Loader2,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Clock,
+  AlertTriangle
 } from 'lucide-vue-next';
 import { useMailStore, type UndoComposeRestoreSnapshot } from '../../stores/mailStore';
 import { useContactsStore } from '../../stores/contactsStore';
@@ -230,6 +232,11 @@ function loadLocalRecoveryBackup(): LocalComposeRecoveryDraft | null {
   }
 }
 
+const attachmentInputRef = ref<HTMLInputElement | null>(null);
+const missingAttachmentPrompt = ref<null | { mode: 'send' | 'schedule'; sendAtIso?: string }>(null);
+const showSchedulePopover = ref(false);
+const customScheduleLocal = ref('');
+
 const attachments = ref<
   Array<{
     filename: string;
@@ -377,6 +384,8 @@ watch(
     pendingAutoSaveAgain = false;
     pendingRecoveryDraft.value = null;
     showTemplatesMenu.value = false;
+    missingAttachmentPrompt.value = null;
+    showSchedulePopover.value = false;
     mailTemplates.value = loadMailTemplates();
 
     // Hvis brugeren trykkede "Fortryd afsendelse", genskabes hele beskeden straks
@@ -545,7 +554,8 @@ watch(
 
         bccInput.value = '';
         subject.value = /^re:/i.test(src.subject) ? src.subject : `Re: ${src.subject}`;
-        textBody.value = `\n${sig}\n\n${L(`Den ${quotedDate} skrev ${quotedSender}:`, `On ${quotedDate}, ${quotedSender} wrote:`)}\n${quotedText}`;
+        const quickPrefix = prefill?.textBody ? `${prefill.textBody.trim()}\n` : '\n';
+        textBody.value = `${quickPrefix}${sig}\n\n${L(`Den ${quotedDate} skrev ${quotedSender}:`, `On ${quotedDate}, ${quotedSender} wrote:`)}\n${quotedText}`;
         inReplyTo.value = src.messageId;
         references.value = Array.from(new Set([...(src.references || []), src.messageId]));
         replyFolder.value = src.folder;
@@ -1061,7 +1071,70 @@ function handleComposeKeyDown(e: KeyboardEvent) {
   }
 }
 
-async function handleSubmitSend() {
+function hasMissingAttachmentHint(subjectText: string, bodyText: string): boolean {
+  const lines = String(bodyText || '').split(/\r?\n/);
+  const ownLines: string[] = [];
+  for (const line of lines) {
+    const t = line.trim();
+    if (
+      t.startsWith('>') ||
+      /^Den .+ skrev .+:$/i.test(t) ||
+      /^On .+ wrote:$/i.test(t) ||
+      /^-{4,}\s*(Oprindelig besked|Videresendt besked|Original message|Forwarded message)/i.test(t)
+    ) {
+      break;
+    }
+    ownLines.push(line);
+  }
+  const combined = `${subjectText || ''}\n${ownLines.join('\n')}`;
+  return /\b(vedhæft\w*|vedlagt\w*|bilag\w*|attach\w*|enclosed)\b/i.test(combined);
+}
+
+function formatLocalDateTimeInput(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function getSchedulePresetIso(preset: 'in1h' | 'tomorrow8' | 'monday8'): string {
+  const now = new Date();
+  if (preset === 'in1h') {
+    return new Date(now.getTime() + 60 * 60 * 1000).toISOString();
+  }
+  const target = new Date(now);
+  target.setHours(8, 0, 0, 0);
+  if (preset === 'tomorrow8') {
+    target.setDate(target.getDate() + 1);
+    return target.toISOString();
+  }
+  // Næste mandag kl. 08:00
+  const day = target.getDay();
+  let daysUntilMonday = (1 - day + 7) % 7;
+  if (daysUntilMonday === 0 && target.getTime() <= now.getTime()) {
+    daysUntilMonday = 7;
+  }
+  target.setDate(target.getDate() + (daysUntilMonday || 7));
+  return target.toISOString();
+}
+
+function toggleSchedulePopover() {
+  showSchedulePopover.value = !showSchedulePopover.value;
+  if (showSchedulePopover.value && !customScheduleLocal.value) {
+    customScheduleLocal.value = formatLocalDateTimeInput(new Date(getSchedulePresetIso('tomorrow8')));
+  }
+}
+
+watch(
+  () => attachments.value.length,
+  (len) => {
+    if (len > 0) {
+      missingAttachmentPrompt.value = null;
+    }
+  }
+);
+
+async function handleSubmitSend(bypassAttachmentCheck = false) {
+  missingAttachmentPrompt.value = null;
+  showSchedulePopover.value = false;
   clearAutoSaveTimer();
   pendingAutoSaveAgain = false;
   isSuppressingAutoSave = true;
@@ -1097,6 +1170,16 @@ async function handleSubmitSend() {
   }
 
   const content = collectEditorContent();
+  if (
+    bypassAttachmentCheck !== true &&
+    attachments.value.length === 0 &&
+    hasMissingAttachmentHint(subject.value, content.text)
+  ) {
+    isSuppressingAutoSave = false;
+    missingAttachmentPrompt.value = { mode: 'send' };
+    return;
+  }
+
   const rawHtmlSnapshot =
     useRichHtml.value && richEditorRef.value ? richEditorRef.value.innerHTML : '';
 
@@ -1144,6 +1227,102 @@ async function handleSubmitSend() {
     restoreSnapshot
   );
   clearLocalRecoveryBackup();
+}
+
+async function handleScheduleSend(sendAtIso: string, bypassAttachmentCheck = false) {
+  missingAttachmentPrompt.value = null;
+  const parsedDate = new Date(sendAtIso);
+  if (Number.isNaN(parsedDate.getTime()) || parsedDate.getTime() < Date.now() + 20_000) {
+    store.notify(
+      L('Ugyldigt tidspunkt', 'Invalid time'),
+      L('Vælg et tidspunkt i fremtiden for planlagt afsendelse.', 'Choose a future time for scheduled delivery.'),
+      'warning'
+    );
+    return;
+  }
+
+  clearAutoSaveTimer();
+  pendingAutoSaveAgain = false;
+  isSuppressingAutoSave = true;
+  if (activeAutoSavePromise) {
+    await activeAutoSavePromise;
+  }
+
+  const fromEmail = customAliasMode.value
+    ? customFromEmail.value.trim()
+    : selectedAliasEmail.value.trim() || store.username;
+
+  if (!fromEmail || !fromEmail.includes('@')) {
+    isSuppressingAutoSave = false;
+    store.notify(
+      L('Mangler afsender', 'Missing sender'),
+      L('Vælg eller indtast en gyldig afsenderadresse (alias).', 'Select or enter a valid sender address (alias).'),
+      'warning'
+    );
+    return;
+  }
+
+  const toList = parseEmailList(toInput.value);
+  const ccList = parseEmailList(ccInput.value);
+  const bccList = parseEmailList(bccInput.value);
+  if (toList.length === 0 && ccList.length === 0 && bccList.length === 0) {
+    isSuppressingAutoSave = false;
+    store.notify(
+      L('Mangler modtager', 'Missing recipient'),
+      L('Angiv mindst én modtager i Til, CC eller BCC.', 'Enter at least one recipient in To, CC, or BCC.'),
+      'warning'
+    );
+    return;
+  }
+
+  const content = collectEditorContent();
+  if (
+    bypassAttachmentCheck !== true &&
+    attachments.value.length === 0 &&
+    hasMissingAttachmentHint(subject.value, content.text)
+  ) {
+    isSuppressingAutoSave = false;
+    missingAttachmentPrompt.value = { mode: 'schedule', sendAtIso: parsedDate.toISOString() };
+    return;
+  }
+
+  showSchedulePopover.value = false;
+  const ok = await store.scheduleMail(
+    {
+      fromEmail,
+      fromName: customFromName.value.trim() || undefined,
+      saveAlias: customAliasMode.value ? rememberNewAlias.value : true,
+      to: toList,
+      cc: ccList,
+      bcc: bccList,
+      subject: subject.value.trim() || L('(Intet emne)', '(No subject)'),
+      textBody: content.text,
+      htmlBody: content.html,
+      inReplyTo: inReplyTo.value,
+      references: references.value,
+      replyFolder: replyFolder.value,
+      replyUid: replyUid.value,
+      replaceDraft: draftRef.value,
+      attachments: attachments.value.map((a) => ({
+        filename: a.filename,
+        contentType: a.contentType,
+        contentBase64: a.contentBase64
+      }))
+    },
+    parsedDate.toISOString()
+  );
+  if (ok) {
+    clearLocalRecoveryBackup();
+  } else {
+    isSuppressingAutoSave = false;
+  }
+}
+
+function submitCustomSchedule() {
+  if (!customScheduleLocal.value) return;
+  const dt = new Date(customScheduleLocal.value);
+  if (Number.isNaN(dt.getTime())) return;
+  void handleScheduleSend(dt.toISOString());
 }
 
 async function handleSaveDraft() {
@@ -1247,7 +1426,7 @@ async function handleDiscardDraft() {
 
         <form
           class="flex-1 overflow-y-auto p-5 space-y-3.5 text-xs"
-          @submit.prevent="handleSubmitSend"
+          @submit.prevent="handleSubmitSend(false)"
           @keydown="handleComposeKeyDown"
         >
           <!-- Lokal nød-backup banner -->
@@ -1660,6 +1839,7 @@ async function handleDiscardDraft() {
                 <Paperclip class="w-3.5 h-3.5 text-blue-400" />
                 <span>{{ L('Vedhæft filer', 'Attach files') }}</span>
                 <input
+                  ref="attachmentInputRef"
                   type="file"
                   multiple
                   class="hidden"
@@ -1687,6 +1867,56 @@ async function handleDiscardDraft() {
                   <Trash2 class="w-3 h-3" />
                 </button>
               </div>
+            </div>
+          </div>
+
+          <!-- Glemt vedhæftning-advarsel -->
+          <div
+            v-if="missingAttachmentPrompt"
+            class="p-3 rounded-xl bg-amber-500/15 border border-amber-500/40 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-100"
+          >
+            <div class="flex items-center gap-2 min-w-0">
+              <AlertTriangle class="w-4 h-4 text-amber-400 shrink-0" />
+              <span>
+                {{
+                  L(
+                    'Du nævner en vedhæftning i beskeden, men har ikke vedhæftet nogen fil.',
+                    'You mention an attachment in your message, but no file is attached.'
+                  )
+                }}
+              </span>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-100 font-medium flex items-center gap-1 transition"
+                @click="attachmentInputRef?.click()"
+              >
+                <Paperclip class="w-3 h-3 text-blue-400" />
+                <span>{{ L('Vedhæft fil', 'Attach file') }}</span>
+              </button>
+              <button
+                type="button"
+                class="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold transition"
+                @click="
+                  missingAttachmentPrompt.mode === 'schedule' && missingAttachmentPrompt.sendAtIso
+                    ? handleScheduleSend(missingAttachmentPrompt.sendAtIso, true)
+                    : handleSubmitSend(true)
+                "
+              >
+                {{
+                  missingAttachmentPrompt.mode === 'schedule'
+                    ? L('Planlæg alligevel', 'Schedule anyway')
+                    : L('Send alligevel', 'Send anyway')
+                }}
+              </button>
+              <button
+                type="button"
+                class="p-1 rounded-lg text-amber-300 hover:text-white"
+                @click="missingAttachmentPrompt = null"
+              >
+                <X class="w-3.5 h-3.5" />
+              </button>
             </div>
           </div>
 
@@ -1737,7 +1967,7 @@ async function handleDiscardDraft() {
               </span>
             </div>
 
-            <div class="flex items-center gap-2">
+            <div class="relative flex items-center gap-2">
               <button
                 type="button"
                 class="px-3 py-2 rounded-xl text-slate-400 hover:text-slate-200 hover:bg-slate-800 transition"
@@ -1745,6 +1975,77 @@ async function handleDiscardDraft() {
               >
                 {{ L('Annullér', 'Cancel') }}
               </button>
+              <button
+                type="button"
+                :disabled="store.isSendingMail"
+                class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium flex items-center gap-1.5 transition"
+                :title="L('Planlæg afsendelse til senere (sendes automatisk af serveren)', 'Schedule send for later (sent automatically by the server)')"
+                @click="toggleSchedulePopover"
+              >
+                <Clock class="w-3.5 h-3.5 text-sky-400" />
+                <span class="hidden sm:inline">{{ L('Send senere', 'Send later') }}</span>
+              </button>
+
+              <div
+                v-if="showSchedulePopover"
+                class="absolute bottom-12 right-0 w-72 p-3 rounded-xl bg-slate-900 border border-slate-700 shadow-2xl z-30 space-y-2.5 text-xs"
+              >
+                <div class="flex items-center justify-between">
+                  <span class="font-semibold text-slate-100 flex items-center gap-1.5">
+                    <Clock class="w-3.5 h-3.5 text-sky-400" />
+                    {{ L('Planlæg afsendelse', 'Schedule send') }}
+                  </span>
+                  <button
+                    type="button"
+                    class="p-1 rounded text-slate-400 hover:text-slate-200"
+                    @click="showSchedulePopover = false"
+                  >
+                    <X class="w-3.5 h-3.5" />
+                  </button>
+                </div>
+                <div class="grid grid-cols-1 gap-1.5">
+                  <button
+                    type="button"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left text-slate-200 transition"
+                    @click="handleScheduleSend(getSchedulePresetIso('in1h'))"
+                  >
+                    {{ L('Om 1 time', 'In 1 hour') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left text-slate-200 transition"
+                    @click="handleScheduleSend(getSchedulePresetIso('tomorrow8'))"
+                  >
+                    {{ L('I morgen kl. 08:00', 'Tomorrow at 08:00') }}
+                  </button>
+                  <button
+                    type="button"
+                    class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-left text-slate-200 transition"
+                    @click="handleScheduleSend(getSchedulePresetIso('monday8'))"
+                  >
+                    {{ L('Næste mandag kl. 08:00', 'Next Monday at 08:00') }}
+                  </button>
+                </div>
+                <div class="pt-2 border-t border-slate-800 space-y-1.5">
+                  <label class="block text-[11px] text-slate-400">
+                    {{ L('Eller vælg dato & tid:', 'Or choose date & time:') }}
+                  </label>
+                  <input
+                    v-model="customScheduleLocal"
+                    type="datetime-local"
+                    class="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-slate-100 text-xs focus:outline-none focus:border-blue-500"
+                  />
+                  <button
+                    type="button"
+                    :disabled="!customScheduleLocal || store.isSendingMail"
+                    class="w-full py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white font-semibold transition"
+                    @click="submitCustomSchedule"
+                  >
+                    {{ L('Planlæg afsendelse', 'Schedule delivery') }}
+                  </button>
+                </div>
+              </div>
+
               <button
                 type="submit"
                 :disabled="store.isSendingMail"
