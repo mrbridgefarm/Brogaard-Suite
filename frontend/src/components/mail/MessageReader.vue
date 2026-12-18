@@ -1528,7 +1528,11 @@ async function handleInviteRsvp(partstat: 'ACCEPTED' | 'TENTATIVE' | 'DECLINED')
 
             <div class="flex items-center justify-between gap-2">
               <span class="text-[11px] text-slate-500 hidden sm:inline">
-                {{ L('Med 6 sek. fortrydelsesvindue', 'Includes 6s undo window') }}
+                {{
+                  store.sendDelaySeconds > 0
+                    ? L(`Med ${store.sendDelaySeconds} sek. fortrydelsesvindue`, `Includes ${store.sendDelaySeconds}s undo window`)
+                    : L('Sendes straks (ingen forsinkelse)', 'Sends immediately (no delay)')
+                }}
               </span>
               <button
                 type="button"

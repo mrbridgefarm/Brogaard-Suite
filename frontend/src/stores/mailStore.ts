@@ -55,6 +55,9 @@ const LOCAL_ALIASES_PREFIX = 'imap_sync_mail_aliases_';
 const LAYOUT_MODE_KEY = 'imap_sync_mail_layout_mode_v1';
 const READER_THEME_KEY = 'imap_sync_mail_reader_theme_v1';
 const THREAD_VIEW_KEY = 'brogaard_mail_thread_view_v1';
+const SEND_DELAY_KEY = 'brogaard_mail_send_delay_sec_v1';
+
+export type SendDelaySeconds = 0 | 6 | 10;
 
 export interface UndoComposeRestoreSnapshot {
   fromEmail: string;
@@ -336,6 +339,19 @@ export const useMailStore = defineStore('mail', () => {
       ? 'LIGHT_PAPER'
       : 'SMART_DARK'
   );
+  const savedSendDelay = localStorage.getItem(SEND_DELAY_KEY);
+  const sendDelaySeconds = ref<SendDelaySeconds>(
+    savedSendDelay === '0' ? 0 : savedSendDelay === '10' ? 10 : 6
+  );
+
+  function setSendDelaySeconds(seconds: SendDelaySeconds) {
+    sendDelaySeconds.value = seconds;
+    try {
+      localStorage.setItem(SEND_DELAY_KEY, String(seconds));
+    } catch {
+      // Ignorér
+    }
+  }
 
   // Ny besked / Svar / Videresend
   const isComposeModalOpen = ref(false);
@@ -2346,7 +2362,7 @@ export const useMailStore = defineStore('mail', () => {
   function queueSendMailWithUndo(
     params: SendMailParams,
     restore: UndoComposeRestoreSnapshot,
-    delayMs = 6000
+    delayMs?: number
   ) {
     if (pendingUndoSendState) {
       const prev = pendingUndoSendState;
@@ -2356,7 +2372,17 @@ export const useMailStore = defineStore('mail', () => {
       void sendMail(prev.params);
     }
 
+    const effectiveDelayMs =
+      typeof delayMs === 'number' ? delayMs : sendDelaySeconds.value * 1000;
+
+    if (effectiveDelayMs <= 0) {
+      isComposeModalOpen.value = false;
+      void sendMail(params);
+      return;
+    }
+
     isComposeModalOpen.value = false;
+    const delaySec = Math.max(1, Math.round(effectiveDelayMs / 1000));
     const recipientSummary =
       params.to.length > 0
         ? params.to.join(', ')
@@ -2372,13 +2398,13 @@ export const useMailStore = defineStore('mail', () => {
       pendingUndoSendState = null;
       suiteStore.dismissToast(active.toastId);
       void sendMail(active.params);
-    }, delayMs);
+    }, effectiveDelayMs);
 
     const toastId = suiteStore.notify(
-      L('Sender e-mail om 6 sekunder...', 'Sending email in 6 seconds...'),
+      L(`Sender e-mail om ${delaySec} sekunder...`, `Sending email in ${delaySec} seconds...`),
       recipientSummary ? L(`Til ${recipientSummary}`, `To ${recipientSummary}`) : undefined,
       'info',
-      delayMs + 500,
+      effectiveDelayMs + 500,
       {
         actionLabel: L('Fortryd', 'Undo'),
         onAction: cancelPendingUndoSend
@@ -2792,6 +2818,8 @@ export const useMailStore = defineStore('mail', () => {
     toggleSearchAttachments,
     toggleThreadView,
     threadViewEnabled,
+    sendDelaySeconds,
+    setSendDelaySeconds,
     pendingUndoComposeRestore,
     queueSendMailWithUndo,
     cancelPendingUndoSend,

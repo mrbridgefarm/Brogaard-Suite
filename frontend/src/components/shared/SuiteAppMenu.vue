@@ -19,10 +19,11 @@ import {
   AppWindow,
   HardDrive,
   RefreshCw,
-  Keyboard
+  Keyboard,
+  Send
 } from 'lucide-vue-next';
 import { useSuiteStore, type SuiteAutoRefreshMinutes } from '../../stores/suiteStore';
-import { useMailStore } from '../../stores/mailStore';
+import { useMailStore, type SendDelaySeconds } from '../../stores/mailStore';
 import { useCalendarStore } from '../../stores/calendarStore';
 import { useContactsStore } from '../../stores/contactsStore';
 import { useTheme, type ThemePreference } from '../../composables/useTheme';
@@ -94,6 +95,11 @@ const themeGroups = computed(() => [
   }
 ]);
 const { locale, dateLocale, setLocale, L } = useI18n();
+const sendDelayOptions = computed<Array<{ value: SendDelaySeconds; label: string }>>(() => [
+  { value: 0, label: L('Fra (straks)', 'Off (instant)') },
+  { value: 6, label: L('6 sek.', '6 sec') },
+  { value: 10, label: L('10 sek.', '10 sec') }
+]);
 
 const isOpen = ref(false);
 const isThemesOpen = ref(false);
@@ -692,6 +698,48 @@ onBeforeUnmount(() => {
           </span>
           <kbd class="px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700 text-[10px] text-slate-300 font-mono">?</kbd>
         </button>
+      </div>
+
+      <!-- Afsendelsesforsinkelse (Fortryd afsendelse) -->
+      <div
+        v-if="suiteStore.isAnyModuleEnabled('mail')"
+        class="p-2.5 rounded-xl bg-black/25 border border-white/10 space-y-2"
+      >
+        <div class="flex items-center justify-between gap-2">
+          <span class="flex items-center gap-2 font-semibold text-slate-200 min-w-0">
+            <Send class="w-4 h-4 text-blue-400 shrink-0" />
+            <span class="truncate">{{ L('Afsendelsesforsinkelse', 'Undo send delay') }}</span>
+          </span>
+          <span class="text-[10px] text-slate-400 shrink-0">
+            {{ mailStore.sendDelaySeconds > 0 ? `${mailStore.sendDelaySeconds}s` : L('Straks', 'Instant') }}
+          </span>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1">
+          <button
+            v-for="opt in sendDelayOptions"
+            :key="opt.value"
+            type="button"
+            class="py-1.5 px-1 rounded-lg text-[11px] text-center transition"
+            :class="
+              mailStore.sendDelaySeconds === opt.value
+                ? 'dav-theme-btn font-semibold shadow-sm'
+                : 'bg-slate-950/70 hover:bg-white/10 text-slate-300 border border-white/10'
+            "
+            @click="mailStore.setSendDelaySeconds(opt.value)"
+          >
+            {{ opt.label }}
+          </button>
+        </div>
+
+        <p class="text-[10.5px] text-slate-400 leading-relaxed px-0.5">
+          {{
+            L(
+              'Giver et kort vindue til at fortryde afsendelse af en mail, før den sendes til serveren.',
+              'Gives you a short window to undo sending an email before it is sent to the server.'
+            )
+          }}
+        </p>
       </div>
 
       <!-- Lagerplads på mailserveren -->
