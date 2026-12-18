@@ -611,7 +611,7 @@ const activeSearchTotalSize = computed(() => {
                 :title="L('Besvaret', 'Replied')"
               />
               <span
-                v-if="row.msg.hasAttachments"
+                v-if="store.hasActiveSearch && row.msg.hasAttachments"
                 class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[10px] font-medium whitespace-nowrap"
                 :title="formatAttachmentTooltip(row.msg)"
               >
