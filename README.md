@@ -142,7 +142,7 @@ Brogaard Suite adapts across desktop browsers, tablets, iOS Safari, and Android 
 
 ---
 
-## 13 Built-In Frosted-Glass Themes + Per-User Custom Theme
+## 12 Built-In Frosted-Glass Themes + Per-User Custom Theme
 
 In **Automatic** mode, each browser displays the active season or holiday based on the date (with GPU-accelerated ambient effects). Manual theme choices, animation toggles, glass transparency (`0%–100%`), and send-delay settings are saved server-side per user (`user_prefs.json`) and remembered in the browser across sessions. Ambient animations respect `prefers-reduced-motion`.
 
@@ -155,7 +155,6 @@ In **Automatic** mode, each browser displays the active season or holiday based 
 | **Christmas** | Dec 1 – Dec 26 | Snowy winter cabin & warm fairy lights with crimson/gold glass | Gentle snow & twinkling lights |
 | **Halloween** | Oct 17 – Nov 3 *(14d before + 3d after)* | Harvest full moon, twisted oak & valley fog with pumpkin-orange glow | Gliding bats, mist & rising embers |
 | **Nordic Blue Hour** *(Default)* | — | Nordic fjord at blue hour with cool steel-blue glass | — |
-| **North Sea Dusk** | — | Warm coastal sand dunes with amber horizon accents | — |
 | **Nordic Forest** | — | Pine woods in morning mist with emerald-teal accents | — |
 | **Arctic Night** | — | Mountain lake & subtle aurora over dark slate glass | — |
 | **Purple City** | — | Purple twilight city skyline & river lights with violet glass | — |

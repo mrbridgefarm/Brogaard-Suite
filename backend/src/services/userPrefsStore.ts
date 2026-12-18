@@ -33,7 +33,6 @@ export const VALID_THEME_PREFS = new Set<string>([
   'christmas-cozy',
   'halloween-night',
   'nordic-blue-hour',
-  'vesterhavet',
   'nordic-forest',
   'arctic-night',
   'purple-city',

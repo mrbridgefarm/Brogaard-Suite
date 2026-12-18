@@ -16,7 +16,6 @@ export type ThemeId =
   | 'christmas-cozy'
   | 'halloween-night'
   | 'nordic-blue-hour'
-  | 'vesterhavet'
   | 'nordic-forest'
   | 'arctic-night'
   | 'purple-city'
@@ -243,25 +242,6 @@ export const THEMES: AppTheme[] = [
     border: 'rgba(255, 255, 255, 0.12)',
     loginOverlay: 'linear-gradient(180deg, rgba(6, 12, 24, 0.18) 0%, rgba(6, 12, 24, 0.40) 100%)',
     appOverlay: 'rgba(6, 11, 22, 0.42)'
-  },
-  {
-    id: 'vesterhavet',
-    name: 'Vesterhavet i Skumring',
-    nameEn: 'North Sea Dusk',
-    subtitle: 'Klitter & varm horisont',
-    subtitleEn: 'Dunes & warm horizon',
-    wallpaper: '/themes/vesterhavet.jpg',
-    swatch: '#d19a66',
-    accent: '#d19a66',
-    accentHover: '#dca978',
-    accentText: '#121318',
-    accentSoft: 'rgba(209, 154, 102, 0.22)',
-    surface: 'rgba(18, 17, 22, 0.76)',
-    gridBg: 'rgba(14, 14, 18, 0.80)',
-    loginCard: 'rgba(20, 19, 24, 0.32)',
-    border: 'rgba(255, 240, 220, 0.13)',
-    loginOverlay: 'linear-gradient(180deg, rgba(12, 11, 16, 0.20) 0%, rgba(12, 11, 16, 0.44) 100%)',
-    appOverlay: 'rgba(12, 11, 16, 0.48)'
   },
   {
     id: 'nordic-forest',
