@@ -324,77 +324,67 @@ const activeSearchTotalSize = computed(() => {
   >
     <!-- Topbjælke over beskedlisten: Mappe-titel & Batch-handlinger -->
     <div
-      class="h-11 px-3 border-b flex items-center justify-between gap-2 shrink-0"
+      class="min-h-[44px] py-1.5 px-3 border-b flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 shrink-0"
       :class="currentTheme.wallpaper ? 'bg-black/25 border-white/10' : 'bg-slate-900/70 border-slate-800'"
     >
-      <div class="flex items-center gap-2 min-w-0">
+      <div class="flex items-center gap-1.5 min-w-0 flex-1">
         <button
           type="button"
-          class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition"
+          class="p-1 rounded hover:bg-slate-800 text-slate-400 hover:text-slate-200 transition shrink-0"
           :title="allSelected ? L('Fravælg alle', 'Deselect all') : L('Markér alle i listen (Ctrl+A)', 'Select all in list (Ctrl+A)')"
           @click="toggleSelectAll"
         >
           <CheckSquare v-if="allSelected" class="w-4 h-4 text-blue-400" />
           <Square v-else class="w-4 h-4" />
         </button>
-        <h2 class="text-xs font-bold text-slate-100 truncate">
-          {{
-            store.hasActiveSearch
-              ? store.searchOnlyAttachments && !store.searchQuery.trim()
-                ? L('Vedhæftede filer (Alle mapper)', 'Attachments (All folders)')
-                : store.searchOnlyAttachments
-                  ? L('Søgeresultater · Vedhæftede', 'Search Results · Attachments')
-                  : L('Søgeresultater (Alle mapper)', 'Search Results (All folders)')
-              : store.getFolderDisplayName(store.activeFolderPath)
-          }}
-        </h2>
-        <span class="text-[11px] text-slate-400 whitespace-nowrap">
-          <template
-            v-if="
-              !store.hasActiveSearch &&
-              store.filterMode === 'ALL' &&
-              store.totalFolderMessages > store.filteredMessages.length
-            "
-          >
-            ({{ store.filteredMessages.length }} {{ L('af', 'of') }} {{ store.totalFolderMessages }})
-          </template>
-          <template v-else>
-            ({{ store.filteredMessages.length }}<template v-if="store.hasActiveSearch && activeSearchTotalSize > 0"> · {{ formatBytes(activeSearchTotalSize) }}</template>)
-          </template>
-        </span>
+
         <span
           v-if="store.selectedMessageIds.length > 1"
-          class="px-1.5 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/35 text-blue-200 text-[10px] font-semibold whitespace-nowrap"
+          class="px-2 py-0.5 rounded-md bg-blue-500/20 border border-blue-400/35 text-blue-200 text-[11px] font-semibold whitespace-nowrap"
         >
           {{ L(`${store.selectedMessageIds.length} valgt`, `${store.selectedMessageIds.length} selected`) }}
         </span>
-        <button
-          type="button"
-          class="p-1 rounded border transition shrink-0"
-          :class="
-            store.threadViewEnabled
-              ? 'bg-blue-500/20 border-blue-400/45 text-blue-300'
-              : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
-          "
-          :title="store.threadViewEnabled ? L('Samtaletråde aktiveret (klik for flad liste)', 'Threaded view enabled (click for flat list)') : L('Gruppér e-mails i samtaletråde', 'Group emails into conversation threads')"
-          @click="store.toggleThreadView()"
-        >
-          <MessagesSquare class="w-3.5 h-3.5" />
-        </button>
-        <button
-          v-if="store.hasActiveSearch"
-          type="button"
-          class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/20 hover:bg-blue-500/30 border border-blue-400/40 text-blue-200 text-[10.5px] font-medium transition shrink-0"
-          :title="L('Ryd søgning og vend tilbage til mappen', 'Clear search and return to folder')"
-          @click="store.clearSearch()"
-        >
-          <X class="w-3 h-3" />
-          <span>{{ L('Ryd', 'Clear') }}</span>
-        </button>
+
+        <template v-else>
+          <h2 class="text-xs font-bold text-slate-100 truncate">
+            {{
+              store.hasActiveSearch
+                ? L('Søgning', 'Search')
+                : store.getFolderDisplayName(store.activeFolderPath)
+            }}
+          </h2>
+          <span class="text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+            <template
+              v-if="
+                !store.hasActiveSearch &&
+                store.filterMode === 'ALL' &&
+                store.totalFolderMessages > store.filteredMessages.length
+              "
+            >
+              ({{ store.filteredMessages.length }} {{ L('af', 'of') }} {{ store.totalFolderMessages }})
+            </template>
+            <template v-else>
+              ({{ store.filteredMessages.length }})
+            </template>
+          </span>
+          <button
+            type="button"
+            class="p-1 rounded border transition shrink-0"
+            :class="
+              store.threadViewEnabled
+                ? 'bg-blue-500/20 border-blue-400/45 text-blue-300'
+                : 'border-transparent text-slate-400 hover:bg-slate-800 hover:text-slate-200'
+            "
+            :title="store.threadViewEnabled ? L('Samtaletråde aktiveret (klik for flad liste)', 'Threaded view enabled (click for flat list)') : L('Gruppér e-mails i samtaletråde', 'Group emails into conversation threads')"
+            @click="store.toggleThreadView()"
+          >
+            <MessagesSquare class="w-3.5 h-3.5" />
+          </button>
+        </template>
       </div>
 
       <!-- Hurtige batch-knapper når 1+ e-mails er markeret -->
-      <div v-if="store.selectedMessageIds.length > 0" class="flex items-center gap-1">
+      <div v-if="store.selectedMessageIds.length > 0" class="flex items-center gap-0.5 shrink-0">
         <button
           type="button"
           class="p-1.5 rounded-lg hover:bg-slate-800 text-slate-300 transition"
@@ -485,6 +475,41 @@ const activeSearchTotalSize = computed(() => {
           </span>
         </button>
       </div>
+    </div>
+
+    <!-- Aktiv søgnings-bjælke under topbjælken så knapper aldrig overlapper -->
+    <div
+      v-if="store.hasActiveSearch"
+      class="px-3 py-1.5 border-b flex items-center justify-between gap-2 shrink-0 text-[11px]"
+      :class="
+        currentTheme.wallpaper
+          ? 'bg-blue-500/15 border-white/10 text-blue-100'
+          : 'bg-blue-500/10 border-slate-800 text-blue-200'
+      "
+    >
+      <div class="flex items-center gap-1.5 min-w-0">
+        <span class="font-semibold truncate">
+          {{
+            store.searchOnlyAttachments && !store.searchQuery.trim()
+              ? L('Vedhæftede filer (Alle mapper)', 'Attachments (All folders)')
+              : store.searchOnlyAttachments
+                ? L('Søgeresultater · Vedhæftede', 'Search Results · Attachments')
+                : L('Søgeresultater (Alle mapper)', 'Search Results (All folders)')
+          }}
+        </span>
+        <span class="text-blue-300/85 whitespace-nowrap shrink-0">
+          ({{ store.filteredMessages.length }}<template v-if="activeSearchTotalSize > 0"> · {{ formatBytes(activeSearchTotalSize) }}</template>)
+        </span>
+      </div>
+      <button
+        type="button"
+        class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/20 hover:bg-blue-500/35 border border-blue-400/40 text-blue-100 text-[10.5px] font-medium transition shrink-0"
+        :title="L('Ryd søgning og vend tilbage til mappen', 'Clear search and return to folder')"
+        @click="store.clearSearch()"
+      >
+        <X class="w-3 h-3" />
+        <span>{{ L('Ryd', 'Clear') }}</span>
+      </button>
     </div>
 
     <!-- Beskedliste -->
