@@ -149,10 +149,14 @@ mailRouter.post('/messages', async (req: Request, res: Response) => {
     const searchQuery = String(req.body?.searchQuery || '').trim();
     const searchAllFolders = req.body?.searchAllFolders !== false;
     const onlyWithAttachments = req.body?.onlyWithAttachments === true;
+    const minSizeBytes = Number(req.body?.minSizeBytes || 0) || 0;
+    const maxSizeBytes = Number(req.body?.maxSizeBytes || 0) || 0;
 
-    if ((searchQuery || onlyWithAttachments) && searchAllFolders) {
+    if ((searchQuery || onlyWithAttachments || minSizeBytes > 0 || maxSizeBytes > 0) && searchAllFolders) {
       const globalData = await searchAllFoldersMessages(creds, searchQuery, {
-        onlyWithAttachments
+        onlyWithAttachments,
+        minSizeBytes,
+        maxSizeBytes
       });
       res.json({
         ok: true,

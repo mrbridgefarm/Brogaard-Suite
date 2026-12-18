@@ -44,7 +44,16 @@ const resultsContainerRef = ref<HTMLElement | null>(null);
 const query = ref('');
 const scope = ref<SearchScope>('ALL');
 const sortOrder = ref<'newest' | 'largest'>('newest');
+const minSizeBytes = ref<number>(0);
 const activeIndex = ref(0);
+
+const sizeFilterOptions = computed(() => [
+  { value: 0, label: L('Alle størrelser', 'Any size') },
+  { value: 500 * 1024, label: '> 500 KB' },
+  { value: 1024 * 1024, label: '> 1 MB' },
+  { value: 5 * 1024 * 1024, label: '> 5 MB' },
+  { value: 10 * 1024 * 1024, label: '> 10 MB' }
+]);
 
 const localCachedMails = ref<MailHeader[]>([]);
 const serverMailHits = ref<MailHeader[]>([]);
@@ -69,6 +78,7 @@ watch(
     query.value = '';
     scope.value = suiteStore.globalSearchInitialScope || 'ALL';
     sortOrder.value = 'newest';
+    minSizeBytes.value = 0;
     activeIndex.value = 0;
     serverMailHits.value = [];
     isSearchingServerMail.value = false;
@@ -85,24 +95,105 @@ watch(
     inputRef.value?.focus();
 
     if (scope.value === 'attachments' && suiteStore.isAnyModuleEnabled('mail') && suiteStore.isOnline) {
-      triggerServerMailSearch('', 'attachments');
+      triggerServerMailSearch('', 'attachments', 0);
     }
   }
 );
 
-function triggerServerMailSearch(rawQ: string, curScope: SearchScope) {
+function parseSizeTokenToBytesLocal(raw: string): number | null {
+  const m = String(raw || '')
+    .trim()
+    .match(/^(\d+(?:[.,]\d+)?)\s*(b|kb|k|mb|m|gb|g)?$/i);
+  if (!m) return null;
+  const num = Number(m[1].replace(',', '.'));
+  if (!Number.isFinite(num) || num < 0) return null;
+  const unit = (m[2] || 'b').toLowerCase();
+  const mult =
+    unit === 'gb' || unit === 'g'
+      ? 1024 * 1024 * 1024
+      : unit === 'mb' || unit === 'm'
+        ? 1024 * 1024
+        : unit === 'kb' || unit === 'k'
+          ? 1024
+          : 1;
+  return Math.round(num * mult);
+}
+
+function parseClientSizeOperators(rawQuery: string): {
+  textQuery: string;
+  minBytes: number;
+  maxBytes: number;
+} {
+  let minBytes = 0;
+  let maxBytes = 0;
+  let remaining = String(rawQuery || '').trim();
+
+  remaining = remaining.replace(
+    /(?:^|\s)(?:size|størrelse|stoerrelse):([<>]=?)?(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b)?)(?=\s|$)/gi,
+    (_m, op, token) => {
+      const bytes = parseSizeTokenToBytesLocal(token);
+      if (bytes !== null) {
+        if (op && String(op).startsWith('<')) {
+          maxBytes = maxBytes > 0 ? Math.min(maxBytes, bytes) : bytes;
+        } else {
+          minBytes = Math.max(minBytes, bytes);
+        }
+      }
+      return ' ';
+    }
+  );
+  remaining = remaining.replace(
+    /(?:^|\s)(?:larger|over|min):(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b)?)(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytesLocal(token);
+      if (bytes !== null) minBytes = Math.max(minBytes, bytes);
+      return ' ';
+    }
+  );
+  remaining = remaining.replace(
+    /(?:^|\s)(?:smaller|under|max):(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b)?)(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytesLocal(token);
+      if (bytes !== null) maxBytes = maxBytes > 0 ? Math.min(maxBytes, bytes) : bytes;
+      return ' ';
+    }
+  );
+  remaining = remaining.replace(
+    /(?:^|\s)>(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b))(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytesLocal(token);
+      if (bytes !== null) minBytes = Math.max(minBytes, bytes);
+      return ' ';
+    }
+  );
+  remaining = remaining.replace(
+    /(?:^|\s)<(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b))(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytesLocal(token);
+      if (bytes !== null) maxBytes = maxBytes > 0 ? Math.min(maxBytes, bytes) : bytes;
+      return ' ';
+    }
+  );
+
+  return { textQuery: remaining.replace(/\s+/g, ' ').trim(), minBytes, maxBytes };
+}
+
+function triggerServerMailSearch(rawQ: string, curScope: SearchScope, curMinSize: number) {
   if (serverDebounceTimer) {
     clearTimeout(serverDebounceTimer);
     serverDebounceTimer = null;
   }
 
   const q = rawQ.trim();
+  const parsed = parseClientSizeOperators(q);
+  const effectiveMinSize = Math.max(curMinSize, parsed.minBytes);
+  const hasSizeFilter = effectiveMinSize > 0 || parsed.maxBytes > 0;
   const isAttachmentMode = curScope === 'attachments';
   const includeMail =
     suiteStore.isAnyModuleEnabled('mail') &&
     (curScope === 'ALL' || curScope === 'mail' || isAttachmentMode);
 
-  if (!includeMail || !suiteStore.isOnline || (!isAttachmentMode && q.length < 2)) {
+  if (!includeMail || !suiteStore.isOnline || (!isAttachmentMode && !hasSizeFilter && q.length < 2)) {
     serverMailHits.value = [];
     isSearchingServerMail.value = false;
     return;
@@ -110,7 +201,7 @@ function triggerServerMailSearch(rawQ: string, curScope: SearchScope) {
 
   const seq = ++serverSearchSeq;
   isSearchingServerMail.value = true;
-  const delayMs = isAttachmentMode && !q ? 80 : 350;
+  const delayMs = (isAttachmentMode || hasSizeFilter) && !parsed.textQuery ? 80 : 350;
   serverDebounceTimer = setTimeout(async () => {
     try {
       const res = await fetchFolderMessagesApi({
@@ -118,6 +209,7 @@ function triggerServerMailSearch(rawQ: string, curScope: SearchScope) {
         searchQuery: q,
         searchAllFolders: true,
         onlyWithAttachments: isAttachmentMode,
+        minSizeBytes: curMinSize > 0 ? curMinSize : undefined,
         limit: 150
       });
       if (seq === serverSearchSeq && suiteStore.isGlobalSearchOpen) {
@@ -135,23 +227,39 @@ function triggerServerMailSearch(rawQ: string, curScope: SearchScope) {
   }, delayMs);
 }
 
-watch([query, scope], ([rawQ, curScope]) => {
+watch(minSizeBytes, (val) => {
+  if (val > 0) {
+    sortOrder.value = 'largest';
+  }
+});
+
+watch([query, scope, minSizeBytes], ([rawQ, curScope, curMinSize]) => {
   activeIndex.value = 0;
-  triggerServerMailSearch(rawQ, curScope);
+  triggerServerMailSearch(rawQ, curScope, curMinSize);
 });
 
 const trimmedQuery = computed(() => query.value.trim());
 const lowerQuery = computed(() => trimmedQuery.value.toLowerCase());
+const parsedMailQuery = computed(() => parseClientSizeOperators(trimmedQuery.value));
+const effectiveMinMailBytes = computed(() =>
+  Math.max(minSizeBytes.value, parsedMailQuery.value.minBytes)
+);
 const hasActiveQuery = computed(
-  () => trimmedQuery.value.length > 0 || scope.value === 'attachments'
+  () =>
+    trimmedQuery.value.length > 0 ||
+    scope.value === 'attachments' ||
+    minSizeBytes.value > 0
 );
 
 const mailResults = computed<MailHeader[]>(() => {
   if (!suiteStore.isAnyModuleEnabled('mail')) return [];
   const isAttachmentMode = scope.value === 'attachments';
   if (scope.value !== 'ALL' && scope.value !== 'mail' && !isAttachmentMode) return [];
-  const q = lowerQuery.value;
-  if (!q && !isAttachmentMode) return [];
+
+  const textQ = parsedMailQuery.value.textQuery.toLowerCase();
+  const minB = effectiveMinMailBytes.value;
+  const maxB = parsedMailQuery.value.maxBytes;
+  if (!textQ && !isAttachmentMode && minB <= 0 && maxB <= 0) return [];
 
   const byId = new Map<string, MailHeader>();
   for (const m of mailStore.messages) byId.set(m.id, m);
@@ -159,20 +267,26 @@ const mailResults = computed<MailHeader[]>(() => {
     if (!byId.has(m.id)) byId.set(m.id, m);
   }
 
+  const getComparableSize = (m: MailHeader) =>
+    isAttachmentMode ? m.attachmentsSize || m.size || 0 : m.size || 0;
+
   const matchedLocal = Array.from(byId.values()).filter((m) => {
     if (isAttachmentMode && !m.hasAttachments) return false;
-    if (!q) return true;
-    if (m.subject?.toLowerCase().includes(q)) return true;
-    if (m.from?.some((a) => a.name?.toLowerCase().includes(q) || a.address?.toLowerCase().includes(q))) {
+    const cmpSize = getComparableSize(m);
+    if (minB > 0 && cmpSize < minB) return false;
+    if (maxB > 0 && cmpSize > maxB) return false;
+    if (!textQ) return true;
+    if (m.subject?.toLowerCase().includes(textQ)) return true;
+    if (m.from?.some((a) => a.name?.toLowerCase().includes(textQ) || a.address?.toLowerCase().includes(textQ))) {
       return true;
     }
-    if (m.to?.some((a) => a.name?.toLowerCase().includes(q) || a.address?.toLowerCase().includes(q))) {
+    if (m.to?.some((a) => a.name?.toLowerCase().includes(textQ) || a.address?.toLowerCase().includes(textQ))) {
       return true;
     }
-    if (m.attachmentNames?.some((n) => n.toLowerCase().includes(q))) {
+    if (m.attachmentNames?.some((n) => n.toLowerCase().includes(textQ))) {
       return true;
     }
-    if (m.attachmentsMeta?.some((a) => a.name.toLowerCase().includes(q))) {
+    if (m.attachmentsMeta?.some((a) => a.name.toLowerCase().includes(textQ))) {
       return true;
     }
     return false;
@@ -181,20 +295,30 @@ const mailResults = computed<MailHeader[]>(() => {
   const combined = new Map<string, MailHeader>();
   for (const m of matchedLocal) combined.set(m.id, m);
   for (const m of serverMailHits.value) {
-    if (!isAttachmentMode || m.hasAttachments) {
-      combined.set(m.id, m);
-    }
+    if (isAttachmentMode && !m.hasAttachments) continue;
+    const cmpSize = getComparableSize(m);
+    if (minB > 0 && cmpSize < minB) continue;
+    if (maxB > 0 && cmpSize > maxB) continue;
+    combined.set(m.id, m);
   }
 
   const list = Array.from(combined.values());
-  if ((isAttachmentMode || scope.value === 'mail') && sortOrder.value === 'largest') {
+  if ((isAttachmentMode || scope.value === 'mail' || minB > 0) && sortOrder.value === 'largest') {
     list.sort((a, b) => (b.attachmentsSize || b.size || 0) - (a.attachmentsSize || a.size || 0));
   } else {
     list.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
   }
 
-  const maxItems = isAttachmentMode || scope.value === 'mail' ? 50 : 10;
+  const maxItems = isAttachmentMode || scope.value === 'mail' || minB > 0 ? 50 : 10;
   return list.slice(0, maxItems);
+});
+
+const mailResultsTotalBytes = computed(() => {
+  const isAttachmentMode = scope.value === 'attachments';
+  return mailResults.value.reduce(
+    (sum, m) => sum + (isAttachmentMode ? m.attachmentsSize || m.size || 0 : m.size || 0),
+    0
+  );
 });
 
 const calendarResults = computed<CalendarEvent[]>(() => {
@@ -490,9 +614,19 @@ function formatEventTime(ev: CalendarEvent): string {
               </button>
             </div>
 
-            <div class="flex items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <select
+                v-if="suiteStore.isAnyModuleEnabled('mail') && (scope === 'ALL' || scope === 'mail' || scope === 'attachments')"
+                v-model.number="minSizeBytes"
+                class="px-2 py-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[10.5px] text-slate-200 focus:outline-none focus:border-blue-500"
+                :title="L('Filtrér mails og vedhæftninger efter minimumsstørrelse (du kan også skrive f.eks. >5mb)', 'Filter emails and attachments by minimum size (or type e.g. >5mb)')"
+              >
+                <option v-for="opt in sizeFilterOptions" :key="opt.value" :value="opt.value">
+                  {{ opt.label }}
+                </option>
+              </select>
               <div
-                v-if="scope === 'attachments' || scope === 'mail'"
+                v-if="scope === 'attachments' || scope === 'mail' || minSizeBytes > 0"
                 class="inline-flex items-center p-0.5 rounded-lg bg-slate-900 border border-slate-800 text-[10.5px]"
               >
                 <button
@@ -572,7 +706,9 @@ function formatEventTime(ev: CalendarEvent): string {
                 <div class="text-[10.5px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
                   <Paperclip v-if="scope === 'attachments'" class="w-3.5 h-3.5 text-amber-400" />
                   <Mail v-else class="w-3.5 h-3.5 text-blue-400" />
-                  <span>{{ scope === 'attachments' ? L('Vedhæftninger', 'Attachments') : 'Mail' }} ({{ mailResults.length }})</span>
+                  <span>
+                    {{ scope === 'attachments' ? L('Vedhæftninger', 'Attachments') : 'Mail' }} ({{ mailResults.length }}<template v-if="mailResultsTotalBytes > 0"> · {{ formatBytes(mailResultsTotalBytes) }}</template>)
+                  </span>
                 </div>
                 <button
                   type="button"
@@ -628,8 +764,16 @@ function formatEventTime(ev: CalendarEvent): string {
                   <span
                     v-if="m.hasAttachments && formatBytes(m.attachmentsSize || m.size)"
                     class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[10px] font-medium whitespace-nowrap"
+                    :title="L('Samlet størrelse på vedhæftede filer', 'Total attachment size')"
                   >
                     {{ formatBytes(m.attachmentsSize || m.size) }}
+                  </span>
+                  <span
+                    v-else-if="m.size > 0 && (effectiveMinMailBytes > 0 || sortOrder === 'largest' || scope === 'mail')"
+                    class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-medium whitespace-nowrap"
+                    :title="L('Samlet mailstørrelse', 'Total email size')"
+                  >
+                    {{ formatBytes(m.size) }}
                   </span>
                   <span class="text-[10.5px] text-slate-400 whitespace-nowrap">{{ formatMailDate(m.date) }}</span>
                   <CornerDownLeft v-if="flatIndexFor('mail', m.id) === activeIndex" class="w-3.5 h-3.5 text-blue-300" />

@@ -439,6 +439,25 @@ function matchesAttachmentFilename(filenames: string[], term: string): boolean {
   });
 }
 
+function parseSizeTokenToBytes(raw: string): number | null {
+  const m = String(raw || '')
+    .trim()
+    .match(/^(\d+(?:[.,]\d+)?)\s*(b|kb|k|mb|m|gb|g)?$/i);
+  if (!m) return null;
+  const num = Number(m[1].replace(',', '.'));
+  if (!Number.isFinite(num) || num < 0) return null;
+  const unit = (m[2] || 'b').toLowerCase();
+  const mult =
+    unit === 'gb' || unit === 'g'
+      ? 1024 * 1024 * 1024
+      : unit === 'mb' || unit === 'm'
+        ? 1024 * 1024
+        : unit === 'kb' || unit === 'k'
+          ? 1024
+          : 1;
+  return Math.round(num * mult);
+}
+
 function parseSearchQueryOperators(
   rawQuery: string,
   forceOnlyWithAttachments = false
@@ -446,9 +465,13 @@ function parseSearchQueryOperators(
   textQuery: string;
   filenameTerms: string[];
   onlyWithAttachments: boolean;
+  minSizeBytes: number;
+  maxSizeBytes: number;
 } {
   let onlyWithAttachments = forceOnlyWithAttachments;
   const filenameTerms: string[] = [];
+  let minSizeBytes = 0;
+  let maxSizeBytes = 0;
 
   let remaining = String(rawQuery || '').trim();
 
@@ -477,8 +500,59 @@ function parseSearchQueryOperators(
     return ' ';
   });
 
+  remaining = remaining.replace(
+    /(?:^|\s)(?:size|størrelse|stoerrelse):([<>]=?)?(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b)?)(?=\s|$)/gi,
+    (_m, op, token) => {
+      const bytes = parseSizeTokenToBytes(token);
+      if (bytes !== null) {
+        if (op && String(op).startsWith('<')) {
+          maxSizeBytes = maxSizeBytes > 0 ? Math.min(maxSizeBytes, bytes) : bytes;
+        } else {
+          minSizeBytes = Math.max(minSizeBytes, bytes);
+        }
+      }
+      return ' ';
+    }
+  );
+
+  remaining = remaining.replace(
+    /(?:^|\s)(?:larger|over|min):(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b)?)(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytes(token);
+      if (bytes !== null) minSizeBytes = Math.max(minSizeBytes, bytes);
+      return ' ';
+    }
+  );
+
+  remaining = remaining.replace(
+    /(?:^|\s)(?:smaller|under|max):(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b)?)(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytes(token);
+      if (bytes !== null) maxSizeBytes = maxSizeBytes > 0 ? Math.min(maxSizeBytes, bytes) : bytes;
+      return ' ';
+    }
+  );
+
+  remaining = remaining.replace(
+    /(?:^|\s)>(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b))(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytes(token);
+      if (bytes !== null) minSizeBytes = Math.max(minSizeBytes, bytes);
+      return ' ';
+    }
+  );
+
+  remaining = remaining.replace(
+    /(?:^|\s)<(\d+(?:[.,]\d+)?(?:gb|g|mb|m|kb|k|b))(?=\s|$)/gi,
+    (_m, token) => {
+      const bytes = parseSizeTokenToBytes(token);
+      if (bytes !== null) maxSizeBytes = maxSizeBytes > 0 ? Math.min(maxSizeBytes, bytes) : bytes;
+      return ' ';
+    }
+  );
+
   const textQuery = remaining.replace(/\s+/g, ' ').trim();
-  return { textQuery, filenameTerms, onlyWithAttachments };
+  return { textQuery, filenameTerms, onlyWithAttachments, minSizeBytes, maxSizeBytes };
 }
 
 function parseMessageDate(envDate: unknown, internalDate: unknown): Date {
@@ -670,16 +744,29 @@ export async function fetchFolderMessages(
 export async function searchAllFoldersMessages(
   creds: MailServerCredentials,
   searchQuery: string,
-  options: { onlyWithAttachments?: boolean; maxPerFolder?: number } = {}
+  options: {
+    onlyWithAttachments?: boolean;
+    minSizeBytes?: number;
+    maxSizeBytes?: number;
+    maxPerFolder?: number;
+  } = {}
 ): Promise<{ messages: MailHeaderDTO[]; total: number }> {
-  const { textQuery, filenameTerms, onlyWithAttachments } = parseSearchQueryOperators(
-    searchQuery,
-    Boolean(options.onlyWithAttachments)
-  );
-  if (!textQuery && filenameTerms.length === 0 && !onlyWithAttachments) {
+  const { textQuery, filenameTerms, onlyWithAttachments, minSizeBytes, maxSizeBytes } =
+    parseSearchQueryOperators(searchQuery, Boolean(options.onlyWithAttachments));
+  const effectiveMinBytes = Math.max(minSizeBytes, Number(options.minSizeBytes || 0) || 0);
+  const optionMaxBytes = Number(options.maxSizeBytes || 0) || 0;
+  const effectiveMaxBytes =
+    maxSizeBytes > 0 && optionMaxBytes > 0
+      ? Math.min(maxSizeBytes, optionMaxBytes)
+      : maxSizeBytes || optionMaxBytes;
+
+  if (!textQuery && filenameTerms.length === 0 && !onlyWithAttachments && effectiveMinBytes <= 0 && effectiveMaxBytes <= 0) {
     return { messages: [], total: 0 };
   }
 
+  const imapSizeFilter = {
+    ...(effectiveMinBytes > 0 ? { larger: Math.max(0, effectiveMinBytes - 1) } : {})
+  };
   const maxPerFolder = options.maxPerFolder ?? 50;
 
   return withImap(creds, async (client) => {
@@ -707,6 +794,7 @@ export async function searchAllFoldersMessages(
         if (textQuery) {
           const matchedUids = await client.search(
             {
+              ...imapSizeFilter,
               or: [
                 { subject: textQuery },
                 { from: textQuery },
@@ -721,6 +809,7 @@ export async function searchAllFoldersMessages(
           if (uidList.length === 0 && (onlyWithAttachments || filenameTerms.length > 0 || textQuery.includes('.'))) {
             const multipartUids = await client.search(
               {
+                ...imapSizeFilter,
                 or: [
                   { header: { 'content-type': 'multipart/' } },
                   { header: { 'content-disposition': 'attachment' } }
@@ -734,6 +823,7 @@ export async function searchAllFoldersMessages(
         } else if (filenameTerms.length > 0) {
           const matchedUids = await client.search(
             {
+              ...imapSizeFilter,
               or: filenameTerms.map((t) => ({ text: t }))
             },
             { uid: true }
@@ -743,6 +833,7 @@ export async function searchAllFoldersMessages(
           if (uidList.length === 0) {
             const multipartUids = await client.search(
               {
+                ...imapSizeFilter,
                 or: [
                   { header: { 'content-type': 'multipart/' } },
                   { header: { 'content-disposition': 'attachment' } }
@@ -752,9 +843,10 @@ export async function searchAllFoldersMessages(
             );
             uidList = Array.isArray(multipartUids) ? multipartUids : [];
           }
-        } else {
+        } else if (onlyWithAttachments) {
           const multipartUids = await client.search(
             {
+              ...imapSizeFilter,
               or: [
                 { header: { 'content-type': 'multipart/' } },
                 { header: { 'content-disposition': 'attachment' } }
@@ -763,12 +855,26 @@ export async function searchAllFoldersMessages(
             { uid: true }
           );
           uidList = Array.isArray(multipartUids) ? multipartUids : [];
+        } else {
+          const sizeUids = await client.search(
+            {
+              ...imapSizeFilter,
+              ...(effectiveMaxBytes > 0 ? { smaller: Math.round(effectiveMaxBytes * 1.4) + 65536 } : {})
+            },
+            { uid: true }
+          );
+          uidList = Array.isArray(sizeUids) ? sizeUids : [];
         }
 
         if (uidList.length === 0) continue;
 
         uidList.sort((a, b) => b - a);
-        const needsBodyStructureFilter = onlyWithAttachments || filenameTerms.length > 0 || usedMultipartFallback;
+        const needsBodyStructureFilter =
+          onlyWithAttachments ||
+          filenameTerms.length > 0 ||
+          usedMultipartFallback ||
+          effectiveMinBytes > 0 ||
+          effectiveMaxBytes > 0;
         const candidateLimit = needsBodyStructureFilter ? Math.max(maxPerFolder * 5, 250) : maxPerFolder;
         const targetUids = uidList.slice(0, candidateLimit);
 
@@ -793,8 +899,16 @@ export async function searchAllFoldersMessages(
           const attachmentsSize = attachmentsMeta.reduce((sum, a) => sum + a.size, 0);
           const hasAttachments =
             attachmentsMeta.length > 0 || bodyStructureHasAttachments(msg.bodyStructure);
+          const msgSize = Number(msg.size || 0);
+          const targetSize = onlyWithAttachments ? attachmentsSize || msgSize : msgSize;
 
           if (onlyWithAttachments && !hasAttachments) {
+            continue;
+          }
+          if (effectiveMinBytes > 0 && targetSize < effectiveMinBytes) {
+            continue;
+          }
+          if (effectiveMaxBytes > 0 && targetSize > effectiveMaxBytes) {
             continue;
           }
           if (

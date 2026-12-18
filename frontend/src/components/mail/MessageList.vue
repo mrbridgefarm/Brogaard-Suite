@@ -265,6 +265,39 @@ function formatSmartDate(iso: string): string {
   }
   return dt.toLocaleDateString(dateLocale.value, { day: '2-digit', month: '2-digit', year: '2-digit' });
 }
+
+function formatBytes(bytes?: number): string {
+  if (!bytes || bytes <= 0) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb.toFixed(kb >= 100 ? 0 : 1)} KB`;
+  const mb = kb / 1024;
+  return `${mb.toFixed(mb >= 10 ? 1 : 2)} MB`;
+}
+
+function messageAttachmentBadges(msg: MailHeader): Array<{ name: string; sizeText: string }> {
+  if (msg.attachmentsMeta && msg.attachmentsMeta.length > 0) {
+    return msg.attachmentsMeta.map((a) => ({
+      name: a.name,
+      sizeText: a.size > 0 ? formatBytes(a.size) : ''
+    }));
+  }
+  return (msg.attachmentNames || []).map((name) => ({ name, sizeText: '' }));
+}
+
+function formatAttachmentTooltip(msg: MailHeader): string {
+  const badges = messageAttachmentBadges(msg);
+  if (badges.length === 0) return L('Har vedhæftede filer', 'Has attachments');
+  return badges.map((b) => (b.sizeText ? `${b.name} (${b.sizeText})` : b.name)).join(', ');
+}
+
+const activeSearchTotalSize = computed(() => {
+  if (!store.hasActiveSearch) return 0;
+  return store.filteredMessages.reduce(
+    (sum, m) => sum + (store.searchOnlyAttachments ? m.attachmentsSize || m.size || 0 : m.size || 0),
+    0
+  );
+});
 </script>
 
 <template>
@@ -326,7 +359,7 @@ function formatSmartDate(iso: string): string {
             ({{ store.filteredMessages.length }} {{ L('af', 'of') }} {{ store.totalFolderMessages }})
           </template>
           <template v-else>
-            ({{ store.filteredMessages.length }})
+            ({{ store.filteredMessages.length }}<template v-if="store.hasActiveSearch && activeSearchTotalSize > 0"> · {{ formatBytes(activeSearchTotalSize) }}</template>)
           </template>
         </span>
         <span
@@ -577,11 +610,22 @@ function formatSmartDate(iso: string): string {
                 class="w-3 h-3 text-emerald-400"
                 :title="L('Besvaret', 'Replied')"
               />
-              <Paperclip
+              <span
                 v-if="row.msg.hasAttachments"
-                class="w-3 h-3 text-blue-400"
-                :title="row.msg.attachmentNames && row.msg.attachmentNames.length > 0 ? row.msg.attachmentNames.join(', ') : L('Har vedhæftede filer', 'Has attachments')"
-              />
+                class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-amber-500/15 border border-amber-500/30 text-amber-200 text-[10px] font-medium whitespace-nowrap"
+                :title="formatAttachmentTooltip(row.msg)"
+              >
+                <Paperclip class="w-2.5 h-2.5 text-amber-400 shrink-0" />
+                <span v-if="formatBytes(row.msg.attachmentsSize || row.msg.size)">
+                  {{ formatBytes(row.msg.attachmentsSize || row.msg.size) }}
+                </span>
+              </span>
+              <span
+                v-else-if="store.hasActiveSearch && row.msg.size > 0"
+                class="px-1.5 py-0.2 rounded bg-slate-800 border border-slate-700 text-slate-300 text-[10px] font-medium whitespace-nowrap"
+              >
+                {{ formatBytes(row.msg.size) }}
+              </span>
               <span
                 class="text-[11px] whitespace-nowrap"
                 :class="row.msg.seen ? 'text-slate-500' : 'text-blue-400 font-semibold'"
@@ -596,6 +640,26 @@ function formatSmartDate(iso: string): string {
             :class="row.msg.seen ? 'text-slate-400' : 'font-semibold text-slate-100'"
           >
             {{ row.msg.subject }}
+          </div>
+          <div
+            v-if="store.hasActiveSearch && row.msg.hasAttachments && messageAttachmentBadges(row.msg).length > 0"
+            class="flex flex-wrap items-center gap-1 mt-1"
+          >
+            <span
+              v-for="(att, idx) in messageAttachmentBadges(row.msg).slice(0, 2)"
+              :key="`${row.msg.id}-list-att-${idx}`"
+              class="inline-flex items-center gap-1 px-1.5 py-0.2 rounded bg-slate-900 border border-slate-700/80 text-[10px] text-slate-300 max-w-[200px]"
+            >
+              <Paperclip class="w-2.5 h-2.5 text-amber-400 shrink-0" />
+              <span class="truncate">{{ att.name }}</span>
+              <span v-if="att.sizeText" class="text-slate-400 shrink-0">· {{ att.sizeText }}</span>
+            </span>
+            <span
+              v-if="messageAttachmentBadges(row.msg).length > 2"
+              class="text-[10px] text-slate-400"
+            >
+              +{{ messageAttachmentBadges(row.msg).length - 2 }}
+            </span>
           </div>
         </div>
       </div>

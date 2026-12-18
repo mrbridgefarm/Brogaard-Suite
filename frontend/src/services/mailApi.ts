@@ -63,6 +63,8 @@ export async function fetchFolderMessagesApi(params: {
   searchQuery?: string;
   searchAllFolders?: boolean;
   onlyWithAttachments?: boolean;
+  minSizeBytes?: number;
+  maxSizeBytes?: number;
 }): Promise<{ messages: MailHeader[]; total: number; unread: number }> {
   const res = await apiRequest<{
     messages: Omit<MailHeader, 'id'>[];
