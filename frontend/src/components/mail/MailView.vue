@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
+import { ref, watch, nextTick } from 'vue';
 import MailTopBar from './MailTopBar.vue';
 import MailSidebar from './MailSidebar.vue';
 import MessageList from './MessageList.vue';
@@ -26,6 +26,17 @@ const { L } = useI18n();
 
 const mobileDrawerOpen = ref(false);
 const mobileShowReader = ref(false);
+const confirmActionBtnRef = ref<HTMLButtonElement | null>(null);
+
+watch(
+  () => store.pendingConfirm,
+  async (val) => {
+    if (val) {
+      await nextTick();
+      confirmActionBtnRef.value?.focus();
+    }
+  }
+);
 
 const sidebarCollapsed = ref<boolean>(localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true');
 const sidebarWidth = ref<number>(
@@ -315,22 +326,29 @@ function resetMsgListHeight() {
           <div class="flex items-center justify-end gap-2.5 px-5 py-3.5 bg-slate-950/50 border-t border-slate-800/80">
             <button
               type="button"
-              class="px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors"
+              data-mail-confirm-cancel="true"
+              :title="L('Annuller (Esc)', 'Cancel (Esc)')"
+              class="px-3.5 py-2 rounded-xl text-sm font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors focus:outline-none focus:ring-2 focus:ring-slate-400/60"
               @click="store.resolveMailConfirm(false)"
             >
               {{ store.pendingConfirm.cancelLabel }}
             </button>
             <button
+              ref="confirmActionBtnRef"
               type="button"
-              class="px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-lg transition-colors"
+              :title="L('Bekræft (Enter)', 'Confirm (Enter)')"
+              class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold text-white shadow-lg transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-offset-slate-900"
               :class="
                 store.pendingConfirm.tone === 'danger'
-                  ? 'bg-red-600 hover:bg-red-500'
-                  : 'bg-amber-600 hover:bg-amber-500'
+                  ? 'bg-red-600 hover:bg-red-500 focus:ring-red-400'
+                  : 'bg-amber-600 hover:bg-amber-500 focus:ring-amber-300'
               "
               @click="store.resolveMailConfirm(true)"
             >
-              {{ store.pendingConfirm.confirmLabel }}
+              <span>{{ store.pendingConfirm.confirmLabel }}</span>
+              <kbd class="px-1.5 py-0.5 rounded bg-black/25 border border-white/20 text-[10px] font-mono text-white/90 leading-none">
+                Enter
+              </kbd>
             </button>
           </div>
         </div>

@@ -142,6 +142,22 @@ function isTypingInInput(target: EventTarget | null): boolean {
 }
 
 function handleGlobalKeyDown(e: KeyboardEvent) {
+  if (
+    e.key === 'Enter' &&
+    mailStore.pendingConfirm &&
+    !e.repeat &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey
+  ) {
+    if (typeof HTMLButtonElement !== 'undefined' && document.activeElement instanceof HTMLButtonElement) {
+      return;
+    }
+    e.preventDefault();
+    mailStore.resolveMailConfirm(true);
+    return;
+  }
+
   if (e.key === 'Escape') {
     if (mailStore.pendingConfirm) {
       e.preventDefault();
