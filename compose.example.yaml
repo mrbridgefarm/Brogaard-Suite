@@ -38,6 +38,9 @@ services:
       - TRUST_PROXY=${TRUST_PROXY:-2}
       - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-}
       - SESSION_SECRET=${SESSION_SECRET:-}
+      - VAPID_SUBJECT=${VAPID_SUBJECT:-}
+      - VAPID_PUBLIC_KEY=${VAPID_PUBLIC_KEY:-}
+      - VAPID_PRIVATE_KEY=${VAPID_PRIVATE_KEY:-}
       - DATA_DIR=/app/data
     volumes:
       - brogaard-suite-data:/app/data

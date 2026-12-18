@@ -5,9 +5,9 @@
 [![Latest Release](https://img.shields.io/github/v/release/mrbridgefarm/Brogaard-Suite?style=flat-square&color=0ea5e9)](https://github.com/mrbridgefarm/Brogaard-Suite/releases/latest)
 [![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue?style=flat-square)](LICENSE)
 
-**A unified, frosted-glass Webmail, Calendar, and Contacts client built for Mailcow / SOGo — designed for Desktop, Tablet, and Mobile PWA with true offline support.**
+**A unified, frosted-glass Webmail, Calendar, and Contacts client built for Mailcow / SOGo — designed for Desktop, Tablet, and Mobile PWA with true offline support and closed-app Web Push notifications.**
 
-One login. One glass-morphism interface. Deep cross-module integration between IMAP/SMTP/ManageSieve Mail, CalDAV Calendar, and CardDAV Contacts — packaged into a single lightweight multi-arch Docker container with AES-256-GCM encrypted `HttpOnly` sessions and local `IndexedDB` offline caching.
+One login. One glass-morphism interface. Deep cross-module integration between IMAP/SMTP/ManageSieve Mail, CalDAV Calendar, and CardDAV Contacts — packaged into a single lightweight multi-arch Docker container with AES-256-GCM encrypted `HttpOnly` sessions, server-synced per-user preferences, and local `IndexedDB` offline caching.
 
 ---
 
@@ -15,7 +15,7 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 - [Screenshots](#screenshots)
 - [Key Features](#key-features)
-  - [Unified Suite App Menu, Bilingual UI & Account Security](#unified-suite-app-menu-bilingual-ui--account-security)
+  - [Unified Suite Menu, Global Search, Web Push & Security](#unified-suite-menu-global-search-web-push--security)
   - [Mail (IMAP · SMTP · ManageSieve · Rspamd)](#mail-imap--smtp--managesieve--rspamd)
   - [Calendar (CalDAV)](#calendar-caldav)
   - [Contacts (CardDAV)](#contacts-carddav)
@@ -39,7 +39,7 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 ### Desktop Experience
 
-#### Mail — 3-Column Overview, Clean Top Bar & Inline Calendar Invitation *(Nordic Blue Hour)*
+#### Mail — 3-Column Overview, Unified Top Bar & Inline Calendar Invitation *(Nordic Blue Hour)*
 ![Brogaard Suite Mail](docs/screenshots/mail-overview.png)
 
 #### Calendar — Month View with Personal Calendar First, Subscriptions & Birthdays *(Winter Theme + Snowfall)*
@@ -80,69 +80,71 @@ One login. One glass-morphism interface. Deep cross-module integration between I
 
 ## Key Features
 
-### Unified Suite App Menu, Bilingual UI & Account Security
-- **Server-Side Default (`DEFAULT_LANGUAGE`):** Configure the default language in `.env` as `da` (Danish), `en` (English), or `auto` (automatic detection from the visitor's browser language).
-- **In-Card Login Switcher & App Icon Menu:** Switch seamlessly between **Danish** and **English** directly inside the login card or from the clickable **Brogaard Suite app icon** (with live Online / Mailcow-unreachable / Offline status indicator) — keeping the top bar clean and distraction-free.
-- **Unified Auto-Sync Across All Modules:** Configure a single Suite-wide background polling interval (`1m`, `2m`, `5m`, `10m`, or `Manual`) inside the app icon menu to automatically synchronize **Mail**, **Calendar**, and **Contacts** together, alongside a compact 1-click refresh button in each module's top bar.
-- **Built-In TOTP 2FA:** Any user can opt in to **Two-Factor Authentication (2FA)** via QR code (Google Authenticator, Microsoft Authenticator, Bitwarden, 1Password, etc.) with 8 one-time recovery codes, 30-day trusted-device cookies, and AES-256-GCM encrypted server storage.
-- **Password Change & App Passwords:** With a Read-Write `MAILCOW_API_KEY`, users can change their Mailcow/SOGo password directly inside Brogaard Suite (live-synced with `/api/v1/get/passwordpolicy`) and create, pause, or delete dedicated **Mailcow App Passwords** for third-party IMAP/SMTP/CalDAV clients.
-- **Time-Limited & Cross-Domain Temporary Aliases:** When authorized via `MAILCOW_ALLOW_TEMP_ALIASES` / Mailcow tags (`temp-alias` or `no-temp-alias`), generate, copy, extend (`+1 yr`), and close disposable spam/service aliases directly from the app menu or Mail sidebar — including **cross-domain aliases** configured per user via `MAILCOW_TEMP_ALIAS_EXTRA_DOMAINS`, with automatic background cleanup every 15 minutes.
-- **17 Themes & Adjustable Glass Transparency:** Choose between 17 frosted-glass themes (including automatic seasonal & holiday themes with toggleable ambient animations and `0%–100%` glass transparency synced per user).
+### Unified Suite Menu, Global Search, Web Push & Security
+- **Unified Global Quick Search (`Alt+K`):** A single cross-module search bar across Mail, Calendar, and Contacts with instant local results plus live deep IMAP server search across all folders:
+  - **Dedicated Attachments Tab & Size Filters:** Browse all emails with attachments across every folder (even without typing keywords), filter by minimum size (`> 500 KB`, `> 1 MB`, `> 5 MB`, `> 10 MB`, or query syntax like `>5mb`, `size:>2mb`, `larger:1mb`, `<1mb`, `file:pdf`), sort by **Newest** or **Largest**, inspect attachment filenames & sizes, view total result size, or click **Open in mail list** for bulk actions.
+- **Wide 2-Column Suite Menu & Live Mailbox Quota:** Clicking the Brogaard Suite app icon opens a responsive 2-column settings overlay with a pinned close header (`X` / `Esc`), full-height theme gallery, and live Mail storage quota bar (via IMAP `GETQUOTA` / Mailcow fallback).
+- **True Background Web Push (Closed App):** Zero-dependency RFC 8291 (`aes128gcm`) & RFC 8292 (`ES256` VAPID JWT) Web Push integrated into the backend and Service Worker (`/push-sw.js`) delivers new-mail and CalDAV reminder notifications to Desktop and Mobile PWAs even when the browser tab/app is closed.
+- **PWA App Icon Badging (`setAppBadge`):** Displays the live inbox unread count directly on the installed desktop taskbar / Android PWA app icon — updated both while open and from background Web Push payloads.
+- **Per-User Server-Synced Preferences:** Theme selection, ambient animations toggle, glass transparency (`0%–100%`), and **Undo Send Delay (`Off` / `6s` / `10s`)** are saved per user on the server (`/app/data/user_prefs.json`) so every browser and device behaves identically.
+- **Server-Side Default Language & Bilingual UI:** Configure `DEFAULT_LANGUAGE` as `da` (Danish), `en` (English), or `auto`, and switch anytime from the login card or Suite menu.
+- **Unified Auto-Sync Across All Modules:** Configure one background polling interval (`1m`, `2m`, `5m`, `10m`, or `Manual`) inside the Suite menu for **Mail**, **Calendar**, and **Contacts** together.
+- **Built-In TOTP 2FA, Password Change & App Passwords:** Opt in to QR-code Two-Factor Authentication with 8 recovery codes and 30-day trusted-device cookies; with a Read-Write `MAILCOW_API_KEY`, change your Mailcow/SOGo password (against Mailcow's live password policy) and create/toggle/delete **Mailcow App Passwords**.
+- **Time-Limited & Cross-Domain Temporary Aliases:** When authorized via `MAILCOW_ALLOW_TEMP_ALIASES` or Mailcow tags (`temp-alias` / `no-temp-alias`), create, copy, extend (`+1 yr`), and delete disposable aliases (including per-user cross-domain aliases via `MAILCOW_TEMP_ALIAS_EXTRA_DOMAINS`), with automatic background cleanup every 15 minutes.
+- **Keyboard Shortcuts Overview (`?`):** Press `?` anywhere (outside text fields) or click **Keyboard shortcuts** in the Suite menu to view all Global, Mail, Calendar, and Contacts shortcuts.
 
 ### Mail (IMAP · SMTP · ManageSieve · Rspamd)
-- **Flexible Layout:** Switch between 3-column desktop view and horizontal split view, plus an adaptive mobile layout with bottom navigation and slide-over drawers.
-- **Protected Standard Folders:** Automatically maps and protects system folders including `INBOX`, `Sent`, `Drafts`, `Templates` (`Skabeloner`), `Spam`, and `Trash` against accidental deletion or renaming.
-- **Smart Paper Reader:** Strict `DOMPurify`-sanitized HTML rendering with instant **Light / Dark Paper** toggle for readable newsletters and HTML emails.
-- **Instant Filtering & Global Search:** Filter by *All*, *Unread*, *Starred*, or *Has Attachments*, or search across all folders (`INBOX`, `Sent`, `Archive`, custom folders) with date-sorted results.
-- **Infinite Scroll & Load All:** Smoothly loads additional messages (or up to 10,000 messages in a folder on demand) while keeping folder counts synchronized on delete/move, plus 1-click *Empty Trash* and *Empty Spam*.
-- **Sender Identities & ManageSieve Rules:** Quick access to Mailcow/SOGo sender identities, Mailcow API aliases, and ManageSieve server-side mail filters (port `4190`) right from the folder sidebar.
-- **Spam/Ham Learning & Undo Actions:** Report spam/ham to Rspamd-backed Junk folders, drag-and-drop or Copy/Cut/Paste emails between folders, and undo deletes/moves within 30 seconds.
-- **Offline Folder Prefetch (Web/PWA) & Browser Notifications:** Click **Save latest 50 in folder for offline** inside the Suite app icon menu to cache full message bodies locally in `IndexedDB` without marking unread mail as read, and enable opt-in browser popup notifications for incoming mail (also granting permission for calendar reminders).
+- **Flexible Layout:** Switch between 3-column desktop view and horizontal split view, plus an adaptive mobile layout with bottom navigation, slide-over drawers, and conversation thread grouping.
+- **Inline PDF, Image & Text Preview:**
+  - Click any **PDF**, raster image (`png`, `jpg`, `gif`, `webp`, `avif`, `bmp`), or plain-text (`.txt`, `.csv`, `.log`, `.json`) attachment chip to open a full-screen preview modal (`Esc` closes) or open in a new tab.
+  - Attached images render automatically below the email (clickable to enlarge), while PDFs appear as **collapsed/minimized bars** at the bottom of the email so you choose when to expand them inline — backed by a strict MIME allowlist and `X-Frame-Options: SAMEORIGIN` / `frame-ancestors 'self'`.
+- **Quick Reply:** Reply directly from the bottom of any open email (`Ctrl+Enter` to send), toggle **Sender only / Reply all** when multiple recipients exist, or click **Expand** to carry your typed text into the full compose modal.
+- **Configurable Undo Send Delay & Missing-Attachment Warning:** Choose **Off (instant)**, **6s**, or **10s** per user to cancel and re-open an email before SMTP dispatch. Both Compose and Quick Reply warn you before sending if your own text mentions an attachment (*vedhæftet / bilag / attached / enclosed*) with no file attached.
+- **Scheduled Send (*Send later*):** Queue emails from Compose using presets (*In 1 hour*, *Tomorrow at 08:00*, *Next Monday at 08:00*) or a custom date/time. Stored encrypted in `/app/data/scheduled_mails.enc` and sent automatically by the server worker even if your browser is closed, with a **Scheduled** queue in the Mail sidebar to *Send now* or *Cancel*.
+- **Attachment Size Badges in Overview & Size Search:** See attachment sizes on every mail row and inspect per-attachment filenames + sizes (`file.pdf · 1.2 MB`) and total sizes when searching or filtering by size (`>5mb`, `size:>1mb`, etc.).
+- **Archive (`Alt+E`), Starred Delete Guard & Undo:** Archive emails via context menu or `Alt+E`, receive a confirmation prompt when deleting starred emails, report spam/ham to Rspamd-backed Junk folders, drag-and-drop or Copy/Cut/Paste across folders, and undo moves/deletes within 30 seconds.
+- **Protected Folders, Smart Reader, Printing & Templates:** Protects `INBOX`, `Sent`, `Drafts`, `Templates`, `Spam`, and `Trash`; sanitizes HTML via `DOMPurify` with **Light / Dark Paper** toggle; supports **One-click Unsubscribe**, **Print email**, **Download raw `.eml`**, custom email templates, and **Auto-saved Drafts + local crash recovery**.
+- **Offline Folder Prefetch:** Click **Save latest 50 in folder for offline** inside the Suite menu to cache full bodies locally in `IndexedDB` without marking unread mail as read.
 
 ### Calendar (CalDAV)
-- **5 Views:** Year, Month, Week, Day, and List views powered by FullCalendar, including ISO/Danish week numbers (`Uge 49`, `Uge 50`, ...).
-- **Full RFC 5545 Recurring Events (`RRULE` + `EXDATE`):** Create, edit, and view repeating events (Daily, Weekly, Monthly, Yearly, Custom intervals, weekdays, count or end date) in the event editor, and delete either a **single occurrence** (stored cleanly via `EXDATE`) or the **entire series**.
-- **Mobile-First Calendar Design:** Edge-to-edge mobile month grid with compact weekday headers (`M T O T F L S`), discreet week numbers, automatic light/dark event pill contrast, 1-tap event opening, slide-up Day Agenda bottom sheet, horizontal swipe navigation, slim top bar, bottom view switcher, and floating `+` action button.
-- **Multi-Day All-Day Precision & Tooltips:** Clean multi-day all-day bars without event-pill overlaps, with start/end times shown neatly in hover tooltips.
-- **Subscriptions, Holidays & Auto Birthdays:** Dedicated `SUBSCRIPTIONS` sidebar section supporting `.ics` / `webcal://` URLs, 1-click Danish Holidays, and automatic **Birthdays & Anniversaries** synced from CardDAV contacts with calculated age per year.
-- **Bidirectional SOGo Colors & Sharing:** Calendar color changes persist directly to Mailcow/SOGo via CalDAV `PROPPATCH`; manage native SOGo user permissions (`Read` / `Read & Write`) or generate public read-only `?share=<token>` links.
-- **30-Day Trash, Bulk Cleanup & Copy/Cut/Paste:** Soft-deleted events remain recoverable for 30 days alongside bulk cleanup of older events and keyboard Copy/Cut/Paste with Undo.
+- **5 Views:** Year, Month, Week, Day, and List views powered by FullCalendar, including ISO week numbers (`Uge 49`, `Uge 50`, ...).
+- **Event Timezone Picker:** Assign any IANA timezone to events with a live local-time conversion preview and proper `DTSTART;TZID` / `DTEND;TZID` serialization in `.ics`.
+- **Full RFC 5545 Recurring Events (`RRULE`, `EXDATE`, `RECURRENCE-ID`):** Create repeating events with count or end date (`UNTIL`), edit/move either **a single occurrence** or the **entire series**, and delete a **single occurrence**, **all future occurrences**, or **the entire series** (including when pressing `Delete` / `Backspace`).
+- **Automatic `.ics` Email Invitations & Live RSVP:** Optionally email standard `METHOD:REQUEST` `.ics` invitations to attendees automatically when saving events, and accept/tentative/decline incoming invitations directly in Mail with `METHOD:REPLY`.
+- **Subscriptions, Holidays & Auto Birthdays:** Subscribe to `.ics` / `webcal://` calendars, toggle 1-click Danish Holidays, and sync Contact **Birthdays & Anniversaries** with calculated ages.
+- **Bidirectional SOGo Colors, Sharing, Conflict Check & 30-Day Trash:** Persist calendar colors via CalDAV `PROPPATCH`, manage SOGo user ACL permissions (`Read` / `Read & Write`) or public `?share=<token>` links, detect overlapping events, import/export `.ics`, and recover soft-deleted events for 30 days.
 
 ### Contacts (CardDAV)
-- **Bidirectional Sync:** Supports personal writable address books as well as read-only / shared global directory books.
-- **Favorites, Tags, Companies & Important Dates:** Star favorite contacts, organize with tags/groups, track organizations, and store birthdays & anniversaries.
-- **Multi-Select & Bulk Editing:** Select up to 500 contacts at once to bulk-add/remove tags, update organization/company, favorite/unfavorite, start a BCC email to everyone selected, export `.vcf`, or delete.
-- **Duplicate Contact Merging:** Select 2 or more contacts and merge emails, phones, addresses, tags, and photos into one unified card without losing data.
-- **Save / Merge Email Senders from Mail:** Save unknown incoming email senders directly to a new contact or **merge into an existing contact** (optionally saving their email/Gravatar photo to CardDAV).
-- **Photo Cropper & vCard 3.0 Import/Export:** Built-in avatar upload/cropping, automatic Gravatar preview fallback, and standard `.vcf` vCard import/export.
+- **Multiple Addresses per Contact:** Store and edit multiple **Home**, **Work**, and **Other** addresses (`ADR`) per contact with direct OpenStreetMap links.
+- **CSV & vCard 3.0 Import/Export:** Export contacts as **UTF-8 BOM `.csv`** (Excel/Google/Outlook ready) or standard **`.vcf`**, and import both `.vcf` and `.csv` directly into your CardDAV address book.
+- **Print Contact Card or Directory:** Clean light-theme print layout for a single contact card, a filtered contact list, or multi-selected contacts.
+- **Multi-Select, Bulk Editing & Duplicate Merging:** Select up to 500 contacts to bulk-tag, update company/organization, star favorites, start a BCC email, export `.vcf` / `.csv`, print, or merge duplicates without losing emails, phones, addresses, tags, or photos.
+- **QR Code vCard Sharing, Photo Cropper & Cross-Sync:** Generate scannable QR vCards, crop and sync contact photos reliably with SOGo/CardDAV, fall back to Gravatar previews, and jump straight to all emails involving a contact.
 
 ---
 
 ## Cross-Module Integration
 
-1. **Mail → Calendar:** Inline `.ics` meeting invitations detect your live free/busy schedule and add to your calendar in 1 click; or click **Create event** on any email to pre-fill title, participants, and body.
-2. **Mail → Contacts:** Autocomplete recipients from CardDAV when composing, merge unknown sender addresses into existing contacts, and save sender photos to CardDAV.
-3. **Contacts → Calendar:** Contact birthdays and anniversaries automatically appear in your calendar with calculated age labels.
-4. **Calendar → Mail:** One click opens a pre-addressed email to event attendees.
+1. **Mail → Calendar:** Inline `.ics` meeting invitations check live free/busy availability and reply via `METHOD:REPLY` in 1 click; **Create event** pre-fills an event from any email.
+2. **Mail → Contacts:** CardDAV autocomplete in Compose, 1-click save/merge of unknown senders into contacts (including sender photos), and 1-click search for all emails matching a contact.
+3. **Contacts → Calendar:** Birthdays and anniversaries appear automatically in the calendar with calculated age labels.
+4. **Calendar → Mail:** Email event attendees (`METHOD:REQUEST` or ad-hoc) directly from the event modal.
 
 ---
 
 ## Responsive Desktop, Tablet & Mobile PWA + Offline Mode
 
-Brogaard Suite detects both viewport size (`< 1024px`), touch capabilities, and standalone PWA display mode to deliver a responsive interface across desktop browsers, tablets, iOS Safari, and Android Chrome:
+Brogaard Suite adapts across desktop browsers, tablets, iOS Safari, and Android Chrome:
 
-- **Installable Desktop & Mobile PWA:** Install straight from Chrome/Edge on Desktop/Android using the **Install app** button/banner (or *Add to Home Screen* on iOS/Android).
-- **True Mailcow Reachability Detection:** Unlike naive `navigator.onLine` checks, the backend actively probes the Mailcow IMAP host (`GET /api/auth/mailcow-status`) every 45 seconds and on tab focus, distinguishing 3 states:
-  - **Online:** Browser online and Mailcow reachable.
-  - **Mailcow unreachable:** Brogaard Suite container reachable, but the upstream Mailcow host is down or restarting — displays a status banner with a **Check connection** retry button.
-  - **Offline:** Browser has no network connectivity.
-- **True Offline Startup:** When opening the installed PWA offline or while Mailcow is unreachable, Brogaard Suite boots cleanly from cached non-sensitive session metadata and loads cached Mail folders, message headers/bodies (`IndexedDB` via Dexie.js), Calendars, Events, and Contacts. Write actions queue safely until connectivity returns. Passwords are never stored in `localStorage` or `IndexedDB`.
+- **Installable Desktop & Mobile PWA:** Install from Chrome/Edge/Brave on Desktop/Android using **Install app** (or *Add to Home Screen* on iOS/Android). With **Background push (closed app)** enabled in the Suite menu (and browser background execution enabled on Desktop Linux/Windows), new-mail and calendar push alerts plus app badge updates arrive even when the app window is closed.
+- **True Mailcow Reachability Detection:** Actively probes the Mailcow IMAP host (`GET /api/auth/mailcow-status`) every 45 seconds and on tab focus, distinguishing **Online**, **Mailcow unreachable** (with a **Check connection** retry banner), and **Offline**.
+- **True Offline Startup:** Boots offline from cached non-sensitive session metadata and loads cached Mail folders/headers/bodies (`IndexedDB` via Dexie.js), Calendars, Events, and Contacts. Write actions queue until connectivity returns. Passwords are never stored in browser storage.
 
 ---
 
 ## 17 Built-In Frosted-Glass Themes (Including Automatic Seasons & Holidays)
 
-By default (**Automatic** mode), a new browser shows the active season or holiday based on the current date (with **GPU-accelerated ambient background animations**). Manual theme choices, animation toggles, and **glass transparency** (`0%–100%`) are saved server-side per user and synced across devices, while each browser remembers the last signed-in user's theme settings for **30 days** (including on the login screen after logout). Ambient animations automatically honor `prefers-reduced-motion`.
+In **Automatic** mode, each browser displays the active season or holiday based on the date (with GPU-accelerated ambient effects). Manual theme choices, animation toggles, glass transparency (`0%–100%`), and send-delay settings are saved server-side per user (`user_prefs.json`) and remembered in the browser across sessions. Ambient animations respect `prefers-reduced-motion`.
 
 | Theme | Automatic Schedule | Style & Palette | Ambient Effect |
 | --- | --- | --- | --- |
@@ -168,10 +170,10 @@ By default (**Automatic** mode), a new browser shows the active season or holida
 
 ## Security & Hardening
 
-- **AES-256-GCM Encrypted Sessions:** Session credentials are encrypted server-side into `HttpOnly`, `SameSite=Lax` cookies; passwords are never stored in browser storage (`localStorage` / `IndexedDB`).
-- **Sanitized HTML Emails:** Incoming HTML email bodies are sanitized strictly with `DOMPurify` before rendering; unsafe schemes and external tracking images are guarded.
-- **SSRF, Proxy & Header Hardening:** CalDAV subscription fetches enforce public HTTP(S) validation blocking private/loopback targets; Express enforces strict OWASP security headers & CSP, configurable `TRUST_PROXY` client IP resolution, and route rate limiting on auth/API endpoints.
-- **Minimal Hardened Container:** Multi-stage Docker build running on `node:26-alpine` as unprivileged `USER node` with `npm`, `npx`, and `corepack` stripped from the final runtime image.
+- **AES-256-GCM Encrypted Sessions & Disk State:** Session cookies are encrypted server-side into `HttpOnly`, `SameSite=Lax` cookies; Web Push subscriptions, scheduled-mail queues, 2FA secrets, and temporary alias records are encrypted with AES-256-GCM in `DATA_DIR`. Passwords are never stored in browser `localStorage` or `IndexedDB`.
+- **Sanitized HTML Emails & Safe Attachment Framing:** Incoming HTML email bodies are sanitized strictly with `DOMPurify`; inline attachment previews restrict `Content-Disposition: inline` strictly to validated PDFs, safe raster images (blocking SVG/HTML), and plain text with `X-Frame-Options: SAMEORIGIN` and `CSP frame-ancestors 'self'`.
+- **SSRF, Proxy & Header Hardening:** CalDAV subscription fetches enforce public HTTP(S) validation blocking private/loopback targets; Express enforces OWASP security headers & CSP, configurable `TRUST_PROXY` client IP resolution, and route rate limiting on auth/API endpoints.
+- **Minimal Hardened Container:** Multi-stage Docker build running on `node:26-alpine` as unprivileged `USER node` with `npm`, `npx`, and `corepack` stripped from the runtime image.
 
 ---
 
@@ -179,10 +181,13 @@ By default (**Automatic** mode), a new browser shows the active season or holida
 
 | Context | Shortcut | Action |
 | --- | --- | --- |
+| **Global** | `Alt + K` | Open Global Quick Search (Mail, Attachments, Calendar & Contacts) |
 | **Global** | `Alt + 1` / `2` / `3` | Switch to Mail / Calendar / Contacts |
-| **Global** | `Esc` | Close open modal/menu or clear selection |
+| **Global** | `?` | Show / hide Keyboard Shortcuts overview |
+| **Global** | `Esc` | Close open modal/preview/menu or clear selection |
 | **Mail** | `Alt + N` | Compose new email |
-| **Mail** | `Ctrl + Enter` | Send email (while composing) |
+| **Mail** | `Ctrl + Enter` | Send email (in Compose modal or Quick Reply) |
+| **Mail** | `Alt + E` | Archive selected email(s) |
 | **Mail** | `↑` / `↓` | Previous / Next email *(hold `Shift` for range)* |
 | **Mail** | `Ctrl + A` | Select all emails in active folder |
 | **Mail** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste selected emails between folders |
@@ -191,7 +196,7 @@ By default (**Automatic** mode), a new browser shows the active season or holida
 | **Calendar** | `Alt + N` | New event |
 | **Calendar** | `Ctrl + C` / `Ctrl + X` / `Ctrl + V` | Copy / Cut / Paste active event to clicked date |
 | **Calendar** | `Ctrl + Z` | Undo last calendar action |
-| **Calendar** | `Delete` / `Backspace` | Move selected event(s) to 30-day Trash |
+| **Calendar** | `Delete` / `Backspace` | Delete selected event *(prompts for single vs. future/series if recurring)* |
 | **Contacts** | `Alt + N` | New contact |
 | **Contacts** | `Ctrl + A` | Select all visible contacts |
 | **Contacts** | `↑` / `↓` | Previous / Next contact *(hold `Shift` for range)* |
@@ -200,12 +205,12 @@ By default (**Automatic** mode), a new browser shows the active season or holida
 
 ## Quick Start with Docker
 
-Ready-to-run multi-arch images (`linux/amd64` and `linux/arm64`) are published to GitHub Container Registry (`latest` and `1.0.0`):
+Multi-arch images (`linux/amd64` and `linux/arm64`) are published to GitHub Container Registry (`ghcr.io/mrbridgefarm/brogaard-suite:latest` and versioned release tags):
 
 ```bash
 cp compose.example.yaml compose.yaml
 cp .env.example .env
-# Edit .env with your DEFAULT_MAIL_HOST (e.g. mail.example.com) and optional MAILCOW_API_KEY
+# Edit .env with your DEFAULT_MAIL_HOST (e.g. mail.example.com) and optional MAILCOW_API_KEY / VAPID_SUBJECT
 docker compose up -d
 ```
 
@@ -228,7 +233,7 @@ volumes:
   brogaard-suite-data:
 ```
 
-Updating an existing container to the newest image:
+Updating an existing container to the newest release:
 
 ```bash
 docker compose pull && docker compose up -d
@@ -253,7 +258,7 @@ docker compose pull && docker compose up -d
 | `APP_MODULES` | `mail,calendar,contacts` | Comma-separated enabled modules |
 | `DEFAULT_LANGUAGE` | `da` | Default UI language (`da` = Danish, `en` = English, `auto` = browser language) |
 | `SOGO_URL` | *(empty)* | Optional URL for the "Classic SOGo" link (e.g. `https://mail.example.com/SOGo`) |
-| `MAILCOW_API_KEY` | *(empty)* | Optional Mailcow API key (Read-Only fetches hidden/domain aliases; Read-Write enables built-in password change, app passwords & temporary aliases) |
+| `MAILCOW_API_KEY` | *(empty)* | Optional Mailcow API key (Read-Only fetches aliases & quota; Read-Write enables password change, app passwords & temporary aliases) |
 | `MAILCOW_API_URL` | *(uses `DEFAULT_MAIL_HOST`)* | Optional Mailcow API base URL override |
 | `MAILCOW_PORTAL_URL` | *(uses `https://<host>/user`)* | Fallback Mailcow user portal URL linked when built-in password change is disabled |
 | `MAILCOW_ALLOW_PASSWORD_CHANGE` | `true` *(when API key set)* | Set `false` to disable built-in password change |
@@ -263,8 +268,11 @@ docker compose pull && docker compose up -d
 | `ALLOW_INSECURE_TLS` | `false` | Set `true` only if Mailcow uses a self-signed certificate on an internal LAN |
 | `TRUST_PROXY` | `2` | Express reverse-proxy trust setting (`true`, `false`, or hop count) for accurate client IPs and rate limiting |
 | `ALLOWED_ORIGIN` | *(empty)* | Optional extra CORS origin when serving behind a custom reverse proxy domain |
-| `SESSION_SECRET` | *(auto-generated in `DATA_DIR`)* | Random 32+ character hex secret for AES-256-GCM session encryption (`openssl rand -hex 32`) |
-| `DATA_DIR` | `/app/data` | Persistent directory for encrypted app state, share links, 2FA secrets, and subscriptions |
+| `SESSION_SECRET` | *(auto-generated in `DATA_DIR`)* | Random 32+ character hex secret for AES-256-GCM encryption (`openssl rand -hex 32`) |
+| `VAPID_SUBJECT` | `mailto:noreply@localhost` | Recommended public HTTPS URL (e.g. `https://suite.example.com`) or `mailto:admin@example.com` for Web Push VAPID JWTs |
+| `VAPID_PUBLIC_KEY` | *(auto-generated in `DATA_DIR`)* | Optional URL-safe base64 VAPID P-256 public key |
+| `VAPID_PRIVATE_KEY` | *(auto-generated in `DATA_DIR`)* | Optional URL-safe base64 VAPID P-256 private key |
+| `DATA_DIR` | `/app/data` | Persistent directory for encrypted session keys, user preferences, 2FA secrets, Web Push subscriptions, scheduled mail queue, share links, and subscriptions |
 
 ---
 
@@ -272,7 +280,7 @@ docker compose pull && docker compose up -d
 
 Brogaard Suite works cleanly alongside existing Mailcow / SOGo installations:
 
-- Place it behind your reverse proxy (e.g. `https://suite.example.com`) pointing to port `3000` (or `3080` host-mapped).
+- Place it behind your HTTPS reverse proxy (e.g. `https://suite.example.com`) pointing to port `3000` (or `3080` host-mapped). HTTPS is required for Service Worker installation and Web Push notifications.
 - Set `SOGO_URL=https://mail.example.com/SOGo` so users can jump to Classic SOGo when desired (such as managing advanced SOGo delegation).
 - Optionally expose Brogaard Suite as a shortcut alongside SOGo inside your Mailcow UI (`vars.local.inc.php`).
 
@@ -306,7 +314,7 @@ npm run build
 ## Tech Stack
 
 - **Frontend:** Vue 3, TypeScript, Vite 8, Tailwind CSS 3, Pinia 4, Dexie.js (`IndexedDB`), VitePWA, FullCalendar, DOMPurify, Lucide Icons
-- **Backend:** Node.js 26 LTS, Express 5, `imapflow`, `mailparser`, `nodemailer`, `tsdav`, `ical.js`, `qrcode`
+- **Backend:** Node.js 26 LTS, Express 5, `imapflow`, `mailparser`, `nodemailer`, `tsdav`, `ical.js`, `qrcode` (plus zero-dependency Node `crypto` for Web Push VAPID/`aes128gcm` and TOTP 2FA)
 - **Deployment:** Multi-Arch Docker (`linux/amd64`, `linux/arm64`) via GitHub Container Registry
 
 ---
