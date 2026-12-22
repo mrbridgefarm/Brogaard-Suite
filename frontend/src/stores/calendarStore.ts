@@ -548,7 +548,12 @@ export const useCalendarStore = defineStore('calendar', () => {
   function findConflictingEvents(
     startRaw: string,
     endRaw?: string,
-    options?: { excludeEventId?: string; onlyVisibleCalendars?: boolean }
+    options?: {
+      excludeEventId?: string;
+      onlyVisibleCalendars?: boolean;
+      calendarId?: string;
+      onlyOwnedWritableCalendars?: boolean;
+    }
   ): CalendarEvent[] {
     const parseBoundary = (raw: string): number => {
       const compact = raw
@@ -571,9 +576,21 @@ export const useCalendarStore = defineStore('calendar', () => {
       endMs = startMs + 60 * 60 * 1000;
     }
 
+    const ownedWritableCalendarIds = options?.onlyOwnedWritableCalendars
+      ? new Set(
+          calendars.value
+            .filter((c) => !c.readOnly && !c.isShared && !c.isSubscribed && !c.isContactBirthdays)
+            .map((c) => c.id)
+        )
+      : null;
+
     return events.value.filter((ev) => {
       if (ev.allDay) return false;
       if (options?.excludeEventId && ev.id === options.excludeEventId) return false;
+      if (options?.calendarId && ev.calendarId !== options.calendarId) return false;
+      if (ownedWritableCalendarIds && !ownedWritableCalendarIds.has(ev.calendarId)) {
+        return false;
+      }
       if (options?.onlyVisibleCalendars && !visibleCalendarIds.value.has(ev.calendarId)) {
         return false;
       }

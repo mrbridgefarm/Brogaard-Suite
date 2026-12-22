@@ -590,8 +590,20 @@ const localEquivalentPreview = computed(() => {
   return formatIsoInTimeZone(iso, localTimeZone, isEn.value ? 'en-US' : 'da-DK');
 });
 
+const selectedCalendarName = computed(() => {
+  return store.calendars.find((c) => c.id === calendarId.value)?.name || '';
+});
+
 const modalConflicts = computed(() => {
-  if (isReadOnly.value || allDay.value || !startDate.value || !startTime.value || !endDate.value || !endTime.value) {
+  if (
+    isReadOnly.value ||
+    allDay.value ||
+    !calendarId.value ||
+    !startDate.value ||
+    !startTime.value ||
+    !endDate.value ||
+    !endTime.value
+  ) {
     return [];
   }
   const startIso = zonedDateTimeToUtcIso(startDate.value, startTime.value, timezone.value);
@@ -603,7 +615,7 @@ const modalConflicts = computed(() => {
   }
   return store.findConflictingEvents(startIso, endIso, {
     excludeEventId: store.editingEvent?.id || undefined,
-    onlyVisibleCalendars: true
+    calendarId: calendarId.value
   });
 });
 
@@ -774,7 +786,17 @@ function formatConflictTimeRange(startRaw: string, endRaw: string): string {
             <AlertTriangle class="w-4 h-4 text-amber-300 shrink-0 mt-0.5" />
             <div class="min-w-0 space-y-0.5">
               <div class="font-semibold">
-                {{ L(`Overlapper med ${modalConflicts.length} eksisterende aftale(r):`, `Overlaps with ${modalConflicts.length} existing event(s):`) }}
+                {{
+                  selectedCalendarName
+                    ? L(
+                        `Overlapper med ${modalConflicts.length} eksisterende aftale(r) i ${selectedCalendarName}:`,
+                        `Overlaps with ${modalConflicts.length} existing event(s) in ${selectedCalendarName}:`
+                      )
+                    : L(
+                        `Overlapper med ${modalConflicts.length} eksisterende aftale(r):`,
+                        `Overlaps with ${modalConflicts.length} existing event(s):`
+                      )
+                }}
               </div>
               <div
                 v-for="conf in modalConflicts.slice(0, 3)"

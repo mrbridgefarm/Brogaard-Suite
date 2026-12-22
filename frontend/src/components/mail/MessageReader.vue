@@ -149,7 +149,9 @@ const senderEmailImageCandidates = computed<string[]>(() => {
 const inviteConflicts = computed(() => {
   const invite = msg.value?.calendarInvite;
   if (!invite?.start) return [];
-  return calendarStore.findConflictingEvents(invite.start, invite.end);
+  return calendarStore.findConflictingEvents(invite.start, invite.end, {
+    onlyOwnedWritableCalendars: true
+  });
 });
 
 function formatIcsDateLabel(raw?: string): string {
