@@ -33,10 +33,12 @@ export interface UserRetentionConfigDTO {
   nextScheduledRunAt?: string;
 }
 
+export type RetentionCredentials = Omit<SuiteSessionPayload, 'exp'> & { exp?: number };
+
 interface StoredUserRetentionRecord {
   mailRules: MailFolderRetentionRule[];
   calendar: CalendarRetentionConfig;
-  creds?: SuiteSessionPayload;
+  creds?: RetentionCredentials;
   lastRun?: RetentionLastRunSummary;
   updatedAt: string;
 }
@@ -213,7 +215,7 @@ export function getUserRetentionConfig(username: string): UserRetentionConfigDTO
 }
 
 export function saveUserRetentionConfig(
-  session: SuiteSessionPayload,
+  session: RetentionCredentials,
   input: {
     mailRules: MailFolderRetentionRule[];
     calendar: CalendarRetentionConfig;
@@ -244,7 +246,7 @@ export function saveUserRetentionConfig(
 
 export function refreshRetentionCredentials(
   username: string,
-  sessionOrPassword: SuiteSessionPayload | string
+  sessionOrPassword: RetentionCredentials | string
 ): void {
   const userKey = canonicalUserKey(username);
   if (!userKey) return;
@@ -279,7 +281,7 @@ async function runWithConcurrency<T>(
 export async function runRetentionForUser(
   username: string,
   source: 'scheduled' | 'manual',
-  liveSession?: SuiteSessionPayload
+  liveSession?: RetentionCredentials
 ): Promise<{ summary: RetentionLastRunSummary; config: UserRetentionConfigDTO }> {
   const userKey = canonicalUserKey(username);
   if (!userKey) {
