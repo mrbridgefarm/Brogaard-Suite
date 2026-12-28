@@ -140,6 +140,7 @@ Brogaard Suite adapts across desktop browsers, tablets, iOS Safari, and Android 
 - **Installable Desktop & Mobile PWA:** Install from Chrome/Edge/Brave on Desktop/Android using **Install app** (or *Add to Home Screen* on iOS/Android). With **Background push (closed app)** enabled in the Suite menu (and browser background execution enabled on Desktop Linux/Windows), new-mail and calendar push alerts plus app badge updates arrive even when the app window is closed.
 - **True Mailcow Reachability Detection:** Actively probes the Mailcow IMAP host (`GET /api/auth/mailcow-status`) every 45 seconds and on tab focus, distinguishing **Online**, **Mailcow unreachable** (with a **Check connection** retry banner), and **Offline**.
 - **True Offline Startup:** Boots offline from cached non-sensitive session metadata and loads cached Mail folders/headers/bodies (`IndexedDB` via Dexie.js), Calendars, Events, and Contacts. Write actions queue until connectivity returns. Passwords are never stored in browser storage.
+- **Official Companion Android Calendar App ([Brogaard Kalender](https://github.com/mrbridgefarm/Brogaard-Suite-App)):** Dedicated native Android CalDAV companion app featuring transparent home-screen agenda widgets, a dynamic date icon, exact `AlarmManager` reminders with 10-minute snooze, `WorkManager` background delta-sync, and offline caching.
 
 ---
 
