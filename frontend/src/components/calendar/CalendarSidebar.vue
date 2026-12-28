@@ -1202,6 +1202,7 @@ function removeSingleClipboardEvent(evId: string) {
       </div>
 
       <button
+        v-if="store.trashItems.length > 0"
         type="button"
         class="w-full flex items-center justify-between px-2.5 py-2 rounded-xl bg-slate-800/70 hover:bg-slate-800 border border-slate-700/70 text-xs text-slate-200 transition"
         :title="L('Åbn 30-dages papirkurv', 'Open 30-day trash')"
