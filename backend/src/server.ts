@@ -9,8 +9,10 @@ import { mailRouter } from './routes/mail.js';
 import { caldavRouter } from './routes/caldav.js';
 import { carddavRouter } from './routes/carddav.js';
 import { pushRouter } from './routes/push.js';
+import { retentionRouter } from './routes/retention.js';
 import { startWebPushBackgroundPoller } from './services/webPushService.js';
 import { startScheduledMailWorker } from './services/scheduledMailService.js';
+import { startRetentionBackgroundWorker } from './services/retentionService.js';
 import { getEnabledModules, hasDefaultServerConfigured } from './services/sessionAuth.js';
 import { resetDataDirCache } from './services/cryptoStore.js';
 import {
@@ -133,6 +135,7 @@ export function createSuiteApp(options?: { publicDir?: string }): Express {
   app.use('/api/caldav', caldavRouter);
   app.use('/api/carddav', carddavRouter);
   app.use('/api/push', pushRouter);
+  app.use('/api/retention', retentionRouter);
 
   // I produktion (Docker) serves den byggede Vue 3 frontend
   const publicDir = options?.publicDir || path.resolve(__dirname, '../public');
@@ -205,6 +208,7 @@ export async function startSuiteServer(options: SuiteServerOptions = {}): Promis
 
   const stopWebPushPoller = startWebPushBackgroundPoller();
   const stopScheduledMailWorker = startScheduledMailWorker();
+  const stopRetentionWorker = startRetentionBackgroundWorker();
 
   let tempAliasCleanupTimer: ReturnType<typeof setTimeout> | null = null;
   let tempAliasCleanupInterval: ReturnType<typeof setInterval> | null = null;
@@ -230,6 +234,7 @@ export async function startSuiteServer(options: SuiteServerOptions = {}): Promis
       new Promise<void>((resolve, reject) => {
         stopWebPushPoller();
         stopScheduledMailWorker();
+        stopRetentionWorker();
         if (tempAliasCleanupTimer) {
           clearTimeout(tempAliasCleanupTimer);
           tempAliasCleanupTimer = null;

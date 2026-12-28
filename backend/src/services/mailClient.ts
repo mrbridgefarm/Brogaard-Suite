@@ -1927,3 +1927,266 @@ export async function sendCalendarInviteViaSmtp(
     recipientCount: params.to.length
   };
 }
+
+export interface OldMailPreviewItemDTO {
+  uid: number;
+  subject: string;
+  from: string;
+  date: string;
+  size: number;
+  seen: boolean;
+  flagged: boolean;
+}
+
+export interface OldMailScanResultDTO {
+  folderPath: string;
+  specialUse: MailFolderDTO['specialUse'];
+  action: 'move_to_trash' | 'permanent_delete';
+  totalCount: number;
+  totalBytes: number;
+  uids: number[];
+  preview: OldMailPreviewItemDTO[];
+  truncated: boolean;
+}
+
+const MAX_OLD_MAIL_SCAN_UIDS = 2000;
+const OLD_MAIL_CHUNK_SIZE = 250;
+
+function formatSenderSummary(fromList: MailAddressDTO[]): string {
+  if (!Array.isArray(fromList) || fromList.length === 0) return '(Ukendt afsender)';
+  const first = fromList[0];
+  return (first.name || first.address || '(Ukendt afsender)').trim();
+}
+
+/**
+ * Finder gamle e-mails i én konkret IMAP-mappe før en given dato.
+ * Stjernemarkerede (\Flagged) mails ekskluderes ALTID.
+ * På almindelige mapper ekskluderes ulæste (\Seen = false) mails ALTID.
+ */
+export async function findOldFolderMessages(
+  creds: MailServerCredentials,
+  params: {
+    folderPath: string;
+    beforeDateIso: string;
+    previewLimit?: number;
+  }
+): Promise<OldMailScanResultDTO> {
+  const cutoffDate = new Date(params.beforeDateIso);
+  if (Number.isNaN(cutoffDate.getTime())) {
+    throw new Error('Ugyldig skæringsdato.');
+  }
+  const previewLimit = Math.min(200, Math.max(10, Math.round(params.previewLimit ?? 80)));
+
+  return withImap(creds, async (client) => {
+    const list = await client.list();
+    const box = list.find((b) => b.path === params.folderPath);
+    if (!box) {
+      throw new Error('Mappen blev ikke fundet på mailserveren.');
+    }
+    const specialUse = detectSpecialUse(box.path, box.name, box.specialUse);
+    const isTrashOrJunk = specialUse === 'trash' || specialUse === 'junk';
+    const action: OldMailScanResultDTO['action'] = isTrashOrJunk
+      ? 'permanent_delete'
+      : 'move_to_trash';
+
+    const lock = await client.getMailboxLock(params.folderPath);
+    try {
+      const searchRes = await client.search(
+        {
+          before: cutoffDate,
+          flagged: false,
+          ...(isTrashOrJunk ? {} : { seen: true })
+        },
+        { uid: true }
+      );
+      const rawUids = Array.isArray(searchRes) ? [...searchRes].sort((a, b) => a - b) : [];
+      if (rawUids.length === 0) {
+        return {
+          folderPath: params.folderPath,
+          specialUse,
+          action,
+          totalCount: 0,
+          totalBytes: 0,
+          uids: [],
+          preview: [],
+          truncated: false
+        };
+      }
+
+      const truncated = rawUids.length > MAX_OLD_MAIL_SCAN_UIDS;
+      const candidateUids = truncated ? rawUids.slice(0, MAX_OLD_MAIL_SCAN_UIDS) : rawUids;
+
+      const verifiedUids: number[] = [];
+      const previewItems: OldMailPreviewItemDTO[] = [];
+      let totalBytes = 0;
+
+      for (let i = 0; i < candidateUids.length; i += OLD_MAIL_CHUNK_SIZE) {
+        const chunk = candidateUids.slice(i, i + OLD_MAIL_CHUNK_SIZE);
+        for await (const msg of client.fetch(
+          chunk,
+          {
+            uid: true,
+            size: true,
+            flags: true,
+            envelope: true,
+            internalDate: true
+          },
+          { uid: true }
+        )) {
+          const flags = msg.flags || new Set<string>();
+          const flagged = flags.has('\\Flagged');
+          const seen = flags.has('\\Seen');
+          // Sikkerhedstjek i JS ud over IMAP SEARCH
+          if (flagged) continue;
+          if (!isTrashOrJunk && !seen) continue;
+
+          const size = Number(msg.size || 0);
+          totalBytes += size;
+          verifiedUids.push(msg.uid);
+
+          const env = msg.envelope || {};
+          const isoDate = parseMessageDate(env.date, msg.internalDate).toISOString();
+          previewItems.push({
+            uid: msg.uid,
+            subject: (env.subject || '(Intet emne)').trim(),
+            from: formatSenderSummary(mapEnvelopeAddress(env.from)),
+            date: isoDate,
+            size,
+            seen,
+            flagged
+          });
+        }
+      }
+
+      previewItems.sort((a, b) => {
+        const diff = new Date(b.date).getTime() - new Date(a.date).getTime();
+        return diff !== 0 ? diff : b.uid - a.uid;
+      });
+
+      return {
+        folderPath: params.folderPath,
+        specialUse,
+        action,
+        totalCount: verifiedUids.length,
+        totalBytes,
+        uids: verifiedUids,
+        preview: previewItems.slice(0, previewLimit),
+        truncated
+      };
+    } finally {
+      lock.release();
+    }
+  });
+}
+
+/**
+ * Rydder op i gamle e-mails i én konkret IMAP-mappe.
+ * Almindelige mapper flyttes ALTID til Papirkurv (aldrig permanent sletning).
+ * Kun Papirkurv og Spam slettes permanent.
+ * Stjernemarkerede (\Flagged) — og ulæste på almindelige mapper — springes ALTID over.
+ */
+export async function cleanupOldFolderMessages(
+  creds: MailServerCredentials,
+  params: {
+    folderPath: string;
+    uids?: number[];
+    beforeDateIso?: string;
+  }
+): Promise<{ affectedCount: number; movedToTrash: boolean; trashFolder?: string }> {
+  return withImap(creds, async (client) => {
+    const list = await client.list();
+    const box = list.find((b) => b.path === params.folderPath);
+    if (!box) {
+      throw new Error('Mappen blev ikke fundet på mailserveren.');
+    }
+    const specialUse = detectSpecialUse(box.path, box.name, box.specialUse);
+    const isTrashOrJunk = specialUse === 'trash' || specialUse === 'junk';
+    const trashBox = list.find(
+      (b) => detectSpecialUse(b.path, b.name, b.specialUse) === 'trash'
+    );
+
+    if (!isTrashOrJunk && (!trashBox || trashBox.path === params.folderPath)) {
+      throw new Error('Papirkurv-mappen blev ikke fundet på mailserveren.');
+    }
+
+    const lock = await client.getMailboxLock(params.folderPath);
+    try {
+      let candidateUids: number[] = [];
+      if (Array.isArray(params.uids) && params.uids.length > 0) {
+        candidateUids = Array.from(
+          new Set(
+            params.uids
+              .map((u) => Number(u))
+              .filter((u) => Number.isInteger(u) && u > 0)
+          )
+        ).slice(0, MAX_OLD_MAIL_SCAN_UIDS);
+      } else if (params.beforeDateIso) {
+        const cutoffDate = new Date(params.beforeDateIso);
+        if (Number.isNaN(cutoffDate.getTime())) {
+          throw new Error('Ugyldig skæringsdato.');
+        }
+        const searchRes = await client.search(
+          {
+            before: cutoffDate,
+            flagged: false,
+            ...(isTrashOrJunk ? {} : { seen: true })
+          },
+          { uid: true }
+        );
+        candidateUids = Array.isArray(searchRes)
+          ? searchRes.slice(0, MAX_OLD_MAIL_SCAN_UIDS)
+          : [];
+      }
+
+      if (candidateUids.length === 0) {
+        return {
+          affectedCount: 0,
+          movedToTrash: !isTrashOrJunk,
+          trashFolder: !isTrashOrJunk ? trashBox?.path : undefined
+        };
+      }
+
+      // Gen-verificér flags lige før flytning/sletning så stjerner/ulæste aldrig slettes
+      const safeUids: number[] = [];
+      for (let i = 0; i < candidateUids.length; i += OLD_MAIL_CHUNK_SIZE) {
+        const chunk = candidateUids.slice(i, i + OLD_MAIL_CHUNK_SIZE);
+        for await (const msg of client.fetch(
+          chunk,
+          { uid: true, flags: true },
+          { uid: true }
+        )) {
+          const flags = msg.flags || new Set<string>();
+          if (flags.has('\\Flagged')) continue;
+          if (!isTrashOrJunk && !flags.has('\\Seen')) continue;
+          safeUids.push(msg.uid);
+        }
+      }
+
+      if (safeUids.length === 0) {
+        return {
+          affectedCount: 0,
+          movedToTrash: !isTrashOrJunk,
+          trashFolder: !isTrashOrJunk ? trashBox?.path : undefined
+        };
+      }
+
+      for (let i = 0; i < safeUids.length; i += OLD_MAIL_CHUNK_SIZE) {
+        const chunk = safeUids.slice(i, i + OLD_MAIL_CHUNK_SIZE);
+        const uidRange = chunk.join(',');
+        if (!isTrashOrJunk && trashBox) {
+          await client.messageMove(uidRange, trashBox.path, { uid: true });
+        } else {
+          await client.messageDelete(uidRange, { uid: true });
+        }
+      }
+
+      return {
+        affectedCount: safeUids.length,
+        movedToTrash: !isTrashOrJunk,
+        trashFolder: !isTrashOrJunk ? trashBox?.path : undefined
+      };
+    } finally {
+      lock.release();
+    }
+  });
+}

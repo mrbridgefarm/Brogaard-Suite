@@ -11,6 +11,7 @@ import {
 import { getAliasesForUser } from '../services/aliasStore.js';
 import { resolveAliasesWithMailcow } from '../services/mailcowAliases.js';
 import { refreshPublicShareOwnerPassword } from '../services/shareStore.js';
+import { refreshRetentionCredentials } from '../services/retentionService.js';
 import {
   refreshUserShareOwnerPassword,
   resolveIncomingSharesForRecipient,
@@ -253,6 +254,7 @@ async function completeAuthenticatedLogin(
   try {
     refreshPublicShareOwnerPassword(username, password);
     refreshUserShareOwnerPassword(username, password);
+    refreshRetentionCredentials(username, { ...mailCreds, caldavUrl });
   } catch {
     // Ignorér ved skrivebeskyttet data-dir
   }
@@ -855,6 +857,7 @@ authRouter.post('/change-password', passwordChangeLimiter, async (req: Request, 
     try {
       refreshPublicShareOwnerPassword(session.username, newPassword);
       refreshUserShareOwnerPassword(session.username, newPassword);
+      refreshRetentionCredentials(session.username, newPassword);
     } catch {
       // Ignorér hvis delingsbutik ikke er initialiseret
     }

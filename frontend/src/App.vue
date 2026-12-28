@@ -11,6 +11,7 @@ import ShortcutsModal from './components/shared/ShortcutsModal.vue';
 import ChangePasswordModal from './components/shared/ChangePasswordModal.vue';
 import Security2FAModal from './components/shared/Security2FAModal.vue';
 import AppPasswordsModal from './components/shared/AppPasswordsModal.vue';
+import RetentionCleanupModal from './components/shared/RetentionCleanupModal.vue';
 import { useSuiteStore } from './stores/suiteStore';
 import { useMailStore } from './stores/mailStore';
 import { useCalendarStore } from './stores/calendarStore';
@@ -62,6 +63,7 @@ const isAnyModalOpen = computed(
     suiteStore.isPasswordModalOpen ||
     suiteStore.is2faModalOpen ||
     suiteStore.isAppPasswordsModalOpen ||
+    suiteStore.isRetentionModalOpen ||
     suiteStore.isGlobalSearchOpen ||
     suiteStore.isShortcutsModalOpen
 );
@@ -197,6 +199,7 @@ function handleGlobalKeyDown(e: KeyboardEvent) {
     if (suiteStore.isPasswordModalOpen) suiteStore.isPasswordModalOpen = false;
     if (suiteStore.is2faModalOpen) suiteStore.is2faModalOpen = false;
     if (suiteStore.isAppPasswordsModalOpen) suiteStore.isAppPasswordsModalOpen = false;
+    if (suiteStore.isRetentionModalOpen) suiteStore.isRetentionModalOpen = false;
     if (suiteStore.isGlobalSearchOpen) suiteStore.closeGlobalSearch();
     if (suiteStore.isShortcutsModalOpen) suiteStore.closeShortcutsModal();
     if (suiteStore.isLoginModalOpen && suiteStore.isAuthenticated) {
@@ -466,6 +469,7 @@ onUnmounted(() => {
     <ChangePasswordModal />
     <Security2FAModal />
     <AppPasswordsModal />
+    <RetentionCleanupModal />
 
     <!-- Samlede Toast Notifikationer -->
     <div

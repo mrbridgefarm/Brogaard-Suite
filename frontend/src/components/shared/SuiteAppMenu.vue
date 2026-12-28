@@ -559,6 +559,19 @@ onBeforeUnmount(() => {
           </span>
           <span class="text-[10px] text-emerald-300">+</span>
         </button>
+
+        <button
+          v-if="suiteStore.isAnyModuleEnabled('mail') || suiteStore.isAnyModuleEnabled('calendar')"
+          type="button"
+          class="w-full px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-between gap-2 text-[11px] text-slate-200 font-medium transition"
+          @click="isOpen = false; suiteStore.openRetentionModal(suiteStore.activeModule === 'calendar' ? 'calendar' : 'mail')"
+        >
+          <span class="flex items-center gap-2">
+            <Trash2 class="w-3.5 h-3.5 text-rose-400 shrink-0" />
+            <span>{{ L('Oprydning (Mail & Kalender)', 'Cleanup (Mail & Calendar)') }}</span>
+          </span>
+          <span class="text-[10px] text-slate-400">{{ L('Auto / Manuel', 'Auto / Manual') }}</span>
+        </button>
       </div>
 
       <!-- Sprog / Language -->

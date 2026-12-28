@@ -61,7 +61,31 @@ watch([selectedCalendarId, cutoffDate, titleFilter], () => {
   excludedIds.value = new Set();
 });
 
-const writableCalIdSet = computed(() => new Set(store.writableCalendars.map((c) => c.id)));
+const writableCalIdSet = computed(
+  () =>
+    new Set(
+      store.writableCalendars
+        .filter((c) => !c.readOnly && !c.isShared && !c.isSubscribed && !c.isContactBirthdays)
+        .map((c) => c.id)
+    )
+);
+
+function isSafelyExpiredBefore(ev: CalendarEvent, cutoffMs: number): boolean {
+  if (ev.rrule && ev.rrule.trim()) {
+    const match = ev.rrule.match(
+      /UNTIL=(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z)?)?/i
+    );
+    if (!match) return false;
+    const [, y, m, d, hh, mm, ss, z] = match;
+    const untilMs = hh
+      ? new Date(`${y}-${m}-${d}T${hh}:${mm}:${ss}${z || ''}`).getTime()
+      : new Date(`${y}-${m}-${d}T23:59:59`).getTime();
+    return !Number.isNaN(untilMs) && untilMs < cutoffMs;
+  }
+  const endOrStart = ev.end || ev.start;
+  const evMs = new Date(endOrStart).getTime();
+  return !Number.isNaN(evMs) && evMs < cutoffMs;
+}
 
 const matchingEvents = computed<CalendarEvent[]>(() => {
   if (!cutoffDate.value) return [];
@@ -75,9 +99,7 @@ const matchingEvents = computed<CalendarEvent[]>(() => {
       if (selectedCalendarId.value !== 'ALL' && ev.calendarId !== selectedCalendarId.value) {
         return false;
       }
-      const endOrStart = ev.end || ev.start;
-      const evMs = new Date(endOrStart).getTime();
-      if (Number.isNaN(evMs) || evMs >= cutoffMs) return false;
+      if (!isSafelyExpiredBefore(ev, cutoffMs)) return false;
 
       if (q) {
         const hay = `${ev.title} ${ev.location || ''} ${ev.description || ''}`.toLowerCase();

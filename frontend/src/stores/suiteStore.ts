@@ -157,6 +157,8 @@ export const useSuiteStore = defineStore('suite', () => {
   const isPasswordModalOpen = ref<boolean>(false);
   const is2faModalOpen = ref<boolean>(false);
   const isAppPasswordsModalOpen = ref<boolean>(false);
+  const isRetentionModalOpen = ref<boolean>(false);
+  const retentionModalTab = ref<'mail' | 'calendar'>('mail');
   const isGlobalSearchOpen = ref<boolean>(false);
   const globalSearchInitialScope = ref<GlobalSearchScope>('ALL');
   const isShortcutsModalOpen = ref<boolean>(false);
@@ -189,6 +191,15 @@ export const useSuiteStore = defineStore('suite', () => {
 
   function openAppPasswordsModal() {
     isAppPasswordsModalOpen.value = true;
+  }
+
+  function openRetentionModal(tab?: 'mail' | 'calendar') {
+    if (tab === 'mail' || tab === 'calendar') {
+      retentionModalTab.value = tab;
+    } else {
+      retentionModalTab.value = activeModule.value === 'calendar' ? 'calendar' : 'mail';
+    }
+    isRetentionModalOpen.value = true;
   }
 
   function setTwoFactorEnabled(enabled: boolean) {
@@ -651,6 +662,7 @@ export const useSuiteStore = defineStore('suite', () => {
     isPasswordModalOpen.value = false;
     is2faModalOpen.value = false;
     isAppPasswordsModalOpen.value = false;
+    isRetentionModalOpen.value = false;
     applyCapabilities(undefined);
 
     const mailStore = useMailStore();
@@ -805,6 +817,8 @@ export const useSuiteStore = defineStore('suite', () => {
     isPasswordModalOpen,
     is2faModalOpen,
     isAppPasswordsModalOpen,
+    isRetentionModalOpen,
+    retentionModalTab,
     isGlobalSearchOpen,
     globalSearchInitialScope,
     isShortcutsModalOpen,
@@ -818,6 +832,7 @@ export const useSuiteStore = defineStore('suite', () => {
     openPasswordModal,
     open2faModal,
     openAppPasswordsModal,
+    openRetentionModal,
     openGlobalSearch,
     closeGlobalSearch,
     toggleGlobalSearch,
